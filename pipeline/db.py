@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from urllib.parse import quote, unquote
 from pathlib import Path
 
 import pandas as pd
@@ -18,7 +19,23 @@ def clean_url(raw: str) -> str:
     url = raw.strip().strip("`'\"").strip()
     if url.upper().startswith("DATABASE_URL="):
         url = url.split("=", 1)[1].strip().strip("`'\"")
-    return url
+    return encode_password(url)
+
+
+def encode_password(url: str) -> str:
+    """Percent-encode the password so symbols like @ # / ? : don't break the address.
+
+    Splits on the LAST @ (hosts never contain @), so any character is allowed in the password.
+    """
+    scheme, sep, rest = url.partition("://")
+    if not sep or "@" not in rest:
+        return url
+    userinfo, _, hostpart = rest.rpartition("@")
+    user, colon, password = userinfo.partition(":")
+    if not colon:
+        return url
+    password = unquote(password)  # avoid double-encoding a password that was already encoded
+    return f"{scheme}://{user}:{quote(password, safe='')}@{hostpart}"
 
 
 def describe_url_problem(url: str) -> str | None:
@@ -27,8 +44,8 @@ def describe_url_problem(url: str) -> str | None:
         return "it does not start with postgresql:// (check that the whole string was copied)"
     if "[" in url or "]" in url:
         return "it still contains square brackets; replace [YOUR-PASSWORD], brackets included, with the password"
-    if url.count("@") != 1:
-        return "it has more than one @; the password probably contains @ (reset it to letters and numbers only)"
+    if "@" not in url:
+        return "it has no @ between the password and the host; copy the whole Session pooler string again"
     if ":6543/" in url:
         return "it uses port 6543 (transaction pooler); copy the Session pooler string (port 5432) instead"
     return None
