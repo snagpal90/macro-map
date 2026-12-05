@@ -710,3 +710,43 @@ metrics:
     frequency: weekly
     levels: [nation, state, cbsa]
     status: live
+  isoq_active_mw:
+    name: "Active queue, grid operators (MW)"
+    description: "Megawatts of projects active in grid-operator interconnection queues right now (ERCOT, MISO, SPP, CAISO, NYISO, ISO-NE, PJM). Monthly, versus the annual national file."
+    unit: mw
+    source: iso_queues
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  isoq_active_gas_mw:
+    name: "Active queue: gas, grid operators (MW)"
+    description: "Gas projects active in grid-operator queues right now. Gas is what most data center campuses are chasing for firm power."
+    unit: mw
+    source: iso_queues
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  isoq_active_storage_mw:
+    name: "Active queue: batteries, grid operators (MW)"
+    description: "Battery and storage projects active in grid-operator queues right now."
+    unit: mw
+    source: iso_queues
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  isoq_new_mw_12m:
+    name: "New queue requests, last 12 months (MW)"
+    description: "Megawatts of new interconnection requests filed in the 12 months to each month, from the operators' own queue dates. Shows where a wave of new projects is landing. Projects an operator has purged from its list are missing, so older months undercount."
+    unit: mw
+    source: iso_queues
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}

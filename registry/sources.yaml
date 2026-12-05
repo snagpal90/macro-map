@@ -165,3 +165,10 @@ sources:
     schedule: daily
     lag: "Daily data, refreshed weekly (about 1 week behind)"
     stale_after_days: 30
+  iso_queues:
+    name: Grid operator interconnection queues (ERCOT, MISO, SPP, CAISO, NYISO, ISO-NE, PJM)
+    agency: Regional grid operators, collected with the open-source gridstatus library
+    homepage: https://opensource.gridstatus.io/en/latest/interconnection_queues.html
+    schedule: daily
+    lag: "Monthly snapshot; operators update daily to monthly. PJM needs a free PJM API key. Southeast and most of the West aren't covered (see Queued Up)"
+    stale_after_days: 70

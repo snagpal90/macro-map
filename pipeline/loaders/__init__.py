@@ -12,6 +12,7 @@ from .fema_nri import FemaNriLoader
 from .bls_ces import BlsCesLoader
 from .fhfa_hpi import FhfaHpiLoader
 from .indeed import IndeedLoader
+from .iso_queues import IsoQueuesLoader
 from .realtor import RealtorLoader
 from .hifld_grid import HifldGridLoader
 from .lbnl_queues import LbnlQueuesLoader
@@ -42,4 +43,5 @@ LOADERS = {
     "bls_ces": BlsCesLoader,
     "realtor": RealtorLoader,
     "indeed": IndeedLoader,
+    "iso_queues": IsoQueuesLoader,
 }

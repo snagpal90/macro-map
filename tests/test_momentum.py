@@ -45,3 +45,31 @@ def test_ces_ids_and_parse():
     p = ld.parse(RawFile("x", json.dumps(payload).encode(), "json"))
     v = p.obs.set_index(["geo_id"])["value"]
     assert v["cbsa:12420"] == 1_412_300 and len(p.obs) == 2
+
+
+def test_iso_queues_parse():
+    import gzip
+
+    import pandas as pd
+
+    from pipeline.loaders.iso_queues import IsoQueuesLoader
+    df = pd.DataFrame([
+        {"iso": "Ercot", "Queue ID": "A", "County": "Travis", "State": "TX", "Generation Type": "Gas",
+         "Capacity (MW)": "300", "Queue Date": "2026-03-01", "Status": "Active"},
+        {"iso": "Ercot", "Queue ID": "B", "County": "Travis, Hays", "State": "Texas", "Generation Type": "Battery Storage",
+         "Capacity (MW)": "200", "Queue Date": "2024-06-01", "Status": "Active"},
+        {"iso": "MISO", "Queue ID": "C", "County": "Cook", "State": "IL", "Generation Type": "Solar",
+         "Capacity (MW)": "100", "Queue Date": "2025-12-15", "Status": "Withdrawn"},
+    ])
+    lookup = {("48", "travis"): "county:48453", ("48", "hays"): "county:48209", ("17", "cook"): "county:17031"}
+    ld = IsoQueuesLoader(registry.load().metrics_for("iso_queues"))
+    p = ld.parse(RawFile("2026-11", gzip.compress(df.to_csv(index=False).encode()), "csv.gz"), lookup=lookup)
+    v = p.obs.set_index(["metric_id", "geo_id", "period"])["value"]
+    nov = date(2026, 11, 1)
+    assert v[("isoq_active_mw", "county:48453", nov)] == 400      # 300 + half of 200
+    assert v[("isoq_active_gas_mw", "county:48453", nov)] == 300
+    assert v[("isoq_active_storage_mw", "county:48209", nov)] == 100
+    assert ("isoq_active_mw", "county:17031", nov) not in v.index  # withdrawn
+    assert v[("isoq_new_mw_12m", "county:48453", nov)] == 300      # B was filed more than 12 months ago
+    assert v[("isoq_new_mw_12m", "county:17031", nov)] == 100      # filed, then withdrawn, still a new request
+    assert p.notes["placed_in_county_share"] == 1.0
