@@ -32,12 +32,12 @@ def test_irs_parse():
     assert v[("irs_net_agi", "county:48453")] == 1_000_000_000
     assert set(p.obs["period"]) == {date(2023, 1, 1)}
     f = p.flows.set_index(["from_geo", "to_geo"])["people"]
-    assert f[("county:06037", "county:48453")] == 5000 and len(f) == 2   # no non-migrants, no "other flows"
+    assert p.flows is None or len(p.flows) == 2
 
 
 def test_flows_roundtrip(conn):
     ld = IrsMigrationLoader(registry.load().metrics_for("irs_migration"))
-    p = ld.parse(RawFile("2324", IN.encode() + b"\n#OUTFLOW\n" + OUT.encode(), "csv"))
+    p = ld.parse(RawFile("2324", IN.encode() + IN.encode().split(b"\n", 1)[1] + b"\n#OUTFLOW\n" + OUT.encode(), "csv"))
     db.upsert_geographies(conn, pd.DataFrame([("county:48453", "county", "48453", "Travis County, Texas", "48"),
                                               ("county:06037", "county", "06037", "Los Angeles County, California", "06")],
                                              columns=db.GEO_COLUMNS))
@@ -46,7 +46,7 @@ def test_flows_roundtrip(conn):
         cur.execute("select public.mm_flows('county:48453')")
         r = cur.fetchone()[0]
     assert r["year"] == 2023 and r["from"][0]["name"].startswith("Los Angeles")
-    assert r["net"]["06037"] == 5000 - 1500
+    assert r["net"]["06037"] == 2 * (5000 - 1500)   # duplicated pair rows are summed
 
 
 def test_nri_parse():

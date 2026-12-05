@@ -100,9 +100,13 @@ class IrsMigrationLoader(Loader):
         # county-to-county pairs (destination y2 <- origin y1), real counties only, not non-migrants
         p = inf[(inf["y1_statefips"] <= 56) & (inf["y2_statefips"] <= 56) & (inf["n2"] > 0)
                 & ~((inf["y1_statefips"] == inf["y2_statefips"]) & (inf["y1_countyfips"] == inf["y2_countyfips"]))]
-        out.flows = pd.DataFrame({"year": y, "from_geo": cid(p["y1_statefips"], p["y1_countyfips"]).values,
-                                  "to_geo": cid(p["y2_statefips"], p["y2_countyfips"]).values,
-                                  "people": p["n2"].astype(int).values,
-                                  "agi": (p["agi"].fillna(0) * 1000).astype("int64").values})
-        out.notes = {"county_pairs": int(len(out.flows))}
+        flows = pd.DataFrame({"year": y, "from_geo": cid(p["y1_statefips"], p["y1_countyfips"]).values,
+                              "to_geo": cid(p["y2_statefips"], p["y2_countyfips"]).values,
+                              "people": p["n2"].astype(int).values,
+                              "agi": (p["agi"].clip(lower=0).fillna(0) * 1000).astype("int64").values})
+        flows = flows.groupby(["year", "from_geo", "to_geo"], as_index=False)[["people", "agi"]].sum()
+        out.notes = {"county_pairs": int(len(flows))}
+        # pairs only for the newest few years (older ones would be deleted right away)
+        newest = date.today().year - 2
+        out.flows = flows if y > newest - PAIR_YEARS else None
         return out

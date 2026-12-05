@@ -8,6 +8,7 @@ it was downloaded, so older versions stay in the history. Tract-level scores exi
 from __future__ import annotations
 
 import io
+import re
 import zipfile
 from datetime import date
 
@@ -16,9 +17,13 @@ import pandas as pd
 from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 
+PAGE = "https://hazards.fema.gov/nri/data-resources"
 URLS = [
+    "https://hazards.fema.gov/nri/Content/StaticDocuments/DataDownload//NRI_Table_Counties/NRI_Table_Counties.zip",
     "https://hazards.fema.gov/nri/Content/StaticDocuments/DataDownload/NRI_Table_Counties/NRI_Table_Counties.zip",
 ]
+BROWSER = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+           "Accept": "application/zip,application/octet-stream,*/*"}
 COLS = {
     "nri_risk_score": ["RISK_SCORE"],
     "nri_eal_usd": ["EAL_VALT"],
@@ -33,9 +38,19 @@ COLS = {
 class FemaNriLoader(Loader):
     source_id = "fema_nri"
 
+    def candidates(self) -> list[str]:
+        urls = list(URLS)
+        try:
+            html = self.http.get(PAGE, timeout=60, headers=BROWSER).text
+            for href in re.findall(r"""href=["']([^"']*NRI_Table_Counties[^"']*\.zip)["']""", html, re.I):
+                urls.insert(0, href if href.startswith("http") else "https://hazards.fema.gov" + ("" if href.startswith("/") else "/nri/") + href)
+        except Exception as e:   # noqa: BLE001
+            print(f"::warning::FEMA NRI: couldn't read {PAGE} ({e})")
+        return list(dict.fromkeys(urls))
+
     def fetch(self) -> list[RawFile]:
-        for url in URLS:
-            r = self.http.get(url, timeout=300)
+        for url in self.candidates():
+            r = self.http.get(url, timeout=300, headers=BROWSER)
             if r.ok and r.content[:2] == b"PK":
                 version = r.headers.get("Last-Modified", "")
                 try:

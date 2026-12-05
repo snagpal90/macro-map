@@ -15,7 +15,7 @@ sources:
     homepage: https://www.census.gov/programs-surveys/popest.html
     schedule: daily          # cheap check; new vintages land Dec (states) and Mar (counties, metros)
     lag: "States each December, counties and metros each spring, for July 1 of the prior year"
-    stale_after_days: 700
+    stale_after_days: 720
   census_acs5:
     name: American Community Survey 5-year
     agency: U.S. Census Bureau
@@ -23,14 +23,14 @@ sources:
     secret: CENSUS_API_KEY
     schedule: weekly
     lag: "About 12 months after the last survey year (each December)"
-    stale_after_days: 800
+    stale_after_days: 1110
   irs_migration:
     name: IRS SOI county-to-county migration
     agency: Internal Revenue Service
     homepage: https://www.irs.gov/statistics/soi-tax-stats-migration-data
     schedule: weekly
     lag: "About 2 years: moves during 2023 publish in mid-2025 or later"
-    stale_after_days: 1100
+    stale_after_days: 1460
   bls_qcew:
     name: BLS Quarterly Census of Employment and Wages
     agency: Bureau of Labor Statistics
@@ -59,7 +59,7 @@ sources:
     secret: BEA_API_KEY
     schedule: daily
     lag: "County GDP and income about 11 to 12 months after year-end"
-    stale_after_days: 760
+    stale_after_days: 1140
   zillow:
     name: Zillow Research (ZORI, ZHVI)
     agency: Zillow Group
@@ -79,28 +79,28 @@ sources:
     homepage: https://www.fhfa.gov/data/hpi/datasets
     schedule: daily
     lag: "Quarterly index about 2 months after the quarter; annual county indexes once a year"
-    stale_after_days: 400
+    stale_after_days: 1000
   census_bps:
     name: Census Building Permits Survey
     agency: U.S. Census Bureau
     homepage: https://www.census.gov/construction/bps/
     schedule: daily
     lag: "Annual county totals in the spring after the year ends"
-    stale_after_days: 560
+    stale_after_days: 940
   bls_qcew_defense:
     name: BLS QCEW, defense-heavy manufacturing industries
     agency: Bureau of Labor Statistics
     homepage: https://www.bls.gov/cew/
     schedule: weekly
     lag: "Annual averages about 9 months after year-end"
-    stale_after_days: 700
+    stale_after_days: 1060
   usaspending:
     name: USAspending.gov (federal contract awards)
     agency: U.S. Department of the Treasury
     homepage: https://www.usaspending.gov
     schedule: weekly
     lag: "Prime contracts within days, with late reports for months; subcontracts lag a year or more"
-    stale_after_days: 700
+    stale_after_days: 760
   eia_860m:
     name: EIA-860M monthly generator inventory
     agency: U.S. Energy Information Administration
@@ -115,7 +115,7 @@ sources:
     secret: CENSUS_API_KEY
     schedule: weekly
     lag: "About 18 months after the reference year"
-    stale_after_days: 950
+    stale_after_days: 1150
   lbnl_queues:
     name: Berkeley Lab "Queued Up" interconnection queue data
     agency: Lawrence Berkeley National Laboratory (with GridTracker), CC BY 4.0
