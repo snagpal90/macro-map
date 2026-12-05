@@ -4,6 +4,7 @@ from .bls_laus import BlsLausLoader
 from .bls_qcew import BlsQcewLoader
 from .census_bps import CensusBpsLoader
 from .census_pep import CensusPepLoader
+from .defense import DefenseJobsLoader, DodContractsLoader
 from .fhfa_hpi import FhfaHpiLoader
 from .fred import FredLoader
 from .zillow import ZillowLoader
@@ -19,4 +20,6 @@ LOADERS = {
     "fhfa_hpi": FhfaHpiLoader,
     "census_bps": CensusBpsLoader,
     "apartment_list": ApartmentListLoader,
+    "bls_qcew_defense": DefenseJobsLoader,
+    "usaspending": DodContractsLoader,
 }

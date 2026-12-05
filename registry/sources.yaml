@@ -67,3 +67,13 @@ sources:
     agency: U.S. Census Bureau
     homepage: https://www.census.gov/construction/bps/
     schedule: daily
+  bls_qcew_defense:
+    name: BLS QCEW, defense-heavy manufacturing industries
+    agency: Bureau of Labor Statistics
+    homepage: https://www.bls.gov/cew/
+    schedule: weekly
+  usaspending:
+    name: USAspending.gov (federal contract awards)
+    agency: U.S. Department of the Treasury
+    homepage: https://www.usaspending.gov
+    schedule: weekly

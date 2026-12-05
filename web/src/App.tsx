@@ -8,7 +8,7 @@ import Login, { ChangePassword } from "./Login";
 import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
 import { binOf, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
-import { fmtGrowth, fmtPeriod, fmtValue, LEVEL_NAMES, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
+import { fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
 import type { BBox, FlowRow, Frame, GrowthRow, Level, Metric, Place, Release, SearchHit } from "./types";
 
 const api = DEMO ? demoApi : liveApi;
@@ -272,7 +272,7 @@ function Main({ email }: { email: string | null }) {
   }, [selected, rows, rowByCode, level]);
 
   const unitLabel = (v: number) => (growthMode && metric
-    ? metric.growth === "none" ? `${v.toFixed(1)} per 1k` : fmtGrowth(v, metric, true)
+    ? metric.growth === "none" ? fmtPerCap(v, metric) : fmtGrowth(v, metric, true)
     : metric ? fmtValue(v, metric.unit, true) : "");
 
   const hoverText = (() => {
@@ -339,10 +339,10 @@ function Main({ email }: { email: string | null }) {
             <div className="title-select-wrap">
               <span className="title-text">{metric?.name ?? "Choose a layer"}</span>
               <select className="title-select" value={metric?.metric_id ?? ""} onChange={(e) => setMetricId(e.target.value)} aria-label="Layer">
-                {(["driver", "outcome", "context"] as const).map((role) => {
-                  const ms = mapMetrics.filter((m) => m.role === role);
+                {["Drivers", "Housing outcomes", "Defense industrial", "Context"].map((grp) => {
+                  const ms = mapMetrics.filter((m) => groupOf(m) === grp);
                   return ms.length ? (
-                    <optgroup key={role} label={role === "driver" ? "Drivers" : role === "outcome" ? "Housing outcomes" : "Context"}>
+                    <optgroup key={grp} label={grp}>
                       {ms.map((m) => <option key={m.metric_id} value={m.metric_id}>{m.name}</option>)}
                     </optgroup>
                   ) : null;
@@ -353,7 +353,7 @@ function Main({ email }: { email: string | null }) {
             {metric && (
               <div className="layer-sub">
                 {growthMode
-                  ? metric.growth === "none" ? "Total over the window, per 1,000 residents" : metric.growth === "diff" ? "Change over the window, ranked" : "Annual growth, ranked by percentile"
+                  ? metric.growth === "none" ? `Total over the window, ${perCapLabel(metric).toLowerCase()}` : metric.growth === "diff" ? "Change over the window, ranked" : "Annual growth, ranked by percentile"
                   : "Level in the selected period"}
                 {" · "}{metric.source}
               </div>
@@ -409,7 +409,7 @@ function Main({ email }: { email: string | null }) {
           {metric && (
             <div className="legend">
               <div className="legend-title">
-                {growthMode ? (metric.growth === "none" ? "Per 1,000 residents" : "Growth percentile") : (period_ ? fmtPeriod(period_, metric.frequency) : "")}
+                {growthMode ? (metric.growth === "none" ? perCapLabel(metric) : "Growth percentile") : (period_ ? fmtPeriod(period_, metric.frequency) : "")}
                 <span className="muted"> · {LEVEL_NAMES[level ?? "state"]}</span>
               </div>
               {scale ? (() => {
@@ -457,7 +457,7 @@ function Main({ email }: { email: string | null }) {
               <div className="tt-head">{scale?.bins.has(hover.code) && <span className="sw" style={{ background: scale.colors[scale.bins.get(hover.code)!] }} />}<b>{hoverText.name}</b></div>
               <div>{hoverText.value}{!growthMode && period_ ? ` (${fmtPeriod(period_, metric!.frequency)})` : ""}</div>
               {hoverText.r && "annual_rate_pct" in hoverText.r && <div>{fmtGrowth(hoverText.r.annual_rate_pct, metric!, true)} · {ordinal(hoverText.r.rank)} of {hoverText.r.places_ranked}</div>}
-              {hoverText.r && "per_1k" in hoverText.r && <div>{fmtValue(hoverText.r.total, metric!.unit)} total{hoverText.r.per_1k != null ? `, ${hoverText.r.per_1k.toFixed(1)} per 1k` : ""} · {ordinal(hoverText.r.rank)} of {hoverText.r.places_ranked}</div>}
+              {hoverText.r && "per_1k" in hoverText.r && <div>{fmtValue(hoverText.r.total, metric!.unit)} total{hoverText.r.per_1k != null ? `, ${fmtPerCap(hoverText.r.per_1k, metric!)}` : ""} · {ordinal(hoverText.r.rank)} of {hoverText.r.places_ranked}</div>}
             </div>
           )}
           {level && geo === "auto" && target !== level && (

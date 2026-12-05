@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { fmtGrowth, fmtPeriod, fmtValue, LEVEL_NAMES } from "./format";
+import { fmtGrowth, fmtPeriod, fmtValue, LEVEL_NAMES, perCapLabel, perResident } from "./format";
 import type { FlowRow, GrowthRow, Level, Metric } from "./types";
 
 type Row = GrowthRow | FlowRow;
@@ -27,7 +27,7 @@ export default function Rankings({ metric, level, window, rows, error, selected,
         { key: "rank", label: "Rank", num: true, get: (r) => r.rank, fmt: (r) => String(r.rank) },
         { key: "name", label: "Place", num: false, get: (r) => r.name, fmt: (r) => r.name },
         { key: "total", label: "Total over window", num: true, get: (r) => r.total, fmt: (r) => fmtValue(r.total, metric.unit) },
-        { key: "per_1k", label: "Per 1,000 residents", num: true, get: (r) => r.per_1k, fmt: (r) => (r.per_1k == null ? "–" : r.per_1k.toFixed(1)) },
+        { key: "per_1k", label: perCapLabel(metric), num: true, get: (r) => r.per_1k, fmt: (r) => (r.per_1k == null ? "–" : perResident(metric) ? fmtValue(r.per_1k / 1000, "usd") : r.per_1k.toFixed(1)) },
         { key: "percentile", label: "Percentile", num: true, get: (r) => r.percentile, fmt: (r) => String(Math.round(r.percentile)) },
       ]
     : [
@@ -92,7 +92,7 @@ export default function Rankings({ metric, level, window, rows, error, selected,
   }
 
   const title = flow
-    ? `${metric.name}, ${fmtPeriod(window[0], metric.frequency)} to ${fmtPeriod(window[1], metric.frequency)}, ranked per 1,000 residents`
+    ? `${metric.name}, ${fmtPeriod(window[0], metric.frequency)} to ${fmtPeriod(window[1], metric.frequency)}, ranked ${perCapLabel(metric).toLowerCase()}`
     : `${metric.name}: ${metric.growth === "diff" ? "change" : "growth"} from ${fmtPeriod(window[0], metric.frequency)} to ${fmtPeriod(window[1], metric.frequency)}`;
 
   return (

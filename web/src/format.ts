@@ -54,3 +54,16 @@ export function periodYearsBefore(periods: string[], end: string, years: number)
   for (const p of periods) if (Math.abs(Date.parse(p) - target) < Math.abs(Date.parse(best) - target)) best = p;
   return best;
 }
+
+/** Flow layers rank the window total per 1,000 residents; dollars read better per resident. */
+export const perResident = (m: Metric) => m.unit === "usd" || m.unit === "usd_chained";
+export function fmtPerCap(per1k: number | null | undefined, m: Metric): string {
+  if (per1k == null || !Number.isFinite(per1k)) return "–";
+  return perResident(m) ? `${fmtValue(per1k / 1000, "usd")} per resident` : `${per1k.toFixed(1)} per 1k`;
+}
+export const perCapLabel = (m: Metric) => (perResident(m) ? "Per resident" : "Per 1,000 residents");
+/** Thematic group for the layer picker */
+export function groupOf(m: Metric): string {
+  if (/^(defense_|dod_)/.test(m.metric_id)) return "Defense industrial";
+  return m.role === "driver" ? "Drivers" : m.role === "outcome" ? "Housing outcomes" : "Context";
+}

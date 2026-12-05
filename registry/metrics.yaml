@@ -253,3 +253,52 @@ metrics:
     is_flow: true
     status: live
     config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+
+  # ---- Defense-industrial layer ----
+  defense_mfg_jobs:
+    name: Defense & aerospace manufacturing jobs
+    description: >-
+      Private jobs in 12 defense-heavy industries (aircraft and parts, missiles and space vehicles, armored
+      vehicles, shipbuilding, ammunition, small arms, guidance and detection instruments). Counts only the
+      industries BLS discloses in each place, so small counties read low. Aerospace includes civil aviation.
+    unit: jobs
+    source: bls_qcew_defense
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+  defense_mfg_estabs:
+    name: Defense & aerospace manufacturing establishments
+    description: Count of plants and sites in the same 12 industries. Published even where BLS hides job counts.
+    unit: count
+    source: bls_qcew_defense
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+  dod_contracts:
+    name: DoD prime contract dollars
+    description: >-
+      Department of Defense contract obligations by place of performance (where the work happens), by federal
+      fiscal year (Oct to Sep). Prime contracts only.
+    unit: usd
+    source: usaspending
+    role: driver
+    frequency: annual
+    levels: [state, cbsa, county]
+    is_flow: true
+    status: live
+    config: {aggregate_to: [cbsa], aggregate_missing: zero}
+  dod_subcontracts:
+    name: DoD subcontract dollars (supply chain)
+    description: >-
+      First-tier subcontracts under DoD prime contracts, by subcontractor place of performance. A supply-chain
+      proxy; reporting is incomplete and thin before FY2011.
+    unit: usd
+    source: usaspending
+    role: driver
+    frequency: annual
+    levels: [state, cbsa, county]
+    is_flow: true
+    status: live
+    config: {aggregate_to: [cbsa], aggregate_missing: zero}
