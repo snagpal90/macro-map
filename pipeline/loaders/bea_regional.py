@@ -34,6 +34,7 @@ class BeaRegionalLoader(Loader):
     source_id = "bea_regional"
 
     def fetch(self) -> list[RawFile]:
+        self.failures = []
         if not self.api_key:
             raise RuntimeError("BEA_API_KEY is not set")
         out = []
@@ -42,14 +43,41 @@ class BeaRegionalLoader(Loader):
             for geo in LEVELS:
                 params = dict(UserID=self.api_key, method="GetData", datasetname="Regional", TableName=table,
                               LineCode=line, GeoFips=geo, Year="ALL", ResultFormat="json")
-                r = self.get(API, **params)
-                payload = r.json()
-                err = payload.get("BEAAPI", {}).get("Results", {}).get("Error") or payload.get("BEAAPI", {}).get("Error")
-                if err:
-                    raise RuntimeError(f"BEA {table} {geo}: {err}")
-                out.append(RawFile(dataset=f"{m.metric_id}-{geo}", data=r.content, ext="json",
+                payload, content = self._call(params)
+                if self._error(payload):
+                    # large all-years requests sometimes fail; retry in 5-year chunks and merge
+                    rows, errors = [], []
+                    for years in self._year_chunks():
+                        p2, _ = self._call(params | {"Year": ",".join(map(str, years))})
+                        if self._error(p2):
+                            errors.append(f"{years[0]}-{years[-1]}")
+                        else:
+                            rows += p2["BEAAPI"]["Results"]["Data"]
+                    if not rows:
+                        self.failures.append(f"{table} {geo}: {self._error(payload)}")
+                        continue
+                    content = json.dumps({"BEAAPI": {"Results": {"Data": rows}}, "chunk_errors": errors}).encode()
+                out.append(RawFile(dataset=f"{m.metric_id}-{geo}", data=content, ext="json",
                                    url=f"{API}?TableName={table}&LineCode={line}&GeoFips={geo}"))
+        if self.failures and not out:
+            raise RuntimeError("; ".join(self.failures))
         return out
+
+    failures: list[str]
+
+    def _call(self, params: dict):
+        r = self.get(API, **params)
+        return r.json(), r.content
+
+    @staticmethod
+    def _error(payload: dict):
+        b = payload.get("BEAAPI", {})
+        return b.get("Results", {}).get("Error") or b.get("Error")
+
+    @staticmethod
+    def _year_chunks() -> list[list[int]]:
+        years = list(range(2001, date.today().year))
+        return [years[i:i + 5] for i in range(0, len(years), 5)]
 
     def parse(self, raw: RawFile) -> Parsed:
         metric_id, geo = raw.dataset.rsplit("-", 1)

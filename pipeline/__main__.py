@@ -28,6 +28,9 @@ def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> 
     loader = LOADERS[source_id](metrics, api_key=os.environ.get(src.secret) if src.secret else None,
                                 context=Context(conn) if conn else None)
     summary = {"source": source_id, "files": []}
+    def note_failures():
+        if getattr(loader, "failures", None):
+            summary["partial_failures"] = loader.failures
     try:
         for raw in loader.fetch():
             digest = storage.sha256(raw.data)
@@ -63,6 +66,7 @@ def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> 
             else:
                 item["result"] = "dry-run ok" if checks["ok"] else "dry-run would hold"
             summary["files"].append(item)
+        note_failures()
     finally:
         if conn:
             conn.close()
@@ -75,6 +79,7 @@ def main(argv=None) -> int:
     sub.add_parser("check")
     sub.add_parser("migrate")
     sub.add_parser("sync-registry")
+    sub.add_parser("report")
     run = sub.add_parser("run")
     run.add_argument("--source", action="append", help="source_id; repeatable. Default: every source with a loader")
     run.add_argument("--dry-run", action="store_true")
@@ -96,6 +101,26 @@ def main(argv=None) -> int:
     if args.cmd == "migrate":
         with db.connect() as conn:
             print("Applied:", db.migrate(conn) or "nothing new")
+        return 0
+    if args.cmd == "report":
+        with db.connect() as conn, conn.cursor() as cur:
+            cur.execute("select pg_size_pretty(pg_database_size(current_database()))")
+            print("Database size:", cur.fetchone()[0])
+            cur.execute("""select relname, pg_size_pretty(pg_total_relation_size(c.oid)) from pg_class c
+                           join pg_namespace n on n.oid = c.relnamespace
+                           where n.nspname = 'core' and c.relkind = 'r' order by pg_total_relation_size(c.oid) desc""")
+            for name, size in cur.fetchall():
+                print(f"  {name}: {size}")
+            cur.execute("""select metric_id, count(*), min(period), max(period), count(distinct geo_id)
+                           from core.observation group by 1 order by 1""")
+            for r in cur.fetchall():
+                print(f"  {r[0]}: {r[1]:,} values, {r[2]} to {r[3]}, {r[4]:,} places")
+            cur.execute("""select geo_id, name, rank, round(annual_rate_pct::numeric, 2), percentile
+                           from core.growth_rank('pop_total', 'state', date '2020-07-01', date '2025-07-01')
+                           order by rank limit 10""")
+            print("Top 10 states by population growth, July 2020 to July 2025 (annual rate %):")
+            for r in cur.fetchall():
+                print(f"  {r[2]:>2}. {r[1]}: {r[3]}% (percentile {r[4]})")
         return 0
     if args.cmd == "sync-registry":
         with db.connect() as conn:

@@ -54,3 +54,6 @@ jobs:
         run: |
           SRC="${{ github.event.inputs.source }}"
           python -m pipeline run ${{ steps.gate.outputs.dry }} ${SRC:+--source "$SRC"}
+      - name: Database report
+        if: always() && steps.gate.outputs.dry == ''
+        run: python -m pipeline report
