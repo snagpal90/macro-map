@@ -3,6 +3,9 @@ name: Nightly data update
 on:
   schedule:
     - cron: "0 10 * * *"     # 10:00 UTC = 5 AM New York (6 AM in summer)
+  push:                     # run right away when loaders or the registry change
+    branches: [main]
+    paths: ["pipeline/**", "registry/**", "db/**"]
   workflow_dispatch:
     inputs:
       source:
