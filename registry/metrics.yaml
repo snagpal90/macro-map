@@ -654,3 +654,59 @@ metrics:
     growth: diff
     status: live
     config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  ces_payroll_jobs:
+    name: Payroll jobs (monthly)
+    description: "Total nonfarm payroll jobs, seasonally adjusted (BLS monthly survey). The fastest local jobs number, about 5 weeks behind; revised for two months and re-benchmarked each March."
+    unit: jobs
+    source: bls_ces
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa]
+    status: live
+  rdc_active_listings:
+    name: Homes for sale (active listings)
+    description: "For-sale homes listed on Realtor.com during the month, excluding pending. Rising inventory means buyers are getting the upper hand."
+    unit: count
+    source: realtor
+    role: outcome
+    frequency: monthly
+    levels: [nation, state, cbsa]
+    status: live
+  rdc_new_listings:
+    name: New listings
+    description: "Homes newly listed for sale during the month (Realtor.com). Sellers' willingness to list."
+    unit: count
+    source: realtor
+    role: outcome
+    frequency: monthly
+    levels: [nation, state, cbsa]
+    status: live
+  rdc_days_on_market:
+    name: Median days on market
+    description: "Median days a listing has been on Realtor.com. Falling means homes sell faster (a demand signal)."
+    unit: days
+    source: realtor
+    role: outcome
+    frequency: monthly
+    levels: [nation, state, cbsa]
+    growth: diff
+    status: live
+  rdc_price_cut_share:
+    name: Listings with a price cut (%)
+    description: "Share of active listings that cut their asking price during the month (Realtor.com). Rising means sellers are chasing a softening market."
+    unit: percent
+    source: realtor
+    role: outcome
+    frequency: monthly
+    levels: [nation, state, cbsa]
+    growth: diff
+    status: live
+  indeed_postings_index:
+    name: Job postings (Indeed index)
+    description: "Job postings on Indeed, seasonally adjusted, indexed to Feb 1, 2020 = 100. Weekly averages; metros of 500k+ people. Leads hiring by a few months."
+    unit: index
+    source: indeed
+    role: driver
+    frequency: weekly
+    levels: [nation, state, cbsa]
+    status: live

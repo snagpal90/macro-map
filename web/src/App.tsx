@@ -115,9 +115,10 @@ function Main({ email }: { email: string | null }) {
   const window_: [string, string] | null = useMemo(() => {
     if (!periods.length) return null;
     if (win && periods.includes(win[0]) && periods.includes(win[1]) && win[0] < win[1]) return win;
-    const s = periodYearsBefore(periods, last, years);
+    const fast = metric?.frequency === "monthly" || metric?.frequency === "weekly" || metric?.frequency === "daily";
+    const s = periodYearsBefore(periods, last, fast ? years : Math.max(1, years));
     return s < last ? [s, last] : periods.length > 1 ? [periods[0], last] : null;
-  }, [periods, win, years, last]);
+  }, [periods, win, years, last, metric]);
   const period_ = period && periods.includes(period) ? period : last;
 
   // Map frame (level mode, and hover values in growth mode)
@@ -366,7 +367,7 @@ function Main({ email }: { email: string | null }) {
             <div className="title-select-wrap">
               <span className="title-text">{metric?.name ?? "Choose a layer"}</span>
               <select className="title-select" value={metric?.metric_id ?? ""} onChange={(e) => setMetricId(e.target.value)} aria-label="Layer">
-                {["Drivers", "Housing outcomes", "Migration", "Affordability & supply", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"].map((grp) => {
+                {["Momentum (monthly & weekly)", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"].map((grp) => {
                   const ms = mapMetrics.filter((m) => groupOf(m) === grp);
                   return ms.length ? (
                     <optgroup key={grp} label={grp}>
@@ -404,8 +405,10 @@ function Main({ email }: { email: string | null }) {
             {(growthMode || tab === "rankings") && window_ ? (
               <>
                 <div className="seg">
-                  {[1, 3, 5, 10].map((y) => (
-                    <button key={y} className={!win && years === y ? "on" : ""} onClick={() => { setYears(y); setWin(null); }}>{y}Y</button>
+                  {(["monthly", "weekly", "daily"].includes(metric?.frequency ?? "") ? [0.25, 0.5, 1, 3, 5] : [1, 3, 5, 10]).map((y) => (
+                    <button key={y} className={!win && (years === y || (y === 1 && years < 1 && !["monthly", "weekly", "daily"].includes(metric?.frequency ?? ""))) ? "on" : ""}
+                      title={y < 1 ? "Annualized change over the last " + (y * 12) + " months" : undefined}
+                      onClick={() => { setYears(y); setWin(null); }}>{y < 1 ? `${y * 12}M` : `${y}Y`}</button>
                   ))}
                 </div>
                 <div className="chip range-chip">

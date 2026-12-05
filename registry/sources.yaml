@@ -143,3 +143,25 @@ sources:
     schedule: weekly
     lag: "Frozen snapshot (lines as of Dec 2021); HIFLD Open closed in 2025, so it won't update unless a mirror does"
     stale_after_days: 100000
+  bls_ces:
+    name: BLS Current Employment Statistics (state and metro)
+    agency: Bureau of Labor Statistics
+    homepage: https://www.bls.gov/sae/
+    secret: BLS_API_KEY
+    schedule: daily
+    lag: "About 5 weeks after month-end; revised monthly and re-benchmarked each March"
+    stale_after_days: 75
+  realtor:
+    name: Realtor.com residential listings data
+    agency: Realtor.com Economic Research
+    homepage: https://www.realtor.com/research/data/
+    schedule: daily
+    lag: "Monthly, posted in the first week of the next month"
+    stale_after_days: 70
+  indeed:
+    name: Indeed Hiring Lab job postings index
+    agency: Indeed Hiring Lab
+    homepage: https://github.com/hiring-lab/job_postings_tracker
+    schedule: daily
+    lag: "Daily data, refreshed weekly (about 1 week behind)"
+    stale_after_days: 30

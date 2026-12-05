@@ -9,7 +9,10 @@ from .eia_860m import Eia860mLoader
 from .census_pep import CensusPepLoader
 from .defense import DefenseJobsLoader, DodContractsLoader
 from .fema_nri import FemaNriLoader
+from .bls_ces import BlsCesLoader
 from .fhfa_hpi import FhfaHpiLoader
+from .indeed import IndeedLoader
+from .realtor import RealtorLoader
 from .hifld_grid import HifldGridLoader
 from .lbnl_queues import LbnlQueuesLoader
 from .fred import FredLoader
@@ -36,4 +39,7 @@ LOADERS = {
     "irs_migration": IrsMigrationLoader,
     "fema_nri": FemaNriLoader,
     "hifld_grid": HifldGridLoader,
+    "bls_ces": BlsCesLoader,
+    "realtor": RealtorLoader,
+    "indeed": IndeedLoader,
 }

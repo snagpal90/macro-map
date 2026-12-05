@@ -102,3 +102,22 @@ ideas:
     notes: >-
       IRS county-to-county migration (with a where-from / where-to view), rent- and price-to-income (Census ACS),
       FEMA National Risk Index, and new residents and new jobs per permitted home.
+  momentum:
+    title: Momentum layers (freshest data)
+    status: live
+    category: New layer
+    notes: >-
+      Monthly BLS payroll jobs by metro (about 5 weeks behind), Realtor.com listings (inventory, new listings, days on
+      market, price cuts), Indeed job postings (weekly), plus 3-month and 6-month windows on the map.
+  momentum_county:
+    title: Realtor.com listings by county
+    status: idea
+    category: New layer
+    notes: >-
+      Same listings data for about 3,000 counties. Adds roughly 50-100 MB, so it waits on the Supabase Pro decision.
+  iso_queues:
+    title: Interconnection queues straight from grid operators
+    status: in_progress
+    category: Power & data centers
+    notes: >-
+      ERCOT, MISO and PJM publish their queues monthly or faster, versus the annual national file we use now.
