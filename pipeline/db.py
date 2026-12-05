@@ -13,10 +13,35 @@ OBS_COLUMNS = ["metric_id", "geo_id", "period", "value", "moe"]
 GEO_COLUMNS = ["geo_id", "level", "code", "name", "state_fips"]
 
 
+def clean_url(raw: str) -> str:
+    """Tolerate common copy-paste slips: surrounding spaces, quotes, backticks, a 'DATABASE_URL=' prefix."""
+    url = raw.strip().strip("`'\"").strip()
+    if url.upper().startswith("DATABASE_URL="):
+        url = url.split("=", 1)[1].strip().strip("`'\"")
+    return url
+
+
+def describe_url_problem(url: str) -> str | None:
+    """Explains what is wrong with the connection string without printing it."""
+    if not url.startswith(("postgresql://", "postgres://")):
+        return "it does not start with postgresql:// (check that the whole string was copied)"
+    if "[" in url or "]" in url:
+        return "it still contains square brackets; replace [YOUR-PASSWORD], brackets included, with the password"
+    if url.count("@") != 1:
+        return "it has more than one @; the password probably contains @ (reset it to letters and numbers only)"
+    if ":6543/" in url:
+        return "it uses port 6543 (transaction pooler); copy the Session pooler string (port 5432) instead"
+    return None
+
+
 def connect() -> psycopg.Connection:
-    url = os.environ.get("DATABASE_URL")
-    if not url:
+    raw = os.environ.get("DATABASE_URL")
+    if not raw:
         raise SystemExit("DATABASE_URL is not set")
+    url = clean_url(raw)
+    problem = describe_url_problem(url)
+    if problem:
+        raise SystemExit(f"DATABASE_URL looks wrong: {problem}")
     return psycopg.connect(url)
 
 
