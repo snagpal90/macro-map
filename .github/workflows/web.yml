@@ -29,8 +29,8 @@ jobs:
         id: tiles
         uses: actions/cache@v4
         with:
-          path: web/public/tiles
-          key: boundaries-v1-${{ hashFiles('web/scripts/build_tiles.sh', 'web/scripts/boundaries_geojson.py', 'pipeline/geo.py') }}
+          path: web/tiles-build
+          key: boundaries-v2-${{ hashFiles('web/scripts/build_tiles.sh', 'web/scripts/boundaries_geojson.py', 'pipeline/geo.py') }}
       - name: Restore tippecanoe
         if: steps.tiles.outputs.cache-hit != 'true'
         id: tippecanoe
@@ -56,12 +56,19 @@ jobs:
           pip install -r requirements.txt
           export PATH="$HOME/tippecanoe-bin:$PATH"
           bash web/scripts/build_tiles.sh
-      - name: Check tile size (Cloudflare Pages allows 25 MiB per file)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Upload tiles to R2 (the map reads them through functions/tiles)
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
-          ls -la web/public/tiles
-          size=$(stat -c %s web/public/tiles/boundaries.pmtiles)
-          echo "boundaries.pmtiles: $((size / 1024 / 1024)) MiB"
-          test "$size" -lt 26214400
+          ls -la web/tiles-build
+          pip install -q boto3
+          python web/scripts/upload_tiles.py web/tiles-build
 
       # ---- App ----
       - uses: actions/setup-node@v4
