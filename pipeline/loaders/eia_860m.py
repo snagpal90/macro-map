@@ -82,10 +82,16 @@ class Eia860mLoader(Loader):
         links = find_links(html)
         out = []
         for d in self.wanted(links):
-            r = self.http.get(links[d], timeout=300)
-            if r.status_code == 404:
+            r = None
+            for url in (links[d], links[d].replace("/eia860m/xls/", "/eia860m/archive/xls/")):
+                r = self.http.get(url, timeout=300)
+                if r.ok and r.content[:2] == b"PK":   # a real .xlsx (zip) file
+                    break
+                print(f"::warning::EIA-860M {d:%Y-%m}: {url} returned {r.status_code}, "
+                      f"{r.headers.get('content-type')}, {len(r.content)} bytes")
+                r = None
+            if r is None:
                 continue
-            r.raise_for_status()
             out.append(RawFile(dataset=d.isoformat()[:7], data=r.content, ext="xlsx", url=links[d]))
         return out
 
