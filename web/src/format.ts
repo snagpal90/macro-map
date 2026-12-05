@@ -14,6 +14,8 @@ export function fmtValue(v: number | null | undefined, unit: string, short = fal
       return `${v.toFixed(1)}%`;
     case "index":
       return v.toFixed(1);
+    case "mw":
+      return `${short || Math.abs(v) >= 1e5 ? compact.format(v) : whole.format(v)} MW`;
     default:
       return short || Math.abs(v) >= 1e6 ? compact.format(v) : big ? whole.format(v) : v.toLocaleString("en-US", { maximumFractionDigits: 1 });
   }
@@ -65,5 +67,6 @@ export const perCapLabel = (m: Metric) => (perResident(m) ? "Per resident" : "Pe
 /** Thematic group for the layer picker */
 export function groupOf(m: Metric): string {
   if (/^(defense_|dod_)/.test(m.metric_id)) return "Defense industrial";
+  if (/^(power_|dc_)/.test(m.metric_id)) return "Power & data centers";
   return m.role === "driver" ? "Drivers" : m.role === "outcome" ? "Housing outcomes" : "Context";
 }

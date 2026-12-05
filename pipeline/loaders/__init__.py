@@ -3,6 +3,8 @@ from .bea_regional import BeaRegionalLoader
 from .bls_laus import BlsLausLoader
 from .bls_qcew import BlsQcewLoader
 from .census_bps import CensusBpsLoader
+from .census_cbp import CensusCbpLoader
+from .eia_860m import Eia860mLoader
 from .census_pep import CensusPepLoader
 from .defense import DefenseJobsLoader, DodContractsLoader
 from .fhfa_hpi import FhfaHpiLoader
@@ -22,4 +24,6 @@ LOADERS = {
     "apartment_list": ApartmentListLoader,
     "bls_qcew_defense": DefenseJobsLoader,
     "usaspending": DodContractsLoader,
+    "eia_860m": Eia860mLoader,
+    "census_cbp": CensusCbpLoader,
 }

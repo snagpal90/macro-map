@@ -302,3 +302,70 @@ metrics:
     is_flow: true
     status: live
     config: {aggregate_to: [cbsa], aggregate_missing: zero}
+
+  # ---- Power and data centers ----
+  power_capacity_mw:
+    name: Power generating capacity (MW)
+    description: >-
+      Nameplate capacity of operating generators of 1 MW or more (EIA-860M), placed in counties by plant location.
+    unit: mw
+    source: eia_860m
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  power_planned_mw:
+    name: Planned power additions (MW)
+    description: >-
+      Generators under construction or planned, any in-service year. Planned projects often slip or get cancelled.
+    unit: mw
+    source: eia_860m
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  power_planned_fast_mw:
+    name: Planned gas, battery and solar additions (MW)
+    description: >-
+      The subset of planned additions that can be built fastest, which is what data center loads tend to pull in.
+    unit: mw
+    source: eia_860m
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  power_retiring_mw:
+    name: Scheduled power retirements (MW)
+    description: >-
+      Operating generators with a planned retirement date.
+    unit: mw
+    source: eia_860m
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  dc_estabs:
+    name: Data center and hosting establishments
+    description: >-
+      County Business Patterns, NAICS 518210 (computing infrastructure, data processing, web hosting). Counts sites,
+      not megawatts, and includes hosting firms that aren't data centers.
+    unit: count
+    source: census_cbp
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa], aggregate_missing: zero}
+  dc_jobs:
+    name: Data center and hosting jobs
+    description: Payroll jobs in NAICS 518210. Census withholds counts in many counties, so small places read as no data.
+    unit: jobs
+    source: census_cbp
+    role: driver
+    frequency: annual
+    levels: [nation, state, county]
+    status: live

@@ -77,3 +77,14 @@ sources:
     agency: U.S. Department of the Treasury
     homepage: https://www.usaspending.gov
     schedule: weekly
+  eia_860m:
+    name: EIA-860M monthly generator inventory
+    agency: U.S. Energy Information Administration
+    homepage: https://www.eia.gov/electricity/data/eia860m/
+    schedule: weekly
+  census_cbp:
+    name: Census County Business Patterns
+    agency: U.S. Census Bureau
+    homepage: https://www.census.gov/programs-surveys/cbp.html
+    secret: CENSUS_API_KEY
+    schedule: weekly
