@@ -52,7 +52,11 @@ class FemaNriLoader(Loader):
 
     def fetch(self) -> list[RawFile]:
         for url in self.candidates():
-            r = self.http.get(url, timeout=300, headers=BROWSER | {"Referer": PAGE})
+            try:
+                r = self.http.get(url, timeout=300, headers=BROWSER | {"Referer": PAGE})
+            except Exception as e:   # noqa: BLE001
+                print(f"::warning::FEMA NRI: {url} failed ({e})")
+                continue
             if r.ok and r.content[:2] == b"PK":
                 version = r.headers.get("Last-Modified", "")
                 try:

@@ -625,7 +625,7 @@ metrics:
     status: live
   grid_hv_sub_km:
     name: "Distance to a 230 kV+ substation (km)"
-    description: "Straight-line distance from the county's center to the nearest in-service substation of 230 kV or more (HIFLD). A rough proxy for how easy it is to hook up a big new load like a data center; actual headroom isn't public. Lower is closer."
+    description: "Straight-line distance from the county's center to the nearest 230 kV+ substation (HIFLD; substations located where 230 kV+ lines end, plus ORNL's substation list, as of Dec 2021). A rough proxy for how easy it is to hook up a big new load like a data center; actual headroom isn't public. Lower is closer."
     unit: km
     source: hifld_grid
     role: context
@@ -645,7 +645,7 @@ metrics:
     status: live
   grid_hv_subs:
     name: "High-voltage substations (230 kV+)"
-    description: "Number of in-service substations of 230 kV or more inside the area (HIFLD, frozen around 2022-23)."
+    description: "Approximate number of 230 kV+ substations and line junctions inside the area (where 230 kV+ lines end, HIFLD Dec 2021, plus ORNL's substation list). A rough count, not an official tally."
     unit: count
     source: hifld_grid
     role: context
