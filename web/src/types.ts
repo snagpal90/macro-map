@@ -1,0 +1,88 @@
+export type Level = "nation" | "state" | "cbsa" | "county" | "tract";
+
+export interface Metric {
+  metric_id: string;
+  name: string;
+  description: string | null;
+  unit: string;
+  role: "driver" | "outcome" | "context";
+  frequency: "annual" | "quarterly" | "monthly" | "weekly" | "daily";
+  growth: "pct" | "diff" | "none";
+  is_flow: boolean;
+  source: string;
+  source_url: string | null;
+  /** periods (ISO dates) available at each level */
+  levels: Partial<Record<Level, string[]>>;
+}
+
+/** code -> value for one map frame */
+export type Frame = Record<string, number>;
+
+export interface GrowthRow {
+  code: string;
+  geo_id: string;
+  name: string;
+  start_value: number;
+  end_value: number;
+  total_change_pct: number;
+  annual_rate_pct: number;
+  rank: number;
+  percentile: number;
+  places_ranked: number;
+}
+
+export interface FlowRow {
+  code: string;
+  geo_id: string;
+  name: string;
+  total: number;
+  periods: number;
+  start_population: number | null;
+  per_1k: number | null;
+  rank: number;
+  percentile: number;
+  places_ranked: number;
+}
+
+export type BBox = [number, number, number, number];
+
+export interface Place {
+  geo_id: string;
+  name: string;
+  level: Level;
+  code: string;
+  bbox: BBox | null;
+  metros: { geo_id: string; name: string }[];
+  series: Record<string, [string, number][]>;
+}
+
+export interface SearchHit {
+  geo_id: string;
+  name: string;
+  level: Level;
+  bbox: BBox | null;
+}
+
+export interface Release {
+  fetched_at: string;
+  source: string;
+  dataset: string;
+  status: string;
+  rows: number | null;
+}
+
+export interface Api {
+  demo: boolean;
+  metrics(): Promise<Metric[]>;
+  layer(metric: string, level: Level, period: string): Promise<Frame>;
+  growth(metric: string, level: Level, start: string, end: string): Promise<GrowthRow[]>;
+  flowRank(metric: string, level: Level, start: string, end: string): Promise<FlowRow[]>;
+  place(geoId: string): Promise<Place | null>;
+  search(q: string): Promise<SearchHit[]>;
+  releases(): Promise<Release[]>;
+}
+
+/** Where map shapes come from: one PMTiles archive with a layer per level, or (demo) GeoJSON files. */
+export type Boundaries =
+  | { kind: "pmtiles"; url: string; levels: Level[] }
+  | { kind: "geojson"; urls: Partial<Record<Level, string>>; levels: Level[] };

@@ -1,0 +1,363 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import MapView, { type HoverInfo } from "./MapView";
+import Rankings from "./Rankings";
+import PlacePanel from "./PlacePanel";
+import WhatsNew from "./WhatsNew";
+import Login from "./Login";
+import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
+import { demoApi, demoBoundaries } from "./demo";
+import { binOf, DIVERGING, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL } from "./color";
+import { fmtGrowth, fmtPeriod, fmtValue, LEVEL_NAMES, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
+import type { BBox, FlowRow, Frame, GrowthRow, Level, Metric, Place, Release, SearchHit } from "./types";
+
+const api = DEMO ? demoApi : liveApi;
+const boundaries = DEMO ? demoBoundaries : liveBoundaries;
+
+type GeoChoice = "auto" | Level;
+type Mode = "level" | "growth";
+type Tab = "map" | "rankings" | "new";
+
+const PREFS: Record<Level, Level[]> = {
+  nation: ["state"],
+  state: ["state", "cbsa", "county", "tract"],
+  cbsa: ["cbsa", "county", "state", "tract"],
+  county: ["county", "cbsa", "state", "tract"],
+  tract: ["tract", "county", "cbsa", "state"],
+};
+const autoTarget = (z: number): Level => (z < 4.6 ? "state" : z < 9.5 ? "county" : "tract");
+
+function readHash(): Record<string, string> {
+  return Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+}
+
+export default function App() {
+  const [session, setSession] = useState<Session | null | undefined>(DEMO ? null : undefined);
+  useEffect(() => {
+    if (!supabase) { setSession(null); return; }
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  if (!DEMO && session === undefined) return <div className="login"><div className="muted">Loading…</div></div>;
+  if (!DEMO && !session) return <Login />;
+  return <Main email={session?.user.email ?? null} />;
+}
+
+function Main({ email }: { email: string | null }) {
+  const h0 = useRef(readHash()).current;
+  const [metrics, setMetrics] = useState<Metric[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [metricId, setMetricId] = useState(h0.m ?? "pop_total");
+  const [geo, setGeo] = useState<GeoChoice>((h0.g as GeoChoice) ?? "auto");
+  const [mode, setMode] = useState<Mode>((h0.mode as Mode) ?? "growth");
+  const [tab, setTab] = useState<Tab>((h0.tab as Tab) ?? "map");
+  const [zoom, setZoom] = useState(3.4);
+  const [years, setYears] = useState<number>(Number(h0.y ?? 5));
+  const [win, setWin] = useState<[string, string] | null>(h0.s && h0.e ? [h0.s, h0.e] : null);
+  const [period, setPeriod] = useState<string | null>(h0.p ?? null);
+  const [selected, setSelected] = useState<string | null>(h0.sel ?? null);
+  const [place, setPlace] = useState<Place | null>(null);
+  const [placeLoading, setPlaceLoading] = useState(false);
+  const [hover, setHover] = useState<HoverInfo | null>(null);
+  const [fitTo, setFitTo] = useState<{ bbox: BBox; key: number } | null>(null);
+  const [frame, setFrame] = useState<Frame | null>(null);
+  const [rows, setRows] = useState<(GrowthRow | FlowRow)[] | null>(null);
+  const [rowsErr, setRowsErr] = useState<string | null>(null);
+  const [releases, setReleases] = useState<Release[] | null>(null);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [menu, setMenu] = useState(false);
+
+  useEffect(() => {
+    api.metrics().then(setMetrics).catch((e) => setErr(String(e.message ?? e)));
+  }, []);
+
+  const mapMetrics = useMemo(
+    () => (metrics ?? []).filter((m) => boundaries.levels.some((l) => (m.levels[l]?.length ?? 0) > 0)),
+    [metrics],
+  );
+  const metric = mapMetrics.find((m) => m.metric_id === metricId) ?? mapMetrics[0];
+  const available = useMemo(
+    () => (metric ? boundaries.levels.filter((l) => (metric.levels[l]?.length ?? 0) > 0) : []),
+    [metric],
+  );
+  const target: Level = geo === "auto" ? autoTarget(zoom) : geo;
+  const level: Level | undefined = PREFS[target].find((l) => available.includes(l)) ?? available[0];
+  const periods = useMemo(() => (metric && level ? metric.levels[level] ?? [] : []), [metric, level]);
+  const growthMode = mode === "growth";
+
+  // Keep the window and period valid for the current metric and level
+  const last = periods[periods.length - 1];
+  const window_: [string, string] | null = useMemo(() => {
+    if (!periods.length) return null;
+    if (win && periods.includes(win[0]) && periods.includes(win[1]) && win[0] < win[1]) return win;
+    const s = periodYearsBefore(periods, last, years);
+    return s < last ? [s, last] : periods.length > 1 ? [periods[0], last] : null;
+  }, [periods, win, years, last]);
+  const period_ = period && periods.includes(period) ? period : last;
+
+  // Map frame (level mode, and hover values in growth mode)
+  useEffect(() => {
+    if (!metric || !level || !period_) return;
+    let live = true;
+    setFrame(null);
+    api.layer(metric.metric_id, level, growthMode && window_ ? window_[1] : period_)
+      .then((f) => live && setFrame(f)).catch((e) => live && setErr(String(e.message ?? e)));
+    return () => { live = false; };
+  }, [metric, level, period_, growthMode, window_]);
+
+  // Growth / flow rankings (growth map and rankings tab)
+  const needRows = growthMode || tab === "rankings";
+  useEffect(() => {
+    if (!metric || !level || !window_ || !needRows) return;
+    let live = true;
+    setRows(null);
+    setRowsErr(null);
+    const f = metric.growth === "none" ? api.flowRank : api.growth;
+    f(metric.metric_id, level, window_[0], window_[1])
+      .then((r) => live && setRows(r)).catch((e) => live && setRowsErr(String(e.message ?? e)));
+    return () => { live = false; };
+  }, [metric, level, window_, needRows]);
+
+  useEffect(() => {
+    if (tab === "new" && !releases) api.releases().then(setReleases).catch((e) => setErr(String(e.message ?? e)));
+  }, [tab, releases]);
+
+  // Place panel
+  useEffect(() => {
+    if (!selected) { setPlace(null); return; }
+    let live = true;
+    setPlaceLoading(true);
+    api.place(selected).then((p) => { if (live) { setPlace(p); setPlaceLoading(false); } })
+      .catch((e) => { if (live) { setErr(String(e.message ?? e)); setPlaceLoading(false); } });
+    return () => { live = false; };
+  }, [selected]);
+
+  // Search
+  useEffect(() => {
+    if (q.trim().length < 2) { setHits([]); return; }
+    const t = setTimeout(() => api.search(q.trim()).then(setHits).catch(() => setHits([])), 200);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  // Shareable link
+  useEffect(() => {
+    const p = new URLSearchParams({ m: metric?.metric_id ?? metricId, mode, g: geo, tab, y: String(years) });
+    if (win) { p.set("s", win[0]); p.set("e", win[1]); }
+    if (period) p.set("p", period);
+    if (selected) p.set("sel", selected);
+    history.replaceState(null, "", "#" + p.toString());
+  }, [metric, metricId, mode, geo, tab, years, win, period, selected]);
+
+  // Colors
+  const rowByCode = useMemo(() => new Map((rows ?? []).map((r) => [r.code, r])), [rows]);
+  const scale = useMemo(() => {
+    if (growthMode) {
+      if (!rows) return null;
+      const bins = new Map<string, number>();
+      const ranges: [number, number][] = DIVERGING.map(() => [Infinity, -Infinity]);
+      for (const r of rows) {
+        const b = percentileBin(r.percentile);
+        bins.set(r.code, b);
+        const v = "annual_rate_pct" in r ? r.annual_rate_pct : r.per_1k ?? r.total;
+        ranges[b] = [Math.min(ranges[b][0], v), Math.max(ranges[b][1], v)];
+      }
+      return { bins, colors: DIVERGING, legend: DIVERGING.map((c, i) => ({ color: c, label: PERCENTILE_LABELS[i], range: ranges[i] })) };
+    }
+    if (!frame) return null;
+    const vals = Object.values(frame);
+    const { breaks, bins: qb } = quantileBins(vals, SEQUENTIAL);
+    const bins = new Map<string, number>();
+    for (const [c, v] of Object.entries(frame)) bins.set(c, binOf(v, breaks));
+    return { bins, colors: SEQUENTIAL, legend: qb.map((b) => ({ color: b.color, label: "", range: [b.lo, b.hi] as [number, number] })) };
+  }, [growthMode, rows, frame]);
+
+  useEffect(() => setHover(null), [level, metric]);
+
+  const emptyBins = useMemo(() => new Map<string, number>(), []);
+
+  function selectPlace(geoId: string) {
+    setSelected(geoId);
+  }
+  function openHit(h: SearchHit) {
+    setQ("");
+    setHits([]);
+    if (h.bbox) setFitTo({ bbox: h.bbox, key: Date.now() });
+    if (geo === "auto" && h.level !== target && available.includes(h.level)) setGeo(h.level);
+    setSelected(h.geo_id);
+    setTab("map");
+  }
+
+  const selRank = useMemo(() => {
+    if (!selected || !rows || !level || !selected.startsWith(level + ":")) return null;
+    const r = rowByCode.get(selected.split(":")[1]);
+    return r ? { rank: r.rank, of: r.places_ranked, percentile: r.percentile } : null;
+  }, [selected, rows, rowByCode, level]);
+
+  const unitLabel = (v: number) => (growthMode && metric
+    ? metric.growth === "none" ? `${v.toFixed(1)} per 1k` : fmtGrowth(v, metric, true)
+    : metric ? fmtValue(v, metric.unit, true) : "");
+
+  const hoverText = (() => {
+    if (!hover || !metric) return null;
+    const r = rowByCode.get(hover.code);
+    const v = frame?.[hover.code];
+    return { name: hover.name, value: v != null ? fmtValue(v, metric.unit) : "No data", r };
+  })();
+
+  if (err && !metrics) return <div className="login"><div className="error">Couldn't load data: {err}</div></div>;
+
+  return (
+    <div className={"app" + (selected ? " has-panel" : "")}>
+      <header className="topbar">
+        <div className="brand"><img src="/icon.svg" alt="" width={24} height={24} /> Macro Map{api.demo && <span className="tag held">Demo data</span>}</div>
+        <nav className="tabs">
+          {(["map", "rankings", "new"] as Tab[]).map((t) => (
+            <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
+              {t === "map" ? "Map" : t === "rankings" ? "Rankings" : "What's new"}
+            </button>
+          ))}
+        </nav>
+        <div className="search">
+          <input className="input" placeholder="Find a state, metro or county" value={q} onChange={(e) => setQ(e.target.value)} />
+          {hits.length > 0 && (
+            <ul className="hits">
+              {hits.map((h) => (
+                <li key={h.geo_id}><button onClick={() => openHit(h)}>{h.name} <span className="muted small">{LEVEL_SINGULAR[h.level]}</span></button></li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="account">
+          <button className="icon-btn" onClick={() => setMenu((x) => !x)} aria-label="Account">☰</button>
+          {menu && (
+            <div className="menu">
+              {email && <div className="muted small pad">{email}</div>}
+              {supabase && <button onClick={() => supabase!.auth.signOut()}>Sign out</button>}
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div className="controls">
+        <label className="ctl">
+          <span>Layer</span>
+          <select value={metric?.metric_id ?? ""} onChange={(e) => setMetricId(e.target.value)}>
+            {(["driver", "outcome", "context"] as const).map((role) => {
+              const ms = mapMetrics.filter((m) => m.role === role);
+              return ms.length ? (
+                <optgroup key={role} label={role === "driver" ? "Drivers" : role === "outcome" ? "Housing outcomes" : "Context"}>
+                  {ms.map((m) => <option key={m.metric_id} value={m.metric_id}>{m.name}</option>)}
+                </optgroup>
+              ) : null;
+            })}
+          </select>
+        </label>
+        <label className="ctl">
+          <span>Geography</span>
+          <select value={geo} onChange={(e) => setGeo(e.target.value as GeoChoice)}>
+            <option value="auto">Auto by zoom{level ? ` (${LEVEL_NAMES[level]})` : ""}</option>
+            {boundaries.levels.map((l) => (
+              <option key={l} value={l} disabled={!available.includes(l)}>{LEVEL_NAMES[l]}{available.includes(l) ? "" : " (no data)"}</option>
+            ))}
+          </select>
+        </label>
+        <div className="ctl">
+          <span>Show</span>
+          <div className="seg">
+            <button className={mode === "level" ? "on" : ""} onClick={() => setMode("level")}>Level</button>
+            <button className={mode === "growth" ? "on" : ""} onClick={() => setMode("growth")}>
+              {metric?.growth === "none" ? "Total over window" : "Growth rank"}
+            </button>
+          </div>
+        </div>
+        {(growthMode || tab === "rankings") && window_ ? (
+          <div className="ctl">
+            <span>Window</span>
+            <div className="row gap">
+              <div className="seg">
+                {[1, 3, 5, 10].map((y) => (
+                  <button key={y} className={!win && years === y ? "on" : ""} onClick={() => { setYears(y); setWin(null); }}>{y}y</button>
+                ))}
+              </div>
+              <select value={window_[0]} onChange={(e) => setWin([e.target.value, window_[1]])}>
+                {periods.filter((p) => p < window_[1]).map((p) => <option key={p} value={p}>{fmtPeriod(p, metric!.frequency)}</option>)}
+              </select>
+              <span className="muted">to</span>
+              <select value={window_[1]} onChange={(e) => setWin([window_[0] < e.target.value ? window_[0] : periods[0], e.target.value])}>
+                {periods.filter((p) => p > periods[0]).map((p) => <option key={p} value={p}>{fmtPeriod(p, metric!.frequency)}</option>)}
+              </select>
+            </div>
+          </div>
+        ) : periods.length > 0 && period_ ? (
+          <div className="ctl grow">
+            <span>{fmtPeriod(period_, metric!.frequency)}</span>
+            <input type="range" min={0} max={periods.length - 1} value={periods.indexOf(period_)}
+              onChange={(e) => setPeriod(periods[Number(e.target.value)])} />
+          </div>
+        ) : null}
+      </div>
+
+      <main className="body">
+        <div className={"map-wrap" + (tab !== "map" ? " hidden-mobile" : "")} style={{ display: tab === "map" ? undefined : "none" }}>
+          <MapView boundaries={boundaries} level={level ?? "state"} bins={scale?.bins ?? emptyBins} colors={scale?.colors ?? SEQUENTIAL}
+            selected={selected} fitTo={fitTo} onHover={setHover} onSelect={(g) => selectPlace(g)} onZoom={setZoom} blankBasemap={api.demo} />
+          {metric && (
+            <div className="legend">
+              <div className="legend-title">
+                {growthMode
+                  ? metric.growth === "none"
+                    ? `${metric.name}, total per 1,000 residents: percentile`
+                    : `${metric.name}: ${metric.growth === "diff" ? "change" : "growth"} percentile`
+                  : `${metric.name}, ${period_ ? fmtPeriod(period_, metric.frequency) : ""}`}
+              </div>
+              <div className="muted small">
+                {LEVEL_NAMES[level ?? "state"]}
+                {growthMode && window_ ? ` · ${fmtPeriod(window_[0], metric.frequency)} to ${fmtPeriod(window_[1], metric.frequency)}` : ""}
+                {" · "}{metric.source}
+              </div>
+              {scale ? (
+                <ul>
+                  {[...scale.legend].reverse().map((b, i) => (
+                    <li key={i}>
+                      <span className="sw" style={{ background: b.color }} />
+                      {b.label && <span className="lab">{b.label}</span>}
+                      <span className="rng">{Number.isFinite(b.range[0]) ? `${unitLabel(b.range[0])} to ${unitLabel(b.range[1])}` : "–"}</span>
+                    </li>
+                  ))}
+                  <li><span className="sw nodata" /><span className="rng">No data</span></li>
+                </ul>
+              ) : (
+                <div className="muted small pad">{rowsErr ?? "Loading…"}</div>
+              )}
+            </div>
+          )}
+          {hover && hoverText && (
+            <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
+              <b>{hoverText.name}</b>
+              <div>{hoverText.value}{!growthMode && period_ ? ` (${fmtPeriod(period_, metric!.frequency)})` : ""}</div>
+              {hoverText.r && "annual_rate_pct" in hoverText.r && <div>{fmtGrowth(hoverText.r.annual_rate_pct, metric!, true)} · {ordinal(hoverText.r.rank)} of {hoverText.r.places_ranked}</div>}
+              {hoverText.r && "per_1k" in hoverText.r && <div>{fmtValue(hoverText.r.total, metric!.unit)} total{hoverText.r.per_1k != null ? `, ${hoverText.r.per_1k.toFixed(1)} per 1k` : ""} · {ordinal(hoverText.r.rank)} of {hoverText.r.places_ranked}</div>}
+            </div>
+          )}
+          {level && geo === "auto" && target !== level && (
+            <div className="note">{metric?.name} isn't published for {LEVEL_NAMES[target].toLowerCase()}; showing {LEVEL_NAMES[level].toLowerCase()}.</div>
+          )}
+        </div>
+        {tab === "rankings" && metric && level && window_ && (
+          <Rankings metric={metric} level={level} window={window_} rows={rows} error={rowsErr} selected={selected}
+            onSelect={(g) => selectPlace(g)} />
+        )}
+        {tab === "new" && <WhatsNew rows={releases} error={null} />}
+        {(selected) && metrics && (
+          <PlacePanel place={place} loading={placeLoading} metrics={metrics} current={metric?.metric_id ?? ""}
+            window={window_} rank={selRank} onClose={() => setSelected(null)}
+            onPickMetric={(id) => { setMetricId(id); setTab("map"); }} onOpenPlace={(g) => setSelected(g)} />
+        )}
+      </main>
+      {err && metrics && <div className="toast" onClick={() => setErr(null)}>{err}</div>}
+    </div>
+  );
+}

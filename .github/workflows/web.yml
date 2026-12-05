@@ -1,0 +1,95 @@
+name: Web app
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/web.yml", "pipeline/geo.py"]
+  workflow_dispatch:
+
+concurrency:
+  group: web
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Public values: the app's address book for the database. The publishable key only lets signed-in users call
+      # the app functions; it is designed to sit in browser code.
+      VITE_SUPABASE_URL: https://hodcpdbyzhwyzyrqtows.supabase.co
+      VITE_SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---- Map boundary tiles (rebuilt only when the scripts change) ----
+      - name: Restore boundary tiles
+        id: tiles
+        uses: actions/cache@v4
+        with:
+          path: web/public/tiles
+          key: boundaries-v1-${{ hashFiles('web/scripts/build_tiles.sh', 'web/scripts/boundaries_geojson.py', 'pipeline/geo.py') }}
+      - name: Restore tippecanoe
+        if: steps.tiles.outputs.cache-hit != 'true'
+        id: tippecanoe
+        uses: actions/cache@v4
+        with:
+          path: ~/tippecanoe-bin
+          key: tippecanoe-${{ runner.os }}-v1
+      - name: Build tippecanoe
+        if: steps.tiles.outputs.cache-hit != 'true' && steps.tippecanoe.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq build-essential libsqlite3-dev zlib1g-dev
+          git clone --depth 1 https://github.com/felt/tippecanoe.git /tmp/tippecanoe
+          make -C /tmp/tippecanoe -j"$(nproc)"
+          mkdir -p ~/tippecanoe-bin && cp /tmp/tippecanoe/tippecanoe /tmp/tippecanoe/tile-join ~/tippecanoe-bin/
+      - uses: actions/setup-python@v5
+        if: steps.tiles.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Build boundary tiles
+        if: steps.tiles.outputs.cache-hit != 'true'
+        run: |
+          pip install -r requirements.txt
+          export PATH="$HOME/tippecanoe-bin:$PATH"
+          bash web/scripts/build_tiles.sh
+      - name: Check tile size (Cloudflare Pages allows 25 MiB per file)
+        run: |
+          ls -la web/public/tiles
+          size=$(stat -c %s web/public/tiles/boundaries.pmtiles)
+          echo "boundaries.pmtiles: $((size / 1024 / 1024)) MiB"
+          test "$size" -lt 26214400
+
+      # ---- App ----
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build app
+        working-directory: web
+        run: |
+          if [ -z "$VITE_SUPABASE_KEY" ]; then
+            echo "::warning::SUPABASE_PUBLISHABLE_KEY secret is not set yet; the app will build but cannot sign in."
+          fi
+          npm ci
+          npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 7
+
+      # ---- Deploy (runs once the Cloudflare token secret exists) ----
+      - name: Deploy to Cloudflare Pages
+        working-directory: web
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN secret is not set yet; skipping deploy."
+            exit 0
+          fi
+          npx --yes wrangler@4 pages project create macro-map --production-branch main 2>/dev/null || true
+          npx --yes wrangler@4 pages deploy dist --project-name macro-map --branch main --commit-dirty=true

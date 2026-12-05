@@ -1,0 +1,119 @@
+import { useMemo, useState } from "react";
+import { fmtGrowth, fmtPeriod, fmtValue, LEVEL_NAMES } from "./format";
+import type { FlowRow, GrowthRow, Level, Metric } from "./types";
+
+type Row = GrowthRow | FlowRow;
+interface Col { key: string; label: string; num: boolean; get: (r: any) => number | string | null; fmt: (r: any) => string }
+
+interface Props {
+  metric: Metric;
+  level: Level;
+  window: [string, string];
+  rows: Row[] | null;
+  error: string | null;
+  selected: string | null;
+  onSelect: (geoId: string, name: string) => void;
+}
+
+export default function Rankings({ metric, level, window, rows, error, selected, onSelect }: Props) {
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: "rank", desc: false });
+  const [limit, setLimit] = useState(250);
+  const flow = metric.growth === "none";
+
+  const cols: Col[] = flow
+    ? [
+        { key: "rank", label: "Rank", num: true, get: (r) => r.rank, fmt: (r) => String(r.rank) },
+        { key: "name", label: "Place", num: false, get: (r) => r.name, fmt: (r) => r.name },
+        { key: "total", label: "Total over window", num: true, get: (r) => r.total, fmt: (r) => fmtValue(r.total, metric.unit) },
+        { key: "per_1k", label: "Per 1,000 residents", num: true, get: (r) => r.per_1k, fmt: (r) => (r.per_1k == null ? "–" : r.per_1k.toFixed(1)) },
+        { key: "percentile", label: "Percentile", num: true, get: (r) => r.percentile, fmt: (r) => String(Math.round(r.percentile)) },
+      ]
+    : [
+        { key: "rank", label: "Rank", num: true, get: (r) => r.rank, fmt: (r) => String(r.rank) },
+        { key: "name", label: "Place", num: false, get: (r) => r.name, fmt: (r) => r.name },
+        { key: "start_value", label: fmtPeriod(window[0], metric.frequency), num: true, get: (r) => r.start_value, fmt: (r) => fmtValue(r.start_value, metric.unit) },
+        { key: "end_value", label: fmtPeriod(window[1], metric.frequency), num: true, get: (r) => r.end_value, fmt: (r) => fmtValue(r.end_value, metric.unit) },
+        { key: "total_change_pct", label: "Total change", num: true, get: (r) => r.total_change_pct, fmt: (r) => fmtGrowth(r.total_change_pct, metric, false) },
+        { key: "annual_rate_pct", label: "Per year", num: true, get: (r) => r.annual_rate_pct, fmt: (r) => fmtGrowth(r.annual_rate_pct, metric, true) },
+        { key: "percentile", label: "Percentile", num: true, get: (r) => r.percentile, fmt: (r) => String(Math.round(r.percentile)) },
+      ];
+
+  const shown = useMemo(() => {
+    if (!rows) return [];
+    const ql = q.trim().toLowerCase();
+    const f = ql ? rows.filter((r) => r.name.toLowerCase().includes(ql)) : rows;
+    const c = cols.find((x) => x.key === sort.key) ?? cols[0];
+    return [...f].sort((a, b) => {
+      const va = c.get(a), vb = c.get(b);
+      const cmp = typeof va === "string" ? String(va).localeCompare(String(vb)) : ((va as number) ?? -Infinity) - ((vb as number) ?? -Infinity);
+      return sort.desc ? -cmp : cmp;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, q, sort, metric.metric_id]);
+
+  function exportCsv() {
+    const head = ["geo_id", ...cols.map((c) => c.label)];
+    const esc = (s: unknown) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+    const lines = [head.map(esc).join(",")].concat(shown.map((r) => [r.geo_id, ...cols.map((c) => c.get(r))].map(esc).join(",")));
+    const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${metric.metric_id}_${level}_${window[0]}_${window[1]}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  const title = flow
+    ? `${metric.name}, ${fmtPeriod(window[0], metric.frequency)} to ${fmtPeriod(window[1], metric.frequency)}, ranked per 1,000 residents`
+    : `${metric.name}: ${metric.growth === "diff" ? "change" : "growth"} from ${fmtPeriod(window[0], metric.frequency)} to ${fmtPeriod(window[1], metric.frequency)}`;
+
+  return (
+    <div className="rankings">
+      <div className="rank-toolbar">
+        <div>
+          <h2>{LEVEL_NAMES[level]} ranked</h2>
+          <div className="muted small">{title}{rows ? ` · ${rows.length.toLocaleString()} places` : ""}</div>
+        </div>
+        <div className="row gap">
+          <input className="input" placeholder="Filter by name (e.g. TX, Florida)" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button className="btn" onClick={exportCsv} disabled={!shown.length}>Download CSV</button>
+        </div>
+      </div>
+      {error && <div className="error">{error}</div>}
+      {!rows && !error && <div className="muted pad">Loading…</div>}
+      {rows && rows.length === 0 && <div className="muted pad">No places have data for both ends of this window.</div>}
+      {rows && rows.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                {cols.map((c) => (
+                  <th key={c.key} className={c.num ? "num" : ""} onClick={() => setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : c.key !== "rank" && c.key !== "name" }))}>
+                    {c.label}{sort.key === c.key ? (sort.desc ? " ↓" : " ↑") : ""}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.slice(0, limit).map((r) => (
+                <tr key={r.geo_id} className={r.geo_id === selected ? "sel" : ""} onClick={() => onSelect(r.geo_id, r.name)}>
+                  {cols.map((c) => (
+                    <td key={c.key} className={c.num ? "num" : ""}>
+                      {c.key === "percentile" ? (
+                        <span className="pbar"><span style={{ width: `${r.percentile}%` }} />{c.fmt(r)}</span>
+                      ) : c.fmt(r)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {shown.length > limit && (
+            <button className="btn wide" onClick={() => setLimit((l) => l + 1000)}>Show more ({(shown.length - limit).toLocaleString()} left)</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

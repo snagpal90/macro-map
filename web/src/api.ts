@@ -1,0 +1,47 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Api, Boundaries } from "./types";
+
+export const DEMO = import.meta.env.VITE_DEMO === "1";
+const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const KEY = import.meta.env.VITE_SUPABASE_KEY as string | undefined;
+
+export const supabase: SupabaseClient | null =
+  !DEMO && URL_ && KEY ? createClient(URL_, KEY, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
+
+async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (!supabase) throw new Error("Not connected");
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+const memo = new Map<string, Promise<unknown>>();
+function cached<T>(key: string, f: () => Promise<T>): Promise<T> {
+  if (!memo.has(key)) {
+    const p = f().catch((e) => {
+      memo.delete(key);
+      throw e;
+    });
+    memo.set(key, p);
+  }
+  return memo.get(key) as Promise<T>;
+}
+
+export const liveApi: Api = {
+  demo: false,
+  metrics: () => cached("metrics", () => rpc("mm_metrics")),
+  layer: (m, l, p) => cached(`layer|${m}|${l}|${p}`, () => rpc("mm_layer", { p_metric: m, p_level: l, p_period: p })),
+  growth: (m, l, s, e) =>
+    cached(`growth|${m}|${l}|${s}|${e}`, () => rpc("mm_growth", { p_metric: m, p_level: l, p_start: s, p_end: e })),
+  flowRank: (m, l, s, e) =>
+    cached(`flow|${m}|${l}|${s}|${e}`, () => rpc("mm_flow_rank", { p_metric: m, p_level: l, p_start: s, p_end: e })),
+  place: (g) => cached(`place|${g}`, () => rpc("mm_place", { p_geo_id: g })),
+  search: (q) => rpc("mm_search", { p_query: q }),
+  releases: () => rpc("mm_recent_releases", { p_limit: 60 }),
+};
+
+export const liveBoundaries: Boundaries = {
+  kind: "pmtiles",
+  url: "/tiles/boundaries.pmtiles",
+  levels: ["state", "cbsa", "county"],
+};

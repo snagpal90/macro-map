@@ -1,0 +1,118 @@
+// Made-up data for trying the app without a database. Every number here is synthetic.
+import type { Api, Boundaries, Frame, Level, Metric, Place } from "./types";
+
+const years = Array.from({ length: 16 }, (_, i) => `${2010 + i}-07-01`);
+const levelsOf = (lv: Level[]) => Object.fromEntries(lv.map((l) => [l, years])) as Metric["levels"];
+
+const METRICS: Metric[] = [
+  { metric_id: "pop_total", name: "Population", description: "Resident population, July 1", unit: "people", role: "driver",
+    frequency: "annual", growth: "pct", is_flow: false, source: "Demo data", source_url: null, levels: levelsOf(["state", "county"]) },
+  { metric_id: "pop_net_domestic_mig", name: "Net domestic migration", description: null, unit: "people", role: "driver",
+    frequency: "annual", growth: "none", is_flow: true, source: "Demo data", source_url: null, levels: levelsOf(["state", "county"]) },
+  { metric_id: "laus_unemployment_rate", name: "Unemployment rate", description: null, unit: "percent", role: "driver",
+    frequency: "annual", growth: "diff", is_flow: false, source: "Demo data", source_url: null, levels: levelsOf(["state", "county"]) },
+  { metric_id: "zhvi", name: "Home value (Zillow ZHVI)", description: null, unit: "usd", role: "outcome",
+    frequency: "annual", growth: "pct", is_flow: false, source: "Demo data", source_url: null, levels: levelsOf(["state", "county"]) },
+];
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 100000) / 100000;
+}
+
+function value(metric: string, code: string, period: string): number {
+  const t = years.indexOf(period);
+  const r = hash(code + metric);
+  const south = ["12", "48", "16", "45", "37", "49", "04", "13", "47", "32"].includes(code.slice(0, 2)) ? 0.012 : 0;
+  switch (metric) {
+    case "pop_total": {
+      const base = code.length === 2 ? 2e6 + r * 2e7 : 5e3 + Math.pow(r, 4) * 2e6;
+      return Math.round(base * Math.pow(1 + (r - 0.45) * 0.02 + south, t));
+    }
+    case "pop_net_domestic_mig": {
+      const pop = value("pop_total", code, period);
+      return Math.round(pop * ((r - 0.5) * 0.01 + south * 0.6) + (hash(code + period) - 0.5) * pop * 0.002);
+    }
+    case "laus_unemployment_rate":
+      return Math.round((3 + r * 4 + (t === 10 ? 4 : 0) + Math.max(0, 6 - t) * 0.6) * 10) / 10;
+    case "zhvi":
+      return Math.round((120000 + r * 300000) * Math.pow(1.03 + south + (r - 0.5) * 0.02 + (t >= 10 && t <= 12 ? 0.08 : 0), t));
+  }
+  return 0;
+}
+
+const names = new Map<string, string>();
+async function loadNames(level: Level) {
+  if ([...names.keys()].some((k) => k.startsWith(level + ":"))) return;
+  const fc = await (await fetch(`/demo/${level}.geojson`)).json();
+  for (const f of fc.features) names.set(`${level}:${f.properties.GEOID}`, f.properties.NAME);
+}
+async function codes(level: Level) {
+  await loadNames(level);
+  return [...names.keys()].filter((k) => k.startsWith(level + ":")).map((k) => k.split(":")[1]);
+}
+
+const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 60));
+
+export const demoApi: Api = {
+  demo: true,
+  metrics: () => delay(METRICS),
+  async layer(m, level, p) {
+    const out: Frame = {};
+    for (const c of await codes(level)) out[c] = value(m, c, p);
+    return out;
+  },
+  async growth(m, level, s, e) {
+    const diff = METRICS.find((x) => x.metric_id === m)?.growth === "diff";
+    const yrs = (Date.parse(e) - Date.parse(s)) / (365.25 * 864e5);
+    const rows = (await codes(level)).map((c) => {
+      const v0 = value(m, c, s), v1 = value(m, c, e);
+      return { code: c, geo_id: `${level}:${c}`, name: names.get(`${level}:${c}`) ?? c, start_value: v0, end_value: v1,
+        total_change_pct: diff ? v1 - v0 : 100 * (v1 / v0 - 1),
+        annual_rate_pct: diff ? (v1 - v0) / yrs : 100 * (Math.pow(v1 / v0, 1 / yrs) - 1) };
+    });
+    return rank(rows, (r) => r.annual_rate_pct);
+  },
+  async flowRank(m, level, s, e) {
+    const ps = years.filter((p) => p > s && p <= e);
+    const rows = (await codes(level)).map((c) => {
+      const total = ps.reduce((a, p) => a + value(m, c, p), 0);
+      const pop0 = value("pop_total", c, s);
+      return { code: c, geo_id: `${level}:${c}`, name: names.get(`${level}:${c}`) ?? c, total, periods: ps.length,
+        start_population: pop0, per_1k: (1000 * total) / pop0 };
+    });
+    return rank(rows, (r) => r.per_1k ?? r.total);
+  },
+  async place(geoId) {
+    const [level, code] = geoId.split(":") as [Level, string];
+    await loadNames(level);
+    const series: Place["series"] = {};
+    for (const m of METRICS) series[m.metric_id] = years.map((p) => [p, value(m.metric_id, code, p)]);
+    const state = level === "county" ? names.get(`state:${code.slice(0, 2)}`) : undefined;
+    return { geo_id: geoId, name: names.get(geoId) ?? code, level, code, bbox: null,
+      metros: state ? [{ geo_id: `state:${code.slice(0, 2)}`, name: state }] : [], series };
+  },
+  async search(q) {
+    await loadNames("state");
+    await loadNames("county");
+    const ql = q.toLowerCase();
+    return [...names.entries()].filter(([, n]) => n.toLowerCase().includes(ql)).slice(0, 20)
+      .map(([g, n]) => ({ geo_id: g, name: n, level: g.split(":")[0] as Level, bbox: null }));
+  },
+  releases: () => delay([
+    { fetched_at: new Date().toISOString(), source: "Demo data", dataset: "demo", status: "loaded", rows: 0 },
+  ]),
+};
+
+function rank<T>(rows: T[], key: (r: T) => number) {
+  const sorted = [...rows].sort((a, b) => key(b) - key(a));
+  const n = sorted.length;
+  return sorted.map((r, i) => ({ ...r, rank: i + 1, percentile: n > 1 ? Math.round((1000 * (n - 1 - i)) / (n - 1)) / 10 : 100, places_ranked: n }));
+}
+
+export const demoBoundaries: Boundaries = {
+  kind: "geojson",
+  urls: { state: "/demo/state.geojson", county: "/demo/county.geojson" },
+  levels: ["state", "county"],
+};

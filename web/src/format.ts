@@ -1,0 +1,56 @@
+import type { Metric } from "./types";
+
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+export function fmtValue(v: number | null | undefined, unit: string, short = false): string {
+  if (v == null || !Number.isFinite(v)) return "–";
+  const big = Math.abs(v) >= 10000;
+  switch (unit) {
+    case "usd":
+    case "usd_chained":
+      return (v < 0 ? "-$" : "$") + (short || Math.abs(v) >= 1e6 ? compact.format(Math.abs(v)) : whole.format(Math.abs(v)));
+    case "percent":
+      return `${v.toFixed(1)}%`;
+    case "index":
+      return v.toFixed(1);
+    default:
+      return short || Math.abs(v) >= 1e6 ? compact.format(v) : big ? whole.format(v) : v.toLocaleString("en-US", { maximumFractionDigits: 1 });
+  }
+}
+
+export function fmtGrowth(v: number | null | undefined, m: Metric, annual: boolean): string {
+  if (v == null || !Number.isFinite(v)) return "–";
+  const sign = v > 0 ? "+" : "";
+  if (m.growth === "diff") return `${sign}${v.toFixed(2)} pts${annual ? "/yr" : ""}`;
+  return `${sign}${v.toFixed(annual ? 2 : 1)}%${annual ? "/yr" : ""}`;
+}
+
+export function fmtPeriod(p: string, freq: Metric["frequency"]): string {
+  const d = new Date(p + "T00:00:00Z");
+  const y = d.getUTCFullYear();
+  if (freq === "annual") return String(y);
+  if (freq === "quarterly") return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${y}`;
+  if (freq === "monthly") return d.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+export const LEVEL_NAMES: Record<string, string> = {
+  nation: "United States", state: "States", cbsa: "Metros", county: "Counties", tract: "Census tracts",
+};
+export const LEVEL_SINGULAR: Record<string, string> = {
+  nation: "Nation", state: "State", cbsa: "Metro", county: "County", tract: "Tract",
+};
+
+export function ordinal(n: number): string {
+  const s = ["th", "st", "nd", "rd"], v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+/** Period nearest to `years` before `end` among `periods` (sorted ascending). */
+export function periodYearsBefore(periods: string[], end: string, years: number): string {
+  const target = Date.parse(end) - years * 365.25 * 864e5;
+  let best = periods[0];
+  for (const p of periods) if (Math.abs(Date.parse(p) - target) < Math.abs(Date.parse(best) - target)) best = p;
+  return best;
+}
