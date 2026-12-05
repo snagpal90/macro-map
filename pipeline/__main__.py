@@ -5,6 +5,7 @@
   python -m pipeline sync-registry          push registry YAML into the database
   python -m pipeline run [--source fred]    fetch, archive, validate and load new releases
   python -m pipeline run --dry-run          fetch and validate only; no database writes
+  python -m pipeline geo [--year Y]         load state, metro, county and tract boundaries
 """
 from __future__ import annotations
 
@@ -67,6 +68,10 @@ def main(argv=None) -> int:
     run = sub.add_parser("run")
     run.add_argument("--source", action="append", help="source_id; repeatable. Default: every source with a loader")
     run.add_argument("--dry-run", action="store_true")
+    geo = sub.add_parser("geo")
+    geo.add_argument("--year", type=int)
+    geo.add_argument("--levels", default="state,cbsa,county,tract")
+    geo.add_argument("--if-empty", action="store_true", help="skip if boundaries are already loaded")
     args = ap.parse_args(argv)
 
     reg = registry.load()
@@ -86,6 +91,18 @@ def main(argv=None) -> int:
         with db.connect() as conn:
             registry.sync_to_db(reg, conn)
         print("Registry synced")
+        return 0
+
+    if args.cmd == "geo":
+        from . import geo as geo_mod
+        with db.connect() as conn:
+            if args.if_empty:
+                with conn.cursor() as cur:
+                    cur.execute("select count(*) from core.geography where level = 'tract' and centroid is not null")
+                    if cur.fetchone()[0] > 80000:
+                        print("Boundaries already loaded")
+                        return 0
+            print(json.dumps(geo_mod.load(conn, args.year, args.levels.split(","), storage.Archive())))
         return 0
 
     sources = args.source or [s for s in LOADERS if reg.metrics_for(s)]

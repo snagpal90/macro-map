@@ -44,6 +44,9 @@ jobs:
           fi
       - if: steps.gate.outputs.dry == ''
         run: python -m pipeline migrate && python -m pipeline sync-registry
+      - name: Load map boundaries (first run only)
+        if: steps.gate.outputs.dry == ''
+        run: python -m pipeline geo --if-empty
       - name: Fetch, validate and load new releases
         run: |
           SRC="${{ github.event.inputs.source }}"
