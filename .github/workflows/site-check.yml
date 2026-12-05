@@ -1,0 +1,27 @@
+name: Site check
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/site-check.yml"]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://macro-map-128.pages.dev
+      SUPA: https://hodcpdbyzhwyzyrqtows.supabase.co
+      KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Tiles answer byte-range requests
+        run: |
+          curl -sS -D - -o /tmp/t -r 0-126 "$SITE/tiles/boundaries.pmtiles" | head -20
+          echo "bytes: $(stat -c %s /tmp/t)"; head -c 7 /tmp/t; echo
+          curl -sS -I "$SITE/" | head -5
+          curl -sS -I "$SITE/assets/" | head -3
+      - name: Database functions reachable (expect permission denied when signed out)
+        run: |
+          K="$(printf %s "$KEY" | tr -d '[:space:]')"
+          curl -sS -X POST "$SUPA/rest/v1/rpc/mm_metrics" -H "apikey: $K" -H "Content-Type: application/json" -d '{}' | head -c 400; echo
