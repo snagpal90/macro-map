@@ -107,9 +107,9 @@ class LbnlQueuesLoader(Loader):
         c_on = pick(df, "on_date", "cod_date", "operational_date")
         c_state = pick(df, "state")
         c_type = pick(df, "type_clean", "type", "type1")
-        c_mw = pick(df, "mw1", "mw", "capacity_mw")
-        c_mw_extra = [c for c in (pick(df, "mw2"), pick(df, "mw3")) if c]
-        c_fips = pick(df, "fips_codes", "fips", "county_fips")
+        c_mw = pick(df, "mw_1", "mw1", "mw", "capacity_mw")
+        c_mw_extra = [c for c in (pick(df, "mw_2", "mw2"), pick(df, "mw_3", "mw3")) if c]
+        c_fips = pick(df, "fips_code", "fips_codes", "fips", "county_fips")
         c_counties = [c for c in (pick(df, "county_1", "county"), pick(df, "county_2"), pick(df, "county_3")) if c]
         missing = [k for k, v in {"status": c_status, "q_date": c_qdate, "state": c_state, "mw": c_mw}.items() if not v]
         if missing:
@@ -139,9 +139,10 @@ class LbnlQueuesLoader(Loader):
                 for c in c_counties:
                     v = row[c]
                     if isinstance(v, str) and v.strip() and st:
-                        gid = lookup.get((st, norm(v)))
-                        if gid:
-                            ids.append(gid)
+                        for part in re.split(r"[,/;&]| and ", v):
+                            gid = lookup.get((st, norm(part)))
+                            if gid:
+                                ids.append(gid)
             geo_lists.append(sorted(set(ids)))
         p["geos"] = geo_lists
         p = p[(p["mw"] > 0) & p["q"].notna()]

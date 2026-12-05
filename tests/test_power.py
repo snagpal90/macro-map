@@ -82,7 +82,7 @@ def test_eia_points_to_counties(conn):
 
 def test_queues_parse():
     from pipeline.loaders.lbnl_queues import LbnlQueuesLoader
-    cols = ["q_id", "q_status", "q_date", "wd_date", "on_date", "county_1", "county_2", "state", "type_clean", "mw1", "fips_codes"]
+    cols = ["q_id", "q_status", "q_date", "wd_date", "on_date", "county", "county_2", "state", "type_clean", "mw_1", "fips_code"]
     rows = [
         ["1", "active", "2020-03-01", None, None, "Loudoun", None, "VA", "Battery", "200", "51107"],
         ["2", "withdrawn", "2019-05-01", "2022-06-01", None, "Harris", "Fort Bend", "TX", "Gas", "400", "48201, 48157"],
