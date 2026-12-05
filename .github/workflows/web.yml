@@ -93,7 +93,11 @@ jobs:
             echo "::warning::CLOUDFLARE_API_TOKEN secret is not set yet; skipping deploy."
             exit 0
           fi
-          export CLOUDFLARE_API_TOKEN="$(printf %s "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          # If the saved secret is Cloudflare's whole test snippet (curl ... -H "Authorization: Bearer <token>"),
+          # keep just the token: the one long run of letters, digits, - and _.
+          tok="$(printf %s "$CLOUDFLARE_API_TOKEN" | grep -oE '[A-Za-z0-9_-]{32,}' | head -1 || true)"
+          echo "Token looks like: ${#tok} characters; secret had $(printf %s "$CLOUDFLARE_API_TOKEN" | wc -l) line breaks"
+          export CLOUDFLARE_API_TOKEN="$tok"
           export CLOUDFLARE_ACCOUNT_ID="$(printf %s "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')"
           npx --yes wrangler@4 pages project create macro-map --production-branch main 2>/dev/null || true
           npx --yes wrangler@4 pages deploy dist --project-name macro-map --branch main --commit-dirty=true
