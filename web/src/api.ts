@@ -42,6 +42,7 @@ export const liveApi: Api = {
   saveIdea: (d) => rpc("mm_idea_save", { p: d }),
   deleteIdea: (id) => rpc("mm_idea_delete", { p_id: id }),
   directory: () => cached("directory", () => rpc("mm_directory")),
+  flows: (g, y) => cached(`flows|${g}|${y ?? ""}`, () => rpc("mm_flows", { p_geo_id: g, p_year: y ?? null })),
 };
 
 export const liveBoundaries: Boundaries = {

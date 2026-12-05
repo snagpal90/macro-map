@@ -116,6 +116,21 @@ export const demoApi: Api = {
     const i = demoIdeas.findIndex((x) => x.id === id);
     if (i >= 0) demoIdeas.splice(i, 1);
   },
+  async flows(g) {
+    await loadNames("county");
+    const counties = [...names.entries()].filter(([k]) => k.startsWith("county:"));
+    const net: Record<string, number> = {};
+    const seed = Number(g.replace(/\D/g, "")) || 1;
+    counties.forEach(([k], i) => {
+      const r = Math.sin(seed * 9.1 + i * 12.9898) * 43758.5453;
+      const x = r - Math.floor(r);
+      if (x < 0.35) net[k.split(":")[1]] = Math.round((x - 0.17) * 3000);
+    });
+    const top = (sign: number) => Object.entries(net).filter(([, v]) => v * sign > 0).sort((a, b) => sign * (b[1] - a[1])).slice(0, 8)
+      .map(([c, v]) => ({ geo_id: `county:${c}`, name: names.get(`county:${c}`) ?? c, people: Math.abs(v) * 3, agi: null }));
+    return delay({ geo_id: g, year: 2023, years: [2021, 2022, 2023], from: top(1), to: top(-1), net,
+      total_in: 52000, total_out: 47000 });
+  },
   directory: () => delay(METRICS.map((m) => ({
     metric_id: m.metric_id, name: m.name, description: m.description ?? null, unit: m.unit, role: m.role,
     frequency: m.frequency, growth: m.growth, is_flow: m.is_flow ?? false, source: m.source, agency: "Demo",

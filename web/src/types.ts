@@ -104,6 +104,19 @@ export interface DirEntry {
   coverage: Partial<Record<Level, { first: string; last: string; periods: number; places: number }>> | null;
 }
 
+export interface FlowPlace { geo_id: string; name: string; people: number; agi: number | null }
+export interface FlowsInfo {
+  geo_id: string;
+  year: number | null;
+  years: number[];
+  from: FlowPlace[];
+  to: FlowPlace[];
+  /** county code -> net people moving to the selected county from that county */
+  net: Record<string, number>;
+  total_in: number;
+  total_out: number;
+}
+
 export interface Api {
   demo: boolean;
   metrics(): Promise<Metric[]>;
@@ -117,6 +130,7 @@ export interface Api {
   saveIdea(d: IdeaDraft): Promise<Idea>;
   deleteIdea(id: number): Promise<void>;
   directory(): Promise<DirEntry[]>;
+  flows(geoId: string, year?: number): Promise<FlowsInfo>;
 }
 
 /** Where map shapes come from: one PMTiles archive with a layer per level, or (demo) GeoJSON files. */

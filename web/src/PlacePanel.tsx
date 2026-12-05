@@ -1,6 +1,6 @@
 import Chart from "./Chart";
 import { fmtGrowth, fmtPeriod, fmtValue, LEVEL_SINGULAR, ordinal } from "./format";
-import type { Metric, Place } from "./types";
+import type { FlowsInfo, Metric, Place } from "./types";
 
 interface Props {
   place: Place | null;
@@ -12,6 +12,7 @@ interface Props {
   onClose: () => void;
   onPickMetric: (id: string) => void;
   onOpenPlace: (geoId: string) => void;
+  flows?: FlowsInfo | null;
 }
 
 function nearest(points: [string, number][], date: string) {
@@ -57,7 +58,7 @@ function Spark({ pts }: { pts: [string, number][] }) {
 const ROLE_TITLES: Record<string, string> = { outcome: "Housing", driver: "Drivers", context: "Context" };
 const sideClass = (s: number) => (s > 0 ? "up" : s < 0 ? "down" : "");
 
-export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace }: Props) {
+export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows }: Props) {
   if (!place && !loading) return null;
   const cur = metrics.find((m) => m.metric_id === current);
   const curPts = cur && place ? place.series[cur.metric_id] : undefined;
@@ -97,6 +98,34 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
           </div>
           <Chart points={curPts} metric={cur} window={window} />
         </div>
+      )}
+
+      {flows && (flows.from.length > 0 || flows.to.length > 0) && (
+        <section className="flows">
+          <h3>Where people come from and go ({flows.year})</h3>
+          <div className="flow-cols">
+            {([["Came from", flows.from, "up"], ["Moved to", flows.to, "down"]] as const).map(([title, list, cls]) => (
+              <div key={title}>
+                <div className="flow-title">{title}</div>
+                <ol className="flow-list">
+                  {list.slice(0, 8).map((f) => {
+                    const max = list[0]?.people || 1;
+                    return (
+                      <li key={f.geo_id}>
+                        <button onClick={() => onOpenPlace(f.geo_id)} title={f.name}>
+                          <span className="fname">{f.name.split(",")[0]}<span className="muted">{f.name.includes(",") ? ", " + f.name.split(",")[1].trim().slice(0, 2) : ""}</span></span>
+                          <span className="fnum">{f.people.toLocaleString()}</span>
+                          <i className={"fbar " + cls} style={{ width: `${(100 * f.people) / max}%` }} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            ))}
+          </div>
+          <div className="muted small flow-note">People on IRS tax returns who changed counties. Pairs under 20 returns aren't shown.</div>
+        </section>
       )}
 
       {place && groups.map(({ role, items }) => items.length > 0 && (

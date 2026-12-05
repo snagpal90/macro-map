@@ -1,0 +1,71 @@
+"""FEMA National Risk Index: natural hazard risk by county, combining how often hazards hit, what's exposed,
+social vulnerability and community resilience. Scores are 0-100 percentiles nationally (higher = more risk);
+expected annual loss is in dollars per year across buildings, people (valued) and agriculture.
+
+FEMA republishes the whole table every year or two under the same link; each version is stored at the month
+it was downloaded, so older versions stay in the history. Tract-level scores exist too and come with tract maps.
+"""
+from __future__ import annotations
+
+import io
+import zipfile
+from datetime import date
+
+import pandas as pd
+
+from ..validate import Expectations
+from .base import Loader, Parsed, RawFile, empty_geos
+
+URLS = [
+    "https://hazards.fema.gov/nri/Content/StaticDocuments/DataDownload/NRI_Table_Counties/NRI_Table_Counties.zip",
+]
+COLS = {
+    "nri_risk_score": ["RISK_SCORE"],
+    "nri_eal_usd": ["EAL_VALT"],
+    "nri_hurricane_score": ["HRCN_RISKS"],
+    "nri_riverine_flood_score": ["RFLD_RISKS"],
+    "nri_coastal_flood_score": ["CFLD_RISKS"],
+    "nri_wildfire_score": ["WFIR_RISKS"],
+    "nri_heat_score": ["HWAV_RISKS"],
+}
+
+
+class FemaNriLoader(Loader):
+    source_id = "fema_nri"
+
+    def fetch(self) -> list[RawFile]:
+        for url in URLS:
+            r = self.http.get(url, timeout=300)
+            if r.ok and r.content[:2] == b"PK":
+                version = r.headers.get("Last-Modified", "")
+                try:
+                    d = pd.to_datetime(version).date() if version else date.today()
+                except (ValueError, TypeError):
+                    d = date.today()
+                return [RawFile(dataset=f"{d:%Y-%m}", data=r.content, ext="zip", url=url, published_at=d)]
+            print(f"::warning::FEMA NRI: {url} returned {r.status_code} {r.headers.get('content-type')}")
+        return []
+
+    def parse(self, raw: RawFile) -> Parsed:
+        z = zipfile.ZipFile(io.BytesIO(raw.data))
+        name = next(n for n in z.namelist() if n.lower().endswith(".csv") and "count" in n.lower())
+        df = pd.read_csv(z.open(name), dtype=str, encoding="latin-1")
+        df.columns = [c.strip().upper() for c in df.columns]
+        fips = df["STCOFIPS"].str.zfill(5) if "STCOFIPS" in df.columns else \
+            df["STATEFIPS"].str.zfill(2) + df["COUNTYFIPS"].str.zfill(3)
+        period = date(int(raw.dataset[:4]), int(raw.dataset[5:7]), 1)
+        frames = []
+        for mid, cands in COLS.items():
+            col = next((c for c in cands if c in df.columns), None)
+            if mid not in self.metrics or col is None:
+                continue
+            v = pd.to_numeric(df[col], errors="coerce")
+            frames.append(pd.DataFrame({"metric_id": mid, "geo_id": "county:" + fips, "period": period,
+                                        "value": v.values, "moe": None}))
+        obs = pd.concat(frames, ignore_index=True).dropna(subset=["value"])
+        obs = self.keep_declared_levels(obs)
+        out = Parsed(obs=obs, geos=empty_geos(),
+                     expectations=Expectations(min_rows=3000, min_places={"county": 3000}, max_null_share=0.0,
+                                               revision_tolerance=1.0, max_big_revision_share=1.0))
+        out.notes = {"file": name, "columns": [c for c in df.columns if c.endswith(("_RISKS", "_SCORE", "_VALT"))][:40]}
+        return out

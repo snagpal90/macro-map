@@ -122,16 +122,6 @@ metrics:
     levels: [state, cbsa, county, tract]
     growth: diff
     status: planned
-  irs_net_agi_inflow:
-    name: Net migrating income (AGI)
-    unit: usd
-    source: irs_migration
-    role: driver
-    frequency: annual
-    levels: [county]
-    growth: none
-    is_flow: true
-    status: planned
 
   # ---- Drivers: jobs and output ----
   qcew_employment:
@@ -515,3 +505,121 @@ metrics:
     growth: diff
     status: live
     config: {compute: jobs_per_permit_5y}
+
+  # ---- Migration (IRS) ----
+  irs_net_people:
+    name: "Net migration (IRS tax returns)"
+    description: "People moving in minus moving out, from address changes on consecutive tax returns (other US counties plus abroad). Misses non-filers. Select a county to see where people come from and go to."
+    unit: people
+    source: irs_migration
+    role: driver
+    frequency: annual
+    levels: [county]
+    growth: none
+    is_flow: true
+    status: live
+  irs_in_people:
+    name: "People moving in (IRS)"
+    description: "People on tax returns that moved into the county from another county or from abroad."
+    unit: people
+    source: irs_migration
+    role: driver
+    frequency: annual
+    levels: [county]
+    growth: none
+    is_flow: true
+    status: live
+  irs_out_people:
+    name: "People moving out (IRS)"
+    description: "People on tax returns that moved out of the county to another county or abroad."
+    unit: people
+    source: irs_migration
+    role: driver
+    frequency: annual
+    levels: [county]
+    growth: none
+    is_flow: true
+    status: live
+  irs_net_agi:
+    name: "Net migrating income (IRS)"
+    description: "Adjusted gross income of households moving in minus moving out. Shows whether a place is gaining or losing earning power, not just people."
+    unit: usd
+    source: irs_migration
+    role: driver
+    frequency: annual
+    levels: [county]
+    growth: none
+    is_flow: true
+    status: live
+
+  # ---- Climate and hazard risk (FEMA) ----
+  nri_risk_score:
+    name: "Natural hazard risk (FEMA)"
+    description: "FEMA National Risk Index composite, 0-100 (national percentile; higher = more risk). Combines expected losses from 18 hazards with social vulnerability and community resilience."
+    unit: score
+    source: fema_nri
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live
+  nri_eal_usd:
+    name: "Expected annual hazard loss (FEMA)"
+    description: "Average dollars lost per year to natural hazards across buildings, people (statistically valued) and agriculture. Scales with how much is exposed, so big counties rank high."
+    unit: usd
+    source: fema_nri
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live
+  nri_hurricane_score:
+    name: "Hurricane risk (FEMA)"
+    description: "FEMA risk score for hurricanes, 0-100 national percentile."
+    unit: score
+    source: fema_nri
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live
+  nri_riverine_flood_score:
+    name: "River flood risk (FEMA)"
+    description: "FEMA risk score for riverine flooding, 0-100 national percentile."
+    unit: score
+    source: fema_nri
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live
+  nri_coastal_flood_score:
+    name: "Coastal flood risk (FEMA)"
+    description: "FEMA risk score for coastal flooding, 0-100 national percentile. Inland counties have no score."
+    unit: score
+    source: fema_nri
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live
+  nri_wildfire_score:
+    name: "Wildfire risk (FEMA)"
+    description: "FEMA risk score for wildfire, 0-100 national percentile."
+    unit: score
+    source: fema_nri
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live
+  nri_heat_score:
+    name: "Heat wave risk (FEMA)"
+    description: "FEMA risk score for heat waves, 0-100 national percentile."
+    unit: score
+    source: fema_nri
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live

@@ -182,3 +182,19 @@ def replace_crosswalk(conn, xw: pd.DataFrame, method: str) -> int:
         )
         cur.execute("select count(*) from core.geo_crosswalk where method = %s", (method,))
         return cur.fetchone()[0]
+
+
+def replace_flows(conn, flows: pd.DataFrame, keep_years: int) -> int:
+    """Swap in one year of county-to-county migration pairs; keep only the newest `keep_years` years."""
+    if flows.empty:
+        return 0
+    year = int(flows["year"].iloc[0])
+    with conn.cursor() as cur:
+        cur.execute("delete from core.migration_flow where year = %s", (year,))
+        with cur.copy("copy core.migration_flow (year, from_geo, to_geo, people, agi) from stdin") as cp:
+            for r in flows[["year", "from_geo", "to_geo", "people", "agi"]].itertuples(index=False):
+                cp.write_row(tuple(int(v) if i in (0, 3, 4) else v for i, v in enumerate(r)))
+        cur.execute("""delete from core.migration_flow where year <= (select max(year) from core.migration_flow) - %s""",
+                    (keep_years,))
+        cur.execute("select count(*) from core.migration_flow where year = %s", (year,))
+        return cur.fetchone()[0]

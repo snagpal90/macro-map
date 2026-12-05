@@ -3,12 +3,12 @@ import type { Api, DirEntry, Level, Metric, Release } from "./types";
 import { fmtPeriod, groupOf, LEVEL_NAMES } from "./format";
 import WhatsNew from "./WhatsNew";
 
-const GROUPS = ["Drivers", "Housing outcomes", "Affordability & supply", "Defense industrial", "Power & data centers", "Context"];
+const GROUPS = ["Drivers", "Housing outcomes", "Migration", "Affordability & supply", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"];
 const LEVEL_ORDER: Level[] = ["nation", "state", "cbsa", "county", "tract"];
 const FREQ: Record<string, string> = { annual: "Yearly", quarterly: "Quarterly", monthly: "Monthly", weekly: "Weekly", daily: "Daily" };
 const UNIT: Record<string, string> = {
   usd: "US dollars", usd_chained: "Inflation-adjusted dollars", percent: "Percent", index: "Index", jobs: "Jobs",
-  people: "People", units: "Housing units", count: "Count", mw: "Megawatts", ratio: "Ratio",
+  people: "People", units: "Housing units", count: "Count", mw: "Megawatts", ratio: "Ratio", score: "Score (0-100)",
 };
 
 function howRanked(e: DirEntry) {

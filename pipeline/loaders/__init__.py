@@ -8,9 +8,11 @@ from .census_cbp import CensusCbpLoader
 from .eia_860m import Eia860mLoader
 from .census_pep import CensusPepLoader
 from .defense import DefenseJobsLoader, DodContractsLoader
+from .fema_nri import FemaNriLoader
 from .fhfa_hpi import FhfaHpiLoader
 from .lbnl_queues import LbnlQueuesLoader
 from .fred import FredLoader
+from .irs_migration import IrsMigrationLoader
 from .zillow import ZillowLoader
 
 # source_id -> loader class. A source without an entry here has only "planned" metrics.
@@ -30,4 +32,6 @@ LOADERS = {
     "census_cbp": CensusCbpLoader,
     "lbnl_queues": LbnlQueuesLoader,
     "census_acs5": CensusAcsLoader,
+    "irs_migration": IrsMigrationLoader,
+    "fema_nri": FemaNriLoader,
 }

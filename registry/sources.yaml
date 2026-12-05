@@ -29,6 +29,8 @@ sources:
     agency: Internal Revenue Service
     homepage: https://www.irs.gov/statistics/soi-tax-stats-migration-data
     schedule: weekly
+    lag: "About 2 years: moves during 2023 publish in mid-2025 or later"
+    stale_after_days: 1100
   bls_qcew:
     name: BLS Quarterly Census of Employment and Wages
     agency: Bureau of Labor Statistics
@@ -127,3 +129,10 @@ sources:
     homepage: null
     schedule: daily
     lag: "Updates when its inputs update"
+  fema_nri:
+    name: FEMA National Risk Index
+    agency: Federal Emergency Management Agency
+    homepage: https://hazards.fema.gov/nri/
+    schedule: weekly
+    lag: "Republished every year or two; each version is stored separately"
+    stale_after_days: 1100

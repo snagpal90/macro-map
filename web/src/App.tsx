@@ -10,7 +10,7 @@ import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
 import { binOf, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
 import { fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
-import type { BBox, FlowRow, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
+import type { BBox, FlowRow, FlowsInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
 
 const api = DEMO ? demoApi : liveApi;
 const boundaries = DEMO ? demoBoundaries : liveBoundaries;
@@ -197,6 +197,30 @@ function Main({ email }: { email: string | null }) {
     return { bins, colors: SEQUENTIAL, legend: qb.map((b) => ({ color: b.color, label: "", range: [b.lo, b.hi] as [number, number] })) };
   }, [growthMode, rows, frame, theme]);
 
+  // Migration flows: with an IRS layer and a county selected, color counties by net moves with that county
+  const flowsOn = !!metric && (metric.metric_id.startsWith("irs_") || (api.demo && metric.metric_id === "pop_net_domestic_mig"))
+    && !!selected && selected.startsWith("county:") && level === "county";
+  const [flows, setFlows] = useState<FlowsInfo | null>(null);
+  useEffect(() => {
+    if (!flowsOn || !selected) { setFlows(null); return; }
+    let live = true;
+    api.flows(selected).then((f) => live && setFlows(f)).catch((e) => live && setErr(String(e.message ?? e)));
+    return () => { live = false; };
+  }, [flowsOn, selected]);
+  const flowScale = useMemo(() => {
+    if (!flowsOn || !flows) return null;
+    const vals = Object.values(flows.net).map(Math.abs).sort((a, b) => a - b);
+    const cap = vals.length ? Math.max(1, vals[Math.floor(0.95 * (vals.length - 1))]) : 1;
+    const bins = new Map<string, number>(), t = new Map<string, number>();
+    for (const [c, v] of Object.entries(flows.net)) {
+      const x = Math.max(0, Math.min(1, 0.5 + v / (2 * cap)));
+      t.set(c, x);
+      bins.set(c, Math.max(0, Math.min(6, Math.round(x * 6))));
+    }
+    return { bins, tvals: t, colors: theme.diverging, cap };
+  }, [flowsOn, flows, theme]);
+  const selName = place?.name?.split(",")[0] ?? "this county";
+
   // Position on the scale (0-1) for smooth color and 3D height
   const tvals = useMemo(() => {
     const t = new Map<string, number>();
@@ -275,6 +299,12 @@ function Main({ email }: { email: string | null }) {
   const hoverText = (() => {
     if (!hover || !metric) return null;
     const r = rowByCode.get(hover.code);
+    if (flowScale && flows) {
+      const n = flows.net[hover.code];
+      const txt = n == null ? `No reported moves with ${selName}` : n === 0 ? `Even with ${selName}`
+        : n > 0 ? `${fmtValue(n, "people")} net moved to ${selName}` : `${fmtValue(-n, "people")} net moved here from ${selName}`;
+      return { name: hover.name, value: txt, r: undefined };
+    }
     const v = frame?.[hover.code];
     return { name: hover.name, value: v != null ? fmtValue(v, metric.unit) : "No data", r };
   })();
@@ -336,7 +366,7 @@ function Main({ email }: { email: string | null }) {
             <div className="title-select-wrap">
               <span className="title-text">{metric?.name ?? "Choose a layer"}</span>
               <select className="title-select" value={metric?.metric_id ?? ""} onChange={(e) => setMetricId(e.target.value)} aria-label="Layer">
-                {["Drivers", "Housing outcomes", "Affordability & supply", "Defense industrial", "Power & data centers", "Context"].map((grp) => {
+                {["Drivers", "Housing outcomes", "Migration", "Affordability & supply", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"].map((grp) => {
                   const ms = mapMetrics.filter((m) => groupOf(m) === grp);
                   return ms.length ? (
                     <optgroup key={grp} label={grp}>
@@ -400,10 +430,24 @@ function Main({ email }: { email: string | null }) {
       </div>
       <main className="stage">
         <div className="map-wrap">
-          <MapView boundaries={boundaries} level={level ?? "state"} bins={scale?.bins ?? emptyBins} tvals={tvals} colors={scale?.colors ?? SEQUENTIAL}
+          <MapView boundaries={boundaries} level={level ?? "state"} bins={flowScale?.bins ?? scale?.bins ?? emptyBins} tvals={flowScale?.tvals ?? tvals} colors={flowScale?.colors ?? scale?.colors ?? SEQUENTIAL}
             smooth={view.smooth} threeD={view.threeD} dark={view.dark}
             selected={selected} fitTo={fitTo} onHover={setHover} onSelect={(g) => selectPlace(g)} onZoom={setZoom} blankBasemap={api.demo} />
-          {metric && (
+          {metric && flowScale && flows && (
+            <div className="legend">
+              <div className="legend-title">Net moves with {selName}<span className="muted"> · {flows.year ?? ""}</span></div>
+              <div className={"ramp" + (view.smooth ? " smooth" : "")}
+                style={view.smooth ? { background: `linear-gradient(90deg, ${flowScale.colors.join(", ")})` } : undefined}>
+                {!view.smooth && flowScale.colors.map((c, i) => <span key={i} style={{ background: c }} />)}
+              </div>
+              <div className="ramp-labels">
+                <span>More moved there<b>{fmtValue(flowScale.cap, "people", true)}+</b></span>
+                <span className="r">More came here<b>{fmtValue(flowScale.cap, "people", true)}+</b></span>
+              </div>
+              <div className="legend-foot">IRS tax-return moves between named county pairs. Click a county elsewhere to switch.</div>
+            </div>
+          )}
+          {metric && !flowScale && (
             <div className="legend">
               <div className="legend-title">
                 {growthMode ? (metric.growth === "none" ? perCapLabel(metric) : "Growth percentile") : (period_ ? fmtPeriod(period_, metric.frequency) : "")}
@@ -451,8 +495,8 @@ function Main({ email }: { email: string | null }) {
           </div>
           {hover && hoverText && (
             <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
-              <div className="tt-head">{scale?.bins.has(hover.code) && <span className="sw" style={{ background: scale.colors[scale.bins.get(hover.code)!] }} />}<b>{hoverText.name}</b></div>
-              <div>{hoverText.value}{!growthMode && period_ ? ` (${fmtPeriod(period_, metric!.frequency)})` : ""}</div>
+              <div className="tt-head">{!flowScale && scale?.bins.has(hover.code) && <span className="sw" style={{ background: scale.colors[scale.bins.get(hover.code)!] }} />}<b>{hoverText.name}</b></div>
+              <div>{hoverText.value}{!growthMode && period_ && !flowScale ? ` (${fmtPeriod(period_, metric!.frequency)})` : ""}</div>
               {hoverText.r && "annual_rate_pct" in hoverText.r && <div>{fmtGrowth(hoverText.r.annual_rate_pct, metric!, true)} · {ordinal(hoverText.r.rank)} of {hoverText.r.places_ranked}</div>}
               {hoverText.r && "per_1k" in hoverText.r && <div>{fmtValue(hoverText.r.total, metric!.unit)} total{hoverText.r.per_1k != null ? `, ${fmtPerCap(hoverText.r.per_1k, metric!)}` : ""} · {ordinal(hoverText.r.rank)} of {hoverText.r.places_ranked}</div>}
             </div>
@@ -471,7 +515,7 @@ function Main({ email }: { email: string | null }) {
         </div>}
         {(selected) && metrics && (
           <PlacePanel place={place} loading={placeLoading} metrics={metrics} current={metric?.metric_id ?? ""}
-            window={window_} rank={selRank} onClose={() => setSelected(null)}
+            window={window_} rank={selRank} onClose={() => setSelected(null)} flows={flowsOn ? flows : null}
             onPickMetric={(id) => { setMetricId(id); setTab("map"); }} onOpenPlace={(g) => setSelected(g)} />
         )}
       </main>

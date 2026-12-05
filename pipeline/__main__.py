@@ -64,6 +64,9 @@ def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> 
                 item["result"] = status
                 if parsed.crosswalk is not None and checks["ok"]:
                     item["crosswalk_rows"] = db.replace_crosswalk(conn, parsed.crosswalk, "membership")
+                if getattr(parsed, "flows", None) is not None and checks["ok"]:
+                    from .loaders.irs_migration import PAIR_YEARS
+                    item["flow_rows"] = db.replace_flows(conn, parsed.flows, PAIR_YEARS)
                 conn.commit()
             else:
                 item["result"] = "dry-run ok" if checks["ok"] else "dry-run would hold"
