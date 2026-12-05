@@ -3,20 +3,21 @@ import type { Session } from "@supabase/supabase-js";
 import MapView, { type HoverInfo } from "./MapView";
 import Rankings from "./Rankings";
 import PlacePanel from "./PlacePanel";
-import WhatsNew from "./WhatsNew";
+import Ideas from "./Ideas";
+import Directory from "./Directory";
 import Login, { ChangePassword } from "./Login";
 import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
 import { binOf, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
 import { fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
-import type { BBox, FlowRow, Frame, GrowthRow, Level, Metric, Place, Release, SearchHit } from "./types";
+import type { BBox, FlowRow, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
 
 const api = DEMO ? demoApi : liveApi;
 const boundaries = DEMO ? demoBoundaries : liveBoundaries;
 
 type GeoChoice = "auto" | Level;
 type Mode = "level" | "growth";
-type Tab = "map" | "rankings" | "new";
+type Tab = "map" | "rankings" | "ideas" | "data";
 
 const PREFS: Record<Level, Level[]> = {
   nation: ["state"],
@@ -53,7 +54,7 @@ function Main({ email }: { email: string | null }) {
   const [metricId, setMetricId] = useState(h0.m ?? "pop_total");
   const [geo, setGeo] = useState<GeoChoice>((h0.g as GeoChoice) ?? "auto");
   const [mode, setMode] = useState<Mode>((h0.mode as Mode) ?? "growth");
-  const [tab, setTab] = useState<Tab>((h0.tab as Tab) ?? "map");
+  const [tab, setTab] = useState<Tab>(h0.tab === "new" ? "data" : ((h0.tab as Tab) ?? "map"));
   const [zoom, setZoom] = useState(3.4);
   const [years, setYears] = useState<number>(Number(h0.y ?? 5));
   const [win, setWin] = useState<[string, string] | null>(h0.s && h0.e ? [h0.s, h0.e] : null);
@@ -66,7 +67,6 @@ function Main({ email }: { email: string | null }) {
   const [frame, setFrame] = useState<Frame | null>(null);
   const [rows, setRows] = useState<(GrowthRow | FlowRow)[] | null>(null);
   const [rowsErr, setRowsErr] = useState<string | null>(null);
-  const [releases, setReleases] = useState<Release[] | null>(null);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [menu, setMenu] = useState(false);
@@ -145,9 +145,6 @@ function Main({ email }: { email: string | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metric, level, window_, needRows]);
 
-  useEffect(() => {
-    if (tab === "new" && !releases) api.releases().then(setReleases).catch((e) => setErr(String(e.message ?? e)));
-  }, [tab, releases]);
 
   // Place panel
   useEffect(() => {
@@ -292,9 +289,9 @@ function Main({ email }: { email: string | null }) {
           <header className="bar brandbar">
             <div className="brand"><img src="/icon.svg" alt="" width={26} height={26} /><span>Overlay</span>{api.demo && <span className="tag held">Demo</span>}</div>
             <nav className="tabs">
-              {(["map", "rankings", "new"] as Tab[]).map((t) => (
+              {(["map", "rankings", "ideas", "data"] as Tab[]).map((t) => (
                 <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-                  {t === "map" ? "Map" : t === "rankings" ? "Rankings" : "What's new"}
+                  {t === "map" ? "Map" : t === "rankings" ? "Rankings" : t === "ideas" ? "Ideas" : "Data"}
                 </button>
               ))}
             </nav>
@@ -334,7 +331,7 @@ function Main({ email }: { email: string | null }) {
           </div>
         </div>
 
-        <section className="bar layercard">
+        <section className={"bar layercard" + (tab === "ideas" || tab === "data" ? " hidden" : "")}>
           <div className="layer-head">
             <div className="title-select-wrap">
               <span className="title-text">{metric?.name ?? "Choose a layer"}</span>
@@ -469,7 +466,8 @@ function Main({ email }: { email: string | null }) {
           <Rankings metric={metric} level={level} window={window_} rows={rows} error={rowsErr} selected={selected}
             onSelect={(g) => selectPlace(g)} colorOf={(c) => { const b = scale?.bins.get(c); return b == null ? undefined : scale!.colors[b]; }} />
         )}
-        {tab === "new" && <WhatsNew rows={releases} error={null} />}
+        {tab === "ideas" && <Ideas api={api} />}
+        {tab === "data" && <Directory api={api} onShow={(id) => { setMetricId(id); setTab("map"); }} />}
         </div>}
         {(selected) && metrics && (
           <PlacePanel place={place} loading={placeLoading} metrics={metrics} current={metric?.metric_id ?? ""}

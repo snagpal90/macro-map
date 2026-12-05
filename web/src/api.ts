@@ -38,6 +38,10 @@ export const liveApi: Api = {
   place: (g) => cached(`place|${g}`, () => rpc("mm_place", { p_geo_id: g })),
   search: (q) => rpc("mm_search", { p_query: q }),
   releases: () => rpc("mm_recent_releases", { p_limit: 60 }),
+  ideas: () => rpc("mm_ideas"),
+  saveIdea: (d) => rpc("mm_idea_save", { p: d }),
+  deleteIdea: (id) => rpc("mm_idea_delete", { p_id: id }),
+  directory: () => cached("directory", () => rpc("mm_directory")),
 };
 
 export const liveBoundaries: Boundaries = {

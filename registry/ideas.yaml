@@ -1,0 +1,76 @@
+# Ideas and work in progress, shown in the app's Ideas tab.
+# Anyone (or any Claude thread) can add or update an entry here; the nightly job syncs it.
+# An entry is updated in the app only when its text here changes, so edits made in the app stick until then.
+#   status: idea | scoping | in_progress | live | parked
+ideas:
+  ios_aerial:
+    title: Industrial outdoor storage (IOS) sites from aerial imagery
+    status: parked
+    category: New layer
+    notes: >-
+      Detect industrial outdoor storage yards (truck, trailer and equipment yards) from free USDA aerial imagery,
+      then join them to parcels and owners. Proposed first metro: Dallas-Fort Worth (free statewide Texas
+      parcels). Estimated 2 to 4 weeks, about $0. On hold for now.
+  lidar:
+    title: Lidar-derived land layers
+    status: idea
+    category: New layer
+    notes: >-
+      From USGS 3DEP: share of land that's flat and outside flood zones, building footprints and heights,
+      change detection. Raw point clouds would be a separate project.
+  transmission:
+    title: Transmission lines and substations
+    status: idea
+    category: Power & data centers
+    notes: >-
+      HIFLD lines and substations as a line/point overlay on the map, e.g. high-voltage lines near counties with
+      big queues. Needs a new map layer type (lines and points, not shaded areas).
+  ercot_large_load:
+    title: Texas large-load queue (data center demand)
+    status: parked
+    category: Power & data centers
+    notes: >-
+      ERCOT publishes its large-load interconnection queue only as PDF slides by region, not county, so it can't
+      go on the map as is. Revisit if ERCOT releases a table.
+    link: https://www.ercot.com
+  dc_paid:
+    title: Data center facility data (paid)
+    status: idea
+    category: Power & data centers
+    notes: >-
+      datacenterHawk or DC Byte for facility-level MW (operating, under construction, planned). Paid; only with
+      Sachin's OK. Free census counts (NAICS 518210) are live but count sites, not megawatts.
+  dc_broker_reports:
+    title: CBRE / JLL data center market reports
+    status: idea
+    category: Power & data centers
+    notes: >-
+      Free PDFs with market-level inventory, vacancy, pricing and pipeline. Drop them in Drive and we can extract
+      the tables into a metro layer.
+  green_street:
+    title: Green Street sector fundamentals module
+    status: idea
+    category: Real estate
+    notes: >-
+      Sector fundamentals (inventory, occupancy, cap rates, rent growth, supply) from Green Street downloads in
+      the "Real Estate Investing/Market Data" Drive folder, by market.
+  correlation_tab:
+    title: Correlation tab (drivers vs rents and values)
+    status: idea
+    category: App
+    notes: Which drivers (jobs, migration, income, supply) best explain rent and value growth, by place and window.
+  tracts:
+    title: Census tract layers
+    status: idea
+    category: App
+    notes: Finest geography when zoomed in. Likely needs Supabase Pro ($25/mo) or files in R2 for storage.
+  defense_layer:
+    title: Defense-industrial layer
+    status: live
+    category: Defense industrial
+    notes: DoD prime and subcontract dollars by place of performance; defense and aerospace plants and jobs.
+  power_layer:
+    title: Power capacity, grid queues and data centers
+    status: live
+    category: Power & data centers
+    notes: EIA-860M generators, Berkeley Lab interconnection queues, Census data center sites and jobs.

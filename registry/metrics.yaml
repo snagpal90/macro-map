@@ -7,6 +7,7 @@ metrics:
   # ---- Context: national rates and prices (FRED) ----
   mortgage_rate_30y:
     name: 30-year mortgage rate
+    description: "Freddie Mac's weekly average rate on a 30-year fixed mortgage (national)."
     unit: percent
     source: fred
     role: context
@@ -17,6 +18,7 @@ metrics:
     config: {series_id: MORTGAGE30US}
   treasury_10y:
     name: 10-year Treasury yield
+    description: "Daily yield on the 10-year US Treasury note (national)."
     unit: percent
     source: fred
     role: context
@@ -27,6 +29,7 @@ metrics:
     config: {series_id: DGS10}
   cpi_all:
     name: Consumer price index (all items)
+    description: "Consumer price index for all urban consumers, all items, seasonally adjusted (national)."
     unit: index
     source: fred
     role: context
@@ -38,6 +41,7 @@ metrics:
   # ---- Drivers: people ----
   pop_total:
     name: Population
+    description: "Census Bureau population estimate for July 1 of each year. Revised every year back to the last census, so recent years move."
     unit: people
     source: census_pep
     role: driver
@@ -47,6 +51,7 @@ metrics:
     config: {column: POPESTIMATE}
   pop_births:
     name: Births
+    description: "Births in the year to July 1 (Census population estimates)."
     unit: people
     source: census_pep
     role: driver
@@ -57,6 +62,7 @@ metrics:
     config: {column: BIRTHS}
   pop_deaths:
     name: Deaths
+    description: "Deaths in the year to July 1 (Census population estimates)."
     unit: people
     source: census_pep
     role: driver
@@ -67,6 +73,7 @@ metrics:
     config: {column: DEATHS}
   pop_net_domestic_mig:
     name: Net domestic migration
+    description: "People moving in from other US places minus people moving out, in the year to July 1. Estimated from tax returns and other records."
     unit: people
     source: census_pep
     role: driver
@@ -78,6 +85,7 @@ metrics:
     config: {column: DOMESTICMIG}
   pop_net_intl_mig:
     name: Net international migration
+    description: "Net moves in from abroad in the year to July 1. The hardest piece to estimate; large revisions are common."
     unit: people
     source: census_pep
     role: driver
@@ -128,6 +136,7 @@ metrics:
   # ---- Drivers: jobs and output ----
   qcew_employment:
     name: Employment (QCEW, all industries)
+    description: "Jobs covered by unemployment insurance (about 95% of all jobs), all industries, from employer tax filings. The most complete local jobs count; BLS hides some small-place figures."
     unit: jobs
     source: bls_qcew
     role: driver
@@ -136,6 +145,7 @@ metrics:
     status: live
   qcew_avg_weekly_wage:
     name: Average weekly wage
+    description: "Average weekly pay per covered job, all industries. Shifts in industry mix move it as much as raises do."
     unit: usd
     source: bls_qcew
     role: driver
@@ -152,6 +162,7 @@ metrics:
     status: planned
   laus_unemployment_rate:
     name: Unemployment rate
+    description: "Share of the labor force without a job and looking, by state and county (BLS local area statistics). Not seasonally adjusted at county level."
     unit: percent
     source: bls_laus
     role: driver
@@ -161,6 +172,7 @@ metrics:
     status: live
   bea_real_gdp:
     name: Real GDP (chained 2017 dollars)
+    description: "Economic output adjusted for inflation, in chained 2017 dollars, so years compare in real terms. Metro values are summed from counties."
     unit: usd_chained
     source: bea_regional
     role: driver
@@ -170,6 +182,7 @@ metrics:
     config: {table: CAGDP9, line: 1, aggregate_to: [cbsa]}
   bea_personal_income:
     name: Personal income
+    description: "All income received by residents: wages, business income, investment income and government benefits (current dollars, not inflation-adjusted)."
     unit: usd
     source: bea_regional
     role: driver
@@ -179,6 +192,7 @@ metrics:
     config: {table: CAINC1, line: 1, aggregate_to: [cbsa]}
   bea_per_capita_income:
     name: Per capita personal income
+    description: "Personal income divided by population (current dollars)."
     unit: usd
     source: bea_regional
     role: driver
@@ -234,6 +248,7 @@ metrics:
     status: live
   permits_units:
     name: Housing units permitted (all)
+    description: "New housing units authorized by building permits in the year, all building types. Permits lead completions by roughly 1 to 2 years. Places that don't report count as zero in metro totals."
     unit: units
     source: census_bps
     role: outcome

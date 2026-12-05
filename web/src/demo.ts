@@ -1,5 +1,5 @@
 // Made-up data for trying the app without a database. Every number here is synthetic.
-import type { Api, Boundaries, Frame, Level, Metric, Place } from "./types";
+import type { Api, Boundaries, Frame, Idea, Level, Metric, Place } from "./types";
 
 const years = Array.from({ length: 16 }, (_, i) => `${2010 + i}-07-01`);
 const levelsOf = (lv: Level[]) => Object.fromEntries(lv.map((l) => [l, years])) as Metric["levels"];
@@ -103,7 +103,38 @@ export const demoApi: Api = {
   releases: () => delay([
     { fetched_at: new Date().toISOString(), source: "Demo data", dataset: "demo", status: "loaded", rows: 0 },
   ]),
+  ideas: () => delay([...demoIdeas]),
+  async saveIdea(d) {
+    const now = new Date().toISOString();
+    const i = demoIdeas.findIndex((x) => x.id === d.id);
+    const row: Idea = { id: d.id ?? Date.now(), key: null, status: "idea", category: null, notes: null, link: null,
+      ...(i >= 0 ? demoIdeas[i] : {}), ...d, updated_at: now, updated_by: "demo" } as Idea;
+    if (i >= 0) demoIdeas[i] = row; else demoIdeas.push(row);
+    return delay(row);
+  },
+  async deleteIdea(id) {
+    const i = demoIdeas.findIndex((x) => x.id === id);
+    if (i >= 0) demoIdeas.splice(i, 1);
+  },
+  directory: () => delay(METRICS.map((m) => ({
+    metric_id: m.metric_id, name: m.name, description: m.description ?? null, unit: m.unit, role: m.role,
+    frequency: m.frequency, growth: m.growth, is_flow: m.is_flow ?? false, source: m.source, agency: "Demo",
+    source_url: m.source_url ?? null, lag: "Demo data", last_loaded: new Date().toISOString(),
+    coverage: Object.fromEntries(Object.entries(m.levels).map(([l, ps]) => [l, { first: ps![0], last: ps![ps!.length - 1], periods: ps!.length, places: 3000 }])),
+  }))),
 };
+
+const demoIdeas: Idea[] = [
+  { id: 1, key: "ios_aerial", title: "Industrial outdoor storage (IOS) sites from aerial imagery", status: "parked", category: "New layer",
+    notes: "Detect industrial outdoor storage yards from free USDA aerial imagery, join to parcels and owners. First metro: Dallas-Fort Worth. On hold for now.", link: null,
+    updated_at: new Date().toISOString(), updated_by: "registry" },
+  { id: 2, key: "lidar", title: "Lidar-derived land layers", status: "idea", category: "New layer",
+    notes: "Flat land outside flood zones, building heights, change detection (USGS 3DEP).", link: null,
+    updated_at: new Date().toISOString(), updated_by: "registry" },
+  { id: 3, key: "defense_layer", title: "Defense-industrial layer", status: "live", category: "Defense industrial",
+    notes: "DoD contract dollars by place of performance; defense plants and jobs.", link: null,
+    updated_at: new Date().toISOString(), updated_by: "registry" },
+];
 
 function rank<T>(rows: T[], key: (r: T) => number) {
   const sorted = [...rows].sort((a, b) => key(b) - key(a));

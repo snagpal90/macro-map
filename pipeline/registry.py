@@ -1,6 +1,8 @@
 """Loads and validates the YAML layer registry (registry/sources.yaml, registry/metrics.yaml)."""
 from __future__ import annotations
 
+import hashlib
+
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,6 +26,7 @@ class Source:
     terms_note: str | None = None
     secret: str | None = None
     schedule: str = "daily"
+    lag: str | None = None
 
 
 @dataclass(frozen=True)
@@ -96,11 +99,12 @@ def sync_to_db(reg: Registry, conn) -> None:
     with conn.cursor() as cur:
         for s in reg.sources.values():
             cur.execute(
-                """insert into core.source (source_id, name, agency, homepage, terms_note)
-                   values (%s, %s, %s, %s, %s)
+                """insert into core.source (source_id, name, agency, homepage, terms_note, lag)
+                   values (%s, %s, %s, %s, %s, %s)
                    on conflict (source_id) do update set name = excluded.name, agency = excluded.agency,
-                     homepage = excluded.homepage, terms_note = excluded.terms_note, updated_at = now()""",
-                (s.source_id, s.name, s.agency, s.homepage, s.terms_note),
+                     homepage = excluded.homepage, terms_note = excluded.terms_note, lag = excluded.lag,
+                     updated_at = now()""",
+                (s.source_id, s.name, s.agency, s.homepage, s.terms_note, s.lag),
             )
         for m in reg.metrics.values():
             cur.execute(
@@ -115,4 +119,30 @@ def sync_to_db(reg: Registry, conn) -> None:
                 (m.metric_id, m.name, m.description, m.unit, m.source, m.role, m.frequency, list(m.levels),
                  m.growth, m.is_flow, m.active and m.status == "live", json.dumps(m.config | {"status": m.status})),
             )
+    sync_ideas(conn)
     conn.commit()
+
+
+def load_ideas(root: Path = ROOT) -> dict[str, dict]:
+    p = root / "registry" / "ideas.yaml"
+    return (yaml.safe_load(p.read_text()) or {}).get("ideas", {}) if p.exists() else {}
+
+
+def sync_ideas(conn, root: Path = ROOT) -> None:
+    """Add new ideas from YAML; update one only when its YAML text changed (app edits stick otherwise)."""
+    with conn.cursor() as cur:
+        cur.execute("select to_regclass('core.idea')")
+        if cur.fetchone()[0] is None:
+            return
+        for i, (key, v) in enumerate(load_ideas(root).items()):
+            digest = hashlib.sha256(json.dumps(v, sort_keys=True).encode()).hexdigest()[:16]
+            cur.execute(
+                """insert into core.idea (key, title, status, category, notes, link, sort, yaml_hash, updated_by)
+                   values (%s, %s, %s, %s, %s, %s, %s, %s, 'registry')
+                   on conflict (key) do update set title = excluded.title, status = excluded.status,
+                     category = excluded.category, notes = excluded.notes, link = excluded.link,
+                     yaml_hash = excluded.yaml_hash, updated_at = now(), updated_by = 'registry'
+                   where core.idea.yaml_hash is distinct from excluded.yaml_hash""",
+                (key, v["title"], v.get("status", "idea"), v.get("category"), (v.get("notes") or "").strip() or None,
+                 v.get("link"), i, digest),
+            )

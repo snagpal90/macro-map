@@ -71,6 +71,37 @@ export interface Release {
   rows: number | null;
 }
 
+export type IdeaStatus = "idea" | "scoping" | "in_progress" | "live" | "parked";
+export interface Idea {
+  id: number;
+  key: string | null;
+  title: string;
+  status: IdeaStatus;
+  category: string | null;
+  notes: string | null;
+  link: string | null;
+  updated_at: string;
+  updated_by: string | null;
+}
+export type IdeaDraft = Partial<Pick<Idea, "id" | "status" | "category" | "notes" | "link">> & { title: string };
+
+export interface DirEntry {
+  metric_id: string;
+  name: string;
+  description: string | null;
+  unit: string;
+  role: string;
+  frequency: Metric["frequency"];
+  growth: string;
+  is_flow: boolean;
+  source: string;
+  agency: string;
+  source_url: string | null;
+  lag: string | null;
+  last_loaded: string | null;
+  coverage: Partial<Record<Level, { first: string; last: string; periods: number; places: number }>> | null;
+}
+
 export interface Api {
   demo: boolean;
   metrics(): Promise<Metric[]>;
@@ -80,6 +111,10 @@ export interface Api {
   place(geoId: string): Promise<Place | null>;
   search(q: string): Promise<SearchHit[]>;
   releases(): Promise<Release[]>;
+  ideas(): Promise<Idea[]>;
+  saveIdea(d: IdeaDraft): Promise<Idea>;
+  deleteIdea(id: number): Promise<void>;
+  directory(): Promise<DirEntry[]>;
 }
 
 /** Where map shapes come from: one PMTiles archive with a layer per level, or (demo) GeoJSON files. */
