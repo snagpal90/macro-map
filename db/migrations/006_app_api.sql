@@ -2,6 +2,16 @@
 -- the core tables themselves are not exposed. Functions run as their owner (security definer) with a fixed
 -- search_path.
 
+-- Start clean so this file can be re-run on a database that already has a later version of these functions.
+drop function if exists public.mm_metrics();
+drop function if exists public.mm_periods(text, text);
+drop function if exists public.mm_layer(text, text, date);
+drop function if exists public.mm_growth(text, text, date, date);
+drop function if exists public.mm_place(text);
+drop function if exists public.mm_place_info(text);
+drop function if exists public.mm_search(text);
+drop function if exists public.mm_recent_releases(integer);
+
 -- Which periods each metric has at each level (refreshed nightly; keeps the time slider instant).
 create table if not exists core.metric_coverage (
     metric_key  smallint not null references core.metric(metric_key),
