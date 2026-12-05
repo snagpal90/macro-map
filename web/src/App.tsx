@@ -4,7 +4,7 @@ import MapView, { type HoverInfo } from "./MapView";
 import Rankings from "./Rankings";
 import PlacePanel from "./PlacePanel";
 import WhatsNew from "./WhatsNew";
-import Login from "./Login";
+import Login, { ChangePassword } from "./Login";
 import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
 import { binOf, DIVERGING, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL } from "./color";
@@ -69,6 +69,7 @@ function Main({ email }: { email: string | null }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [menu, setMenu] = useState(false);
+  const [pwForm, setPwForm] = useState(false);
 
   useEffect(() => {
     api.metrics().then(setMetrics).catch((e) => setErr(String(e.message ?? e)));
@@ -235,6 +236,8 @@ function Main({ email }: { email: string | null }) {
           {menu && (
             <div className="menu">
               {email && <div className="muted small pad">{email}</div>}
+              {supabase && !pwForm && <button onClick={() => setPwForm(true)}>Set or change password</button>}
+              {supabase && pwForm && <ChangePassword onDone={() => { setPwForm(false); setMenu(false); }} />}
               {supabase && <button onClick={() => supabase!.auth.signOut()}>Sign out</button>}
             </div>
           )}
