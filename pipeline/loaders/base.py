@@ -41,7 +41,8 @@ class Context:
 
     def existing_periods(self, metric_ids: list[str]) -> set[date]:
         with self.conn.cursor() as cur:
-            cur.execute("select distinct period from core.observation where metric_id = any(%s)", (metric_ids,))
+            cur.execute("""select distinct o.period from core.observation o join core.metric m using (metric_key)
+                           where m.metric_id = any(%s)""", (metric_ids,))
             return {r[0] for r in cur.fetchall()}
 
     def geo_codes(self, level: str, with_shape_only: bool = True) -> list[str]:

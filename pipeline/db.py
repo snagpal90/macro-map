@@ -64,6 +64,8 @@ def connect() -> psycopg.Connection:
 
 def migrate(conn) -> list[str]:
     with conn.cursor() as cur:
+        # Supabase switches an over-quota free database to read-only; migrations that shrink it must still run
+        cur.execute("set session characteristics as transaction read write")
         cur.execute("create table if not exists public.schema_migrations (name text primary key, applied_at timestamptz default now())")
         cur.execute("select name from public.schema_migrations")
         done = {r[0] for r in cur.fetchall()}
@@ -89,8 +91,13 @@ def latest_values(conn, metric_ids: list[str], periods: list) -> pd.DataFrame:
     """Current latest-vintage values for the given metrics and periods (for revision checks)."""
     with conn.cursor() as cur:
         cur.execute(
-            """select metric_id, geo_id, period, value from core.observation_latest
-               where metric_id = any(%s) and period = any(%s)""",
+            """select distinct on (o.metric_key, o.geo_key, o.period) m.metric_id, g.geo_id, o.period, o.value
+               from core.observation o
+               join core.release r using (release_id)
+               join core.metric m on m.metric_key = o.metric_key
+               join core.geography g on g.geo_key = o.geo_key
+               where r.status = 'loaded' and m.metric_id = any(%s) and o.period = any(%s)
+               order by o.metric_key, o.geo_key, o.period, o.release_id desc""",
             (metric_ids, periods),
         )
         rows = cur.fetchall()
@@ -125,19 +132,33 @@ def load_observations(conn, release_id: int, obs: pd.DataFrame) -> int:
     """Insert only values that are new or differ from the latest vintage. Returns rows inserted."""
     with conn.cursor() as cur:
         cur.execute("""create temp table _incoming (metric_id text, geo_id text, period date,
-                       value double precision, moe double precision) on commit drop""")
+                       value double precision, moe real) on commit drop""")
         with cur.copy("copy _incoming (metric_id, geo_id, period, value, moe) from stdin") as cp:
             for r in obs[OBS_COLUMNS].itertuples(index=False):
                 cp.write_row(tuple(None if pd.isna(v) else v for v in r))
         cur.execute(
-            """insert into core.observation (metric_id, geo_id, period, release_id, value, moe)
-               select i.metric_id, i.geo_id, i.period, %s, i.value, i.moe
-               from _incoming i
-               left join core.observation_latest l
-                 on l.metric_id = i.metric_id and l.geo_id = i.geo_id and l.period = i.period
-               where l.metric_id is null
-                  or l.value is distinct from i.value
-                  or l.moe is distinct from i.moe""",
+            """with inc as (
+                   select m.metric_key, g.geo_key, i.period, i.value, i.moe
+                   from _incoming i
+                   join core.metric m on m.metric_id = i.metric_id
+                   join core.geography g on g.geo_id = i.geo_id
+               ),
+               cur_latest as (
+                   select distinct on (o.metric_key, o.geo_key, o.period) o.metric_key, o.geo_key, o.period, o.value, o.moe
+                   from core.observation o
+                   join core.release r using (release_id)
+                   where r.status = 'loaded'
+                     and o.metric_key in (select distinct metric_key from inc)
+                     and o.period in (select distinct period from inc)
+                   order by o.metric_key, o.geo_key, o.period, o.release_id desc
+               )
+               insert into core.observation (metric_key, geo_key, period, release_id, value, moe)
+               select inc.metric_key, inc.geo_key, inc.period, %s, inc.value, inc.moe
+               from inc
+               left join cur_latest l using (metric_key, geo_key, period)
+               where l.metric_key is null
+                  or l.value is distinct from inc.value
+                  or l.moe is distinct from inc.moe""",
             (release_id,),
         )
         return cur.rowcount

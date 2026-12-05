@@ -14,7 +14,8 @@ from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 
 API = "https://apps.bea.gov/api/data/"
-LEVELS = {"STATE": "state", "MSA": "cbsa", "COUNTY": "county"}
+LEVELS = {"STATE": "state", "COUNTY": "county"}   # metros: aggregated from counties (BEA's MSA calls fail)
+FIRST_YEAR = 2001
 
 
 def geo_id(fips: str, level: str) -> str | None:
@@ -86,7 +87,7 @@ class BeaRegionalLoader(Loader):
         recs = []
         for d in rows:
             gid = geo_id(d["GeoFips"], level)
-            if gid is None or not str(d.get("TimePeriod", "")).isdigit():
+            if gid is None or not str(d.get("TimePeriod", "")).isdigit() or int(d["TimePeriod"]) < FIRST_YEAR:
                 continue
             v = str(d.get("DataValue", "")).replace(",", "").strip()
             try:
@@ -96,6 +97,6 @@ class BeaRegionalLoader(Loader):
             recs.append((metric_id, gid, date(int(d["TimePeriod"]), 1, 1), val))
         obs = pd.DataFrame(recs, columns=["metric_id", "geo_id", "period", "value"]).assign(moe=None)
         obs = self.keep_declared_levels(obs) if len(obs) else obs
-        need = {"state": {"state": 50}, "county": {"county": 3000}, "cbsa": {"cbsa": 380}}[level]
+        need = {"state": {"state": 50}, "county": {"county": 3000}}[level]
         return Parsed(obs=obs, geos=empty_geos(),
                       expectations=Expectations(min_rows=100, min_places=need, max_null_share=0.05))

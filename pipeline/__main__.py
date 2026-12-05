@@ -111,8 +111,8 @@ def main(argv=None) -> int:
                            where n.nspname = 'core' and c.relkind = 'r' order by pg_total_relation_size(c.oid) desc""")
             for name, size in cur.fetchall():
                 print(f"  {name}: {size}")
-            cur.execute("""select metric_id, count(*), min(period), max(period), count(distinct geo_id)
-                           from core.observation group by 1 order by 1""")
+            cur.execute("""select m.metric_id, count(*), min(period), max(period), count(distinct geo_key)
+                           from core.observation o join core.metric m using (metric_key) group by 1 order by 1""")
             for r in cur.fetchall():
                 print(f"  {r[0]}: {r[1]:,} values, {r[2]} to {r[3]}, {r[4]:,} places")
             cur.execute("""select geo_id, name, rank, round(annual_rate_pct::numeric, 2), percentile

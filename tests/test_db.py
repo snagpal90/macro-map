@@ -37,7 +37,8 @@ def test_vintages_and_rankings(conn):
     with conn.cursor() as cur:
         cur.execute("select value, release_id from core.observation_latest where geo_id='state:01' and period=%s", (y5,))
         assert cur.fetchone() == (112.0, rid2)
-        cur.execute("select count(*) from core.observation where geo_id='state:01' and period=%s", (y5,))
+        cur.execute("""select count(*) from core.observation o join core.geography g using (geo_key)
+                       where g.geo_id='state:01' and o.period=%s""", (y5,))
         assert cur.fetchone()[0] == 2  # both vintages kept
         cur.execute("select geo_id, rank, percentile from core.growth_rank('pop_total','state',%s,%s) order by rank",
                     (y0, y5))
