@@ -17,7 +17,8 @@ jobs:
     steps:
       - name: Tiles answer byte-range requests
         run: |
-          curl -sS -D - -o /tmp/t -r 0-126 "$SITE/tiles/boundaries.pmtiles" | head -20
+          curl -sS -D - -o /tmp/t -r 0-126 "$SITE/tiles/boundaries.pmtiles" | head -12
+          curl -sS -o /dev/null -w "range status: %{http_code}\n" -r 0-126 "$SITE/tiles/boundaries.pmtiles"
           echo "bytes: $(stat -c %s /tmp/t)"; head -c 7 /tmp/t; echo
           curl -sS -I "$SITE/" | head -5
           curl -sS -I "$SITE/assets/" | head -3
