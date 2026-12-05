@@ -51,3 +51,52 @@ def test_laus_parse():
     p = BlsLausLoader(reg.metrics_for("bls_laus")).parse(RawFile("batch-000", json.dumps(payload).encode(), "json"))
     assert sorted(zip(p.obs["geo_id"], p.obs["value"])) == [("county:36061", 4.6), ("state:36", 4.1)]
     assert set(p.obs["period"]) == {date(2025, 9, 1)}
+
+
+class _Resp:
+    def __init__(self, payload):
+        self._p = payload
+        self.content = json.dumps(payload).encode()
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self._p
+
+
+class _Http:
+    """Fake BLS API: returns the newest month for every series, or a quota message."""
+    def __init__(self, newest="M09", quota=False):
+        self.calls, self.newest, self.quota, self.headers = 0, newest, quota, {}
+
+    def post(self, url, json=None, timeout=None):
+        self.calls += 1
+        if self.quota:
+            return _Resp({"status": "REQUEST_NOT_PROCESSED", "message": ["daily threshold ... has been reached."]})
+        return _Resp({"status": "REQUEST_SUCCEEDED", "Results": {"series": [
+            {"seriesID": s, "data": [{"year": "2026", "period": self.newest, "value": "4.1"}]} for s in json["seriesid"]]}})
+
+
+class _Ctx:
+    def __init__(self, have):
+        self.have = have
+
+    def existing_periods(self, ids):
+        return self.have
+
+    def geo_codes(self, level):
+        return ["06037", "36061"]
+
+
+def test_laus_skips_when_nothing_new_and_on_quota():
+    reg = registry.load()
+    ms = reg.metrics_for("bls_laus")
+    http = _Http()
+    have = {date(2026, m, 1) for m in range(1, 10)} | {date(2025, m, 1) for m in range(1, 13)} | {date(2024, 12, 1), date(2024, 11, 1), date(2024, 10, 1)}
+    assert BlsLausLoader(ms, "k", http, _Ctx(have)).fetch() == []
+    assert http.calls == 1                                   # only the probe
+    http = _Http(newest="M10")
+    files = BlsLausLoader(ms, "k", http, _Ctx(have)).fetch()
+    assert len(files) == 2 and http.calls == 3               # probe + 2 batches of 50 (52 states + 2 counties)
+    assert BlsLausLoader(ms, "k", _Http(quota=True), _Ctx(have)).fetch() == []

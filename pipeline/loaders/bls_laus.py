@@ -31,6 +31,10 @@ def series_to_geo(sid: str) -> tuple[str, str]:
     return f"county:{sid[5:10]}", measure
 
 
+class QuotaReached(RuntimeError):
+    pass
+
+
 class BlsLausLoader(Loader):
     source_id = "bls_laus"
 
@@ -44,22 +48,45 @@ class BlsLausLoader(Loader):
             ids += [series_id("county", c, meas) for c in counties]
         return ids
 
+    def _post(self, ids: list[str], start: int, end: int) -> tuple[dict, bytes]:
+        body = {"seriesid": ids, "startyear": str(start), "endyear": str(end), "registrationkey": self.api_key}
+        r = self.http.post(API, json=body, timeout=120)
+        r.raise_for_status()
+        payload = r.json()
+        if payload.get("status") != "REQUEST_SUCCEEDED":
+            msg = " ".join(payload.get("message") or [])
+            if "threshold" in msg.lower():
+                raise QuotaReached(msg)
+            raise RuntimeError(f"BLS API: {payload.get('status')} {msg}")
+        return payload, r.content
+
     def fetch(self) -> list[RawFile]:
         if not self.api_key:
             raise RuntimeError("BLS_API_KEY is not set")
-        ids = self.all_series()
         end = date.today().year
-        out = []
-        for i in range(0, len(ids), BATCH):
-            body = {"seriesid": ids[i:i + BATCH], "startyear": str(end - YEARS_BACK + 1), "endyear": str(end),
-                    "registrationkey": self.api_key}
-            r = self.http.post(API, json=body, timeout=120)
-            r.raise_for_status()
-            payload = r.json()
-            if payload.get("status") != "REQUEST_SUCCEEDED":
-                raise RuntimeError(f"BLS API: {payload.get('status')} {payload.get('message')}")
-            out.append(RawFile(dataset=f"batch-{i // BATCH:03d}", data=r.content, ext="json", url=API))
-        return out
+        have = self.ctx.existing_periods(list(self.metrics)) if self.ctx else set()
+        try:
+            # One cheap call first: if the newest month BLS has for a state and for a county (counties come out a few
+            # weeks after states) is already loaded, there is no new release today.
+            probe, _ = self._post([series_id("state", "06", "03"), series_id("county", "06037", "03")], end - 1, end)
+            newest = [max((date(int(d["year"]), int(d["period"][1:]), 1) for d in s.get("data", [])
+                           if d["period"].startswith("M") and d["period"] != "M13"), default=None)
+                      for s in probe["Results"]["series"]]
+            if newest and all(m is not None and m in have for m in newest):
+                print(f"  bls_laus: newest months {sorted(set(newest))} already loaded; nothing new")
+                return []
+            # Full history only on the first load; afterwards the last two years catch new months and revisions.
+            start = end - YEARS_BACK + 1 if len(have) < 24 else end - 1
+            ids = self.all_series()
+            out = []
+            for i in range(0, len(ids), BATCH):
+                _, content = self._post(ids[i:i + BATCH], start, end)
+                out.append(RawFile(dataset=f"batch-{i // BATCH:03d}", data=content, ext="json", url=API))
+            return out
+        except QuotaReached as e:
+            # BLS allows 500 calls a day per key. Skip today and pick up the release tomorrow rather than fail the run.
+            print(f"::warning::BLS daily request limit reached; unemployment skipped until tomorrow ({e})")
+            return []
 
     def parse(self, raw: RawFile) -> Parsed:
         payload = json.loads(raw.data)
