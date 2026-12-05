@@ -25,7 +25,8 @@ const PREFS: Record<Level, Level[]> = {
   county: ["county", "cbsa", "state", "tract"],
   tract: ["tract", "county", "cbsa", "state"],
 };
-const autoTarget = (z: number): Level => (z < 4.6 ? "state" : z < 9.5 ? "county" : "tract");
+// Auto zoom bands: states, then metros, then counties, then tracts
+const autoTarget = (z: number): Level => (z < 4.3 ? "state" : z < 5.6 ? "cbsa" : z < 9.5 ? "county" : "tract");
 
 function readHash(): Record<string, string> {
   return Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
