@@ -170,6 +170,8 @@ class DodContractsLoader(Loader):
                                         "award_type_codes": CONTRACT_TYPES,
                                         "time_period": [{"start_date": f"{fy - 1}-10-01", "end_date": f"{fy}-09-30"}]}}
                     payload[layer] = self._post(body)
+                if len(payload["county"]) < 100:
+                    continue   # not reported yet (subcontracts lag a year or more)
                 out.append(RawFile(dataset=f"{mid}-fy{fy}", data=json.dumps(payload).encode(), ext="json", url=USA_URL))
         return out
 
