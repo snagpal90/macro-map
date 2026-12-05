@@ -69,4 +69,8 @@ def run(conn) -> dict:
                                 checks={"derived_from": "county", "levels": targets})
         out[m.metric_id] = db.load_observations(conn, rid, obs)
         conn.commit()
+    with conn.cursor() as cur:
+        cur.execute("select core.refresh_coverage()")
+        out["_coverage_rows"] = cur.fetchone()[0]
+    conn.commit()
     return out
