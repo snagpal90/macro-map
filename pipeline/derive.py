@@ -43,6 +43,10 @@ AGG_SQL = {
 def run(conn) -> dict:
     reg = registry.load()
     out = {}
+    with conn.cursor() as cur:
+        cur.execute("select core.ensure_membership()")
+        out["_membership_rows"] = cur.fetchone()[0]
+    conn.commit()
     for m in reg.metrics.values():
         targets = (m.config or {}).get("aggregate_to") or []
         if m.status != "live" or not targets:

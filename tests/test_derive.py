@@ -42,3 +42,20 @@ def test_flow_metro_totals_count_missing_as_zero(conn):
     with conn.cursor() as cur:
         cur.execute("select geo_id, value from core.observation_latest where metric_id='dod_contracts' and geo_id like 'cbsa:%'")
         assert dict(cur.fetchall()) == {"cbsa:11111": 7.0}
+
+
+def test_membership_from_shapes(conn):
+    with conn.cursor() as cur:
+        cur.execute("delete from core.geo_crosswalk")
+        cur.execute("""insert into core.geography (geo_id, level, code, name, geom) values
+            ('county:09001','county','09001','C1', st_multi(st_makeenvelope(0,0,1,1,4326))),
+            ('county:09003','county','09003','C2', st_multi(st_makeenvelope(1,0,2,1,4326))),
+            ('county:09005','county','09005','C3', st_multi(st_makeenvelope(5,5,6,6,4326))),
+            ('cbsa:33333','cbsa','33333','M', st_multi(st_makeenvelope(0,0,2,1,4326)))
+            on conflict (geo_id) do update set geom = excluded.geom""")
+        cur.execute("select core.ensure_membership()")
+        assert cur.fetchone()[0] == 2
+        cur.execute("select from_geo from core.geo_crosswalk where to_geo = 'cbsa:33333' order by 1")
+        assert [r[0] for r in cur.fetchall()] == ["county:09001", "county:09003"]
+        cur.execute("select core.ensure_membership()")   # already filled: leaves it alone
+        assert cur.fetchone()[0] == 2
