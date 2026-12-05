@@ -1,0 +1,69 @@
+# Every data source the pipeline knows about.
+# To add a source: add an entry here, write pipeline/loaders/<source_id>.py, add its metrics to metrics.yaml.
+sources:
+  fred:
+    name: FRED (Federal Reserve Bank of St. Louis)
+    agency: Federal Reserve Bank of St. Louis
+    homepage: https://fred.stlouisfed.org
+    secret: FRED_API_KEY
+    schedule: daily
+  census_pep:
+    name: Census Population Estimates Program
+    agency: U.S. Census Bureau
+    homepage: https://www.census.gov/programs-surveys/popest.html
+    schedule: daily          # cheap check; new vintages land Dec (states) and Mar (counties, metros)
+  census_acs5:
+    name: American Community Survey 5-year
+    agency: U.S. Census Bureau
+    homepage: https://www.census.gov/programs-surveys/acs
+    secret: CENSUS_API_KEY
+    schedule: weekly
+  irs_migration:
+    name: IRS SOI county-to-county migration
+    agency: Internal Revenue Service
+    homepage: https://www.irs.gov/statistics/soi-tax-stats-migration-data
+    schedule: weekly
+  bls_qcew:
+    name: BLS Quarterly Census of Employment and Wages
+    agency: Bureau of Labor Statistics
+    homepage: https://www.bls.gov/cew/
+    schedule: daily
+  bls_ces:
+    name: BLS Current Employment Statistics (metro)
+    agency: Bureau of Labor Statistics
+    homepage: https://www.bls.gov/sae/
+    secret: BLS_API_KEY
+    schedule: daily
+  bls_laus:
+    name: BLS Local Area Unemployment Statistics
+    agency: Bureau of Labor Statistics
+    homepage: https://www.bls.gov/lau/
+    secret: BLS_API_KEY
+    schedule: daily
+  bea_regional:
+    name: BEA Regional Economic Accounts
+    agency: Bureau of Economic Analysis
+    homepage: https://www.bea.gov/data/gdp/gdp-county-metro-and-other-areas
+    secret: BEA_API_KEY
+    schedule: daily
+  zillow:
+    name: Zillow Research (ZORI, ZHVI)
+    agency: Zillow Group
+    homepage: https://www.zillow.com/research/data/
+    terms_note: Reuse terms not stated on the data page; confirm before sharing outside a private group.
+    schedule: daily
+  apartment_list:
+    name: Apartment List rent estimates
+    agency: Apartment List
+    homepage: https://www.apartmentlist.com/research/category/data-rent-estimates
+    schedule: daily
+  fhfa_hpi:
+    name: FHFA House Price Index
+    agency: Federal Housing Finance Agency
+    homepage: https://www.fhfa.gov/data/hpi/datasets
+    schedule: daily
+  census_bps:
+    name: Census Building Permits Survey
+    agency: U.S. Census Bureau
+    homepage: https://www.census.gov/construction/bps/
+    schedule: daily

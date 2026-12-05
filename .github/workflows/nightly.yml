@@ -1,0 +1,50 @@
+name: Nightly data update
+
+on:
+  schedule:
+    - cron: "0 10 * * *"     # 10:00 UTC = 5 AM New York (6 AM in summer)
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Run one source only (e.g. fred). Leave blank for all."
+        required: false
+
+concurrency:
+  group: nightly-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
+      BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
+      BEA_API_KEY: ${{ secrets.BEA_API_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pipeline check
+      - name: Stop if the database is not connected yet
+        id: gate
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::DATABASE_URL secret is not set yet; running a dry run only."
+            echo "dry=--dry-run" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.gate.outputs.dry == ''
+        run: python -m pipeline migrate && python -m pipeline sync-registry
+      - name: Fetch, validate and load new releases
+        run: |
+          SRC="${{ github.event.inputs.source }}"
+          python -m pipeline run ${{ steps.gate.outputs.dry }} ${SRC:+--source "$SRC"}

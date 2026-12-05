@@ -1,0 +1,107 @@
+"""Command line entry point.
+
+  python -m pipeline check                  validate the registry YAML
+  python -m pipeline migrate                apply database migrations
+  python -m pipeline sync-registry          push registry YAML into the database
+  python -m pipeline run [--source fred]    fetch, archive, validate and load new releases
+  python -m pipeline run --dry-run          fetch and validate only; no database writes
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import traceback
+
+from . import db, registry, storage
+from .loaders import LOADERS
+from .validate import run_checks
+
+
+def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> dict:
+    src = reg.sources[source_id]
+    metrics = reg.metrics_for(source_id)
+    loader = LOADERS[source_id](metrics, api_key=os.environ.get(src.secret) if src.secret else None)
+    summary = {"source": source_id, "files": []}
+    conn = None if dry_run else db.connect()
+    try:
+        for raw in loader.fetch():
+            digest = storage.sha256(raw.data)
+            item = {"dataset": raw.dataset, "sha256": digest[:12]}
+            if conn and db.release_seen(conn, source_id, raw.dataset, digest):
+                item["result"] = "unchanged"
+                summary["files"].append(item)
+                continue
+            key = archive.put(storage.object_key(source_id, raw.dataset, digest, raw.ext), raw.data)
+            parsed = loader.parse(raw)
+            prev = None
+            if conn and not parsed.obs.empty:
+                prev = db.latest_values(conn, sorted(parsed.obs["metric_id"].unique()),
+                                        sorted(parsed.obs["period"].unique()))
+            checks = run_checks(parsed.obs, parsed.expectations, prev)
+            item.update(rows=len(parsed.obs), checks=checks)
+            if conn:
+                db.upsert_geographies(conn, parsed.geos)
+                status = "loaded" if checks["ok"] else "held"
+                rid = db.record_release(conn, source_id=source_id, dataset=raw.dataset, digest=digest,
+                                        file_key=key, row_count=len(parsed.obs), status=status, checks=checks)
+                item["inserted"] = db.load_observations(conn, rid, parsed.obs) if checks["ok"] else 0
+                item["result"] = status
+                conn.commit()
+            else:
+                item["result"] = "dry-run ok" if checks["ok"] else "dry-run would hold"
+            summary["files"].append(item)
+    finally:
+        if conn:
+            conn.close()
+    return summary
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="pipeline")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("check")
+    sub.add_parser("migrate")
+    sub.add_parser("sync-registry")
+    run = sub.add_parser("run")
+    run.add_argument("--source", action="append", help="source_id; repeatable. Default: every source with a loader")
+    run.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args(argv)
+
+    reg = registry.load()
+    if args.cmd == "check":
+        live = sum(m.status == "live" for m in reg.metrics.values())
+        print(f"Registry OK: {len(reg.sources)} sources, {len(reg.metrics)} metrics ({live} live)")
+        missing = [s for s in {m.source for m in reg.metrics.values() if m.status == "live"} if s not in LOADERS]
+        if missing:
+            print(f"Live metrics without a loader: {missing}")
+            return 1
+        return 0
+    if args.cmd == "migrate":
+        with db.connect() as conn:
+            print("Applied:", db.migrate(conn) or "nothing new")
+        return 0
+    if args.cmd == "sync-registry":
+        with db.connect() as conn:
+            registry.sync_to_db(reg, conn)
+        print("Registry synced")
+        return 0
+
+    sources = args.source or [s for s in LOADERS if reg.metrics_for(s)]
+    archive = storage.Archive()
+    failures = 0
+    for s in sources:
+        try:
+            summary = run_source(reg, s, args.dry_run, archive)
+        except Exception as e:  # one broken source must not stop the others
+            failures += 1
+            summary = {"source": s, "error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc(limit=3)}
+        held = any(f.get("result") in ("held", "dry-run would hold") for f in summary.get("files", []))
+        failures += int(held)
+        print(json.dumps(summary, indent=2, default=str))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

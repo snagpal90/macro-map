@@ -1,0 +1,51 @@
+# Macro Map
+
+A private, self-updating map of US demographic, economic and housing data. Every night it checks
+the agencies for new releases, archives the original files, validates the numbers, and loads them
+into a database that keeps every past release (vintage). The web app (coming in phase 2) maps any
+layer from state down to census tract, ranks places by growth over any window, and correlates
+drivers (population, jobs, GDP) with outcomes (rents, home values).
+
+Plan and architecture: see the plan doc shared in the project.
+
+## How it fits together
+
+| Piece | Where | Job |
+| --- | --- | --- |
+| `registry/` | this repo | The list of sources and layers. Add or remove a layer here. |
+| `pipeline/` | this repo, run nightly by GitHub Actions | Fetch, archive, validate, load. One loader per source. |
+| `db/migrations/` | Supabase (Postgres + PostGIS) | Tables for places, releases, layers and values; ranking function. |
+| Raw archive | Cloudflare R2 | Untouched copy of every downloaded file. |
+| Web app | Cloudflare Pages (phase 2) | Map, rankings, correlations. |
+
+## Adding a layer
+
+1. If the source already has a loader, add an entry to `registry/metrics.yaml` with `status: live`.
+2. If it is a new source, add it to `registry/sources.yaml`, write `pipeline/loaders/<source>.py`
+   (subclass `Loader`: `fetch()` returns raw files, `parse()` returns tidy rows), and register it in
+   `pipeline/loaders/__init__.py`.
+3. Run `python -m pipeline check` and `python -m pytest`.
+
+Removing a layer: set `active: false`. Its history stays in the database.
+
+## Running locally
+
+```bash
+pip install -r requirements.txt
+python -m pipeline check                       # validate the registry
+python -m pipeline run --source fred --dry-run # fetch + validate, no database
+```
+
+With a database: set `DATABASE_URL`, then `python -m pipeline migrate`, `sync-registry`, `run`.
+
+## Secrets (GitHub > Settings > Secrets and variables > Actions)
+
+`FRED_API_KEY`, `CENSUS_API_KEY`, `BLS_API_KEY`, `BEA_API_KEY`, `DATABASE_URL`,
+`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
+Never commit keys to the code.
+
+## Data rules
+
+- Values are append-only. A new release adds rows only where a value is new or revised.
+- A release that fails validation is recorded as `held` and does not reach the map.
+- Geography ids look like `county:36061`, `cbsa:35620`, `state:36`, `tract:36061000100`.

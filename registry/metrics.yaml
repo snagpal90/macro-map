@@ -1,0 +1,220 @@
+# The layer registry. Each entry is one layer in the app.
+#   status: live = has a working loader; planned = defined, loader not built yet
+#   active: false hides the layer in the app but keeps its history
+#   role: driver | outcome | context  (outcomes are what the correlation tab explains)
+#   growth: pct (percent change) | diff (point change, for rates) | none
+metrics:
+  # ---- Context: national rates and prices (FRED) ----
+  mortgage_rate_30y:
+    name: 30-year mortgage rate
+    unit: percent
+    source: fred
+    role: context
+    frequency: weekly
+    levels: [nation]
+    growth: diff
+    status: live
+    config: {series_id: MORTGAGE30US}
+  treasury_10y:
+    name: 10-year Treasury yield
+    unit: percent
+    source: fred
+    role: context
+    frequency: daily
+    levels: [nation]
+    growth: diff
+    status: live
+    config: {series_id: DGS10}
+  cpi_all:
+    name: Consumer price index (all items)
+    unit: index
+    source: fred
+    role: context
+    frequency: monthly
+    levels: [nation]
+    status: live
+    config: {series_id: CPIAUCSL}
+
+  # ---- Drivers: people ----
+  pop_total:
+    name: Population
+    unit: people
+    source: census_pep
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {column: POPESTIMATE}
+  pop_births:
+    name: Births
+    unit: people
+    source: census_pep
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    is_flow: true
+    status: live
+    config: {column: BIRTHS}
+  pop_deaths:
+    name: Deaths
+    unit: people
+    source: census_pep
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    is_flow: true
+    status: live
+    config: {column: DEATHS}
+  pop_net_domestic_mig:
+    name: Net domestic migration
+    unit: people
+    source: census_pep
+    role: driver
+    frequency: annual
+    levels: [state, cbsa, county]
+    growth: none
+    is_flow: true
+    status: live
+    config: {column: DOMESTICMIG}
+  pop_net_intl_mig:
+    name: Net international migration
+    unit: people
+    source: census_pep
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: none
+    is_flow: true
+    status: live
+    config: {column: INTERNATIONALMIG}
+  acs_pop:
+    name: Population (ACS 5-year)
+    unit: people
+    source: census_acs5
+    role: driver
+    frequency: annual
+    levels: [state, cbsa, county, tract]
+    status: planned
+    config: {variable: B01003_001E}
+  acs_median_hh_income:
+    name: Median household income
+    unit: usd
+    source: census_acs5
+    role: driver
+    frequency: annual
+    levels: [state, cbsa, county, tract]
+    status: planned
+    config: {variable: B19013_001E}
+  acs_renter_share:
+    name: Renter-occupied share
+    unit: percent
+    source: census_acs5
+    role: driver
+    frequency: annual
+    levels: [state, cbsa, county, tract]
+    growth: diff
+    status: planned
+  irs_net_agi_inflow:
+    name: Net migrating income (AGI)
+    unit: usd
+    source: irs_migration
+    role: driver
+    frequency: annual
+    levels: [county]
+    growth: none
+    is_flow: true
+    status: planned
+
+  # ---- Drivers: jobs and output ----
+  qcew_employment:
+    name: Employment (QCEW, all industries)
+    unit: jobs
+    source: bls_qcew
+    role: driver
+    frequency: quarterly
+    levels: [nation, state, cbsa, county]
+    status: planned
+  qcew_avg_weekly_wage:
+    name: Average weekly wage
+    unit: usd
+    source: bls_qcew
+    role: driver
+    frequency: quarterly
+    levels: [nation, state, cbsa, county]
+    status: planned
+  ces_nonfarm:
+    name: Nonfarm payrolls (monthly)
+    unit: jobs
+    source: bls_ces
+    role: driver
+    frequency: monthly
+    levels: [state, cbsa]
+    status: planned
+  laus_unemployment_rate:
+    name: Unemployment rate
+    unit: percent
+    source: bls_laus
+    role: driver
+    frequency: monthly
+    levels: [state, cbsa, county]
+    growth: diff
+    status: planned
+  bea_real_gdp:
+    name: Real GDP
+    unit: usd_chained
+    source: bea_regional
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: planned
+  bea_personal_income:
+    name: Personal income
+    unit: usd
+    source: bea_regional
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: planned
+
+  # ---- Outcomes: rents, values, supply ----
+  zori:
+    name: Asking rent (Zillow ZORI)
+    unit: usd
+    source: zillow
+    role: outcome
+    frequency: monthly
+    levels: [nation, state, cbsa, county, zip]
+    status: planned
+  zhvi:
+    name: Home value (Zillow ZHVI)
+    unit: usd
+    source: zillow
+    role: outcome
+    frequency: monthly
+    levels: [nation, state, cbsa, county, zip]
+    status: planned
+  apt_list_rent:
+    name: Asking rent (Apartment List)
+    unit: usd
+    source: apartment_list
+    role: outcome
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: planned
+  fhfa_hpi_annual:
+    name: Home price index (FHFA, annual)
+    unit: index
+    source: fhfa_hpi
+    role: outcome
+    frequency: annual
+    levels: [state, cbsa, county, zip, tract]
+    status: planned
+  permits_units:
+    name: Housing units permitted
+    unit: units
+    source: census_bps
+    role: outcome
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    is_flow: true
+    status: planned
