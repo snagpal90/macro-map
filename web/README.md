@@ -10,3 +10,5 @@ Vite + React + TypeScript, MapLibre GL for the map, Supabase for sign-in and dat
 
 Files: `src/App.tsx` (state and layout), `MapView.tsx` (map), `Rankings.tsx`, `PlacePanel.tsx`, `Chart.tsx`,
 `api.ts` (database calls), `demo.ts` (demo data), `color.ts`, `format.ts`.
+
+Deployed to Cloudflare Pages project `macro-map` by `.github/workflows/web.yml` on every push to `web/`.
