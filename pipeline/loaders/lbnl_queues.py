@@ -20,6 +20,7 @@ from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 from .defense import STATE_FIPS
 
+LANDING = "https://emp.lbl.gov/queues"
 PAGE = "https://eta-publications.lbl.gov/publications/us-interconnection-queue-data-0"
 FALLBACK = "https://eta-publications.lbl.gov/sites/default/files/2026-05/lbnl_ix_queue_data_file_thru2025.xlsx"
 LINK = re.compile(r"""href=["']([^"']*lbnl_ix_queue_data_file_thru(\d{4})\.xlsx)["']""", re.I)
@@ -54,15 +55,30 @@ def to_date(s: pd.Series) -> pd.Series:
 class LbnlQueuesLoader(Loader):
     source_id = "lbnl_queues"
 
+    def find_file(self) -> str:
+        """Newest data file linked from Berkeley Lab's queues page or the publication pages it links to.
+        Each edition gets a new publication page, so we follow the links rather than hard-coding one."""
+        pages, found = [LANDING, PAGE], {}
+        seen = set()
+        while pages:
+            url = pages.pop(0)
+            if url in seen or len(seen) > 12:
+                continue
+            seen.add(url)
+            try:
+                html = self.get(url).text
+            except Exception as e:   # noqa: BLE001 - a dead link shouldn't stop the search
+                print(f"::warning::Queued Up: couldn't read {url} ({e})")
+                continue
+            for href, year in LINK.findall(html):
+                found[int(year)] = href if href.startswith("http") else "https://eta-publications.lbl.gov" + href
+            for href in re.findall(r"""href=["']([^"']*publications/[^"']*queue[^"']*)["']""", html, re.I):
+                pages.append(href if href.startswith("http") else
+                             ("https://emp.lbl.gov" if "emp.lbl.gov" in url else "https://eta-publications.lbl.gov") + href)
+        return found[max(found)] if found else FALLBACK
+
     def fetch(self) -> list[RawFile]:
-        url = FALLBACK
-        try:
-            m = sorted(LINK.findall(self.get(PAGE).text), key=lambda x: x[1])
-            if m:
-                href = m[-1][0]
-                url = href if href.startswith("http") else "https://eta-publications.lbl.gov" + href
-        except Exception as e:   # noqa: BLE001 - the page is only a pointer; fall back to the known file
-            print(f"::warning::Queued Up page not readable ({e}); using {url}")
+        url = self.find_file()
         r = self.http.get(url, timeout=300)
         r.raise_for_status()
         if r.content[:2] != b"PK":

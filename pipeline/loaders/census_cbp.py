@@ -34,16 +34,20 @@ class CensusCbpLoader(Loader):
         out = []
         for y in self.wanted_years():
             payload = {}
-            for lv, geo in LEVELS.items():
-                params = {"get": "ESTAB,EMP,NAME", "for": geo, "NAICS2017": NAICS}
-                if self.api_key:
-                    params["key"] = self.api_key
-                r = self.http.get(URL.format(y=y), params=params, timeout=120)
-                if r.status_code in (204, 400, 404) or not r.text.strip().startswith("["):
-                    payload = {}
-                    break   # year not published yet
-                r.raise_for_status()
-                payload[lv] = r.json()
+            for var in ("NAICS2017", "NAICS2022"):   # newer years may switch to the 2022 industry codes
+                payload = {}
+                for lv, geo in LEVELS.items():
+                    params = {"get": "ESTAB,EMP,NAME", "for": geo, var: NAICS}
+                    if self.api_key:
+                        params["key"] = self.api_key
+                    r = self.http.get(URL.format(y=y), params=params, timeout=120)
+                    if r.status_code in (204, 400, 404) or not r.text.strip().startswith("["):
+                        payload = {}
+                        break   # year not published yet (or not under this code system)
+                    r.raise_for_status()
+                    payload[lv] = r.json()
+                if payload:
+                    break
             if payload:
                 out.append(RawFile(dataset=str(y), data=json.dumps(payload).encode(), ext="json", url=URL.format(y=y)))
         return out

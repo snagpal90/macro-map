@@ -429,3 +429,89 @@ metrics:
     levels: [county]
     growth: diff
     status: live
+
+  # ---- Affordability (Census ACS 5-year) ----
+  acs_median_hh_income:
+    name: Median household income (ACS)
+    description: "Census American Community Survey 5-year estimate; a 2024 value pools 2020-2024 surveys, so it trails fast-moving places. Current dollars."
+    unit: usd
+    source: census_acs5
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+  acs_median_gross_rent:
+    name: Median gross rent (ACS)
+    description: "Rent plus utilities across all renter households (not just new leases), 5-year estimate. Moves slower than asking rents."
+    unit: usd
+    source: census_acs5
+    role: outcome
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+  acs_median_home_value:
+    name: Median home value (ACS)
+    description: "Owner-estimated value of owner-occupied homes, 5-year estimate. Owners tend to overestimate; good for comparing places."
+    unit: usd
+    source: census_acs5
+    role: outcome
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+  rent_to_income_pct:
+    name: Rent to income
+    description: "Median gross rent times 12 divided by median household income (both ACS 5-year), in percent. Above 30% is the usual stretched line, though renters earn less than the median household."
+    unit: percent
+    source: overlay
+    role: outcome
+    frequency: annual
+    levels: [state, cbsa, county]
+    growth: diff
+    status: live
+    config: {compute: rent_to_income_pct}
+  value_to_income:
+    name: Home value to income (ACS)
+    description: "Median owner-reported home value divided by median household income (both ACS 5-year). Full coverage of every county, but lags the market."
+    unit: ratio
+    source: overlay
+    role: outcome
+    frequency: annual
+    levels: [state, cbsa, county]
+    growth: diff
+    status: live
+    config: {compute: value_to_income}
+  zhvi_to_income:
+    name: Home price to income (Zillow)
+    description: "Zillow typical home value (average of the year) divided by ACS median household income. More current than the ACS version, but income still lags a couple of years, so the latest years read high in hot markets."
+    unit: ratio
+    source: overlay
+    role: outcome
+    frequency: annual
+    levels: [state, cbsa, county]
+    growth: diff
+    status: live
+    config: {compute: zhvi_to_income}
+
+  # ---- Supply vs demand ----
+  residents_per_permit_5y:
+    name: New residents per permitted home (5 years)
+    description: "Population change over the 5 years to July divided by housing units permitted over the 5 calendar years ending that year. High means demand is outrunning new supply (about 2.5 people per household is roughly balanced); negative means a shrinking population. Places with under 50 permits are left out."
+    unit: ratio
+    source: overlay
+    role: outcome
+    frequency: annual
+    levels: [state, cbsa, county]
+    growth: diff
+    status: live
+    config: {compute: residents_per_permit_5y}
+  jobs_per_permit_5y:
+    name: New jobs per permitted home (5 years)
+    description: "Change in QCEW jobs (annual average) over 5 years divided by housing units permitted over the same 5 years. Around 1 to 1.5 is often read as balanced; well above means housing is short. Places with under 50 permits are left out."
+    unit: ratio
+    source: overlay
+    role: outcome
+    frequency: annual
+    levels: [state, cbsa, county]
+    growth: diff
+    status: live
+    config: {compute: jobs_per_permit_5y}

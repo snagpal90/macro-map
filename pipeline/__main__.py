@@ -96,7 +96,7 @@ def main(argv=None) -> int:
     if args.cmd == "check":
         live = sum(m.status == "live" for m in reg.metrics.values())
         print(f"Registry OK: {len(reg.sources)} sources, {len(reg.metrics)} metrics ({live} live)")
-        missing = [s for s in {m.source for m in reg.metrics.values() if m.status == "live"} if s not in LOADERS]
+        missing = [s for s in {m.source for m in reg.metrics.values() if m.status == "live"} if s not in LOADERS and s != "overlay"]
         if missing:
             print(f"Live metrics without a loader: {missing}")
             return 1
@@ -119,6 +119,10 @@ def main(argv=None) -> int:
                            where n.nspname = 'core' and c.relkind = 'r' order by pg_total_relation_size(c.oid) desc""")
             for name, size in cur.fetchall():
                 print(f"  {name}: {size}")
+            cur.execute("select name, latest_period, age_days, stale_after_days from core.source_freshness where stale")
+            for name, latest, age, limit in cur.fetchall():
+                print(f"::warning::{name} looks stale: newest data {latest} is {age} days old (expected within {limit}). "
+                      "Its download link or format may have changed.")
             cur.execute("select method, count(*), count(distinct to_geo) from core.geo_crosswalk group by 1")
             for method, n, metros in cur.fetchall():
                 print(f"  crosswalk {method}: {n:,} county links into {metros:,} metros")

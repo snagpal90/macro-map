@@ -27,6 +27,7 @@ class Source:
     secret: str | None = None
     schedule: str = "daily"
     lag: str | None = None
+    stale_after_days: int | None = None
 
 
 @dataclass(frozen=True)
@@ -99,12 +100,13 @@ def sync_to_db(reg: Registry, conn) -> None:
     with conn.cursor() as cur:
         for s in reg.sources.values():
             cur.execute(
-                """insert into core.source (source_id, name, agency, homepage, terms_note, lag)
-                   values (%s, %s, %s, %s, %s, %s)
+                """insert into core.source (source_id, name, agency, homepage, terms_note, lag, stale_after_days)
+                   values (%s, %s, %s, %s, %s, %s, %s)
                    on conflict (source_id) do update set name = excluded.name, agency = excluded.agency,
                      homepage = excluded.homepage, terms_note = excluded.terms_note, lag = excluded.lag,
+                     stale_after_days = excluded.stale_after_days,
                      updated_at = now()""",
-                (s.source_id, s.name, s.agency, s.homepage, s.terms_note, s.lag),
+                (s.source_id, s.name, s.agency, s.homepage, s.terms_note, s.lag, s.stale_after_days),
             )
         for m in reg.metrics.values():
             cur.execute(

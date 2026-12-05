@@ -3,12 +3,12 @@ import type { Api, DirEntry, Level, Metric, Release } from "./types";
 import { fmtPeriod, groupOf, LEVEL_NAMES } from "./format";
 import WhatsNew from "./WhatsNew";
 
-const GROUPS = ["Drivers", "Housing outcomes", "Defense industrial", "Power & data centers", "Context"];
+const GROUPS = ["Drivers", "Housing outcomes", "Affordability & supply", "Defense industrial", "Power & data centers", "Context"];
 const LEVEL_ORDER: Level[] = ["nation", "state", "cbsa", "county", "tract"];
 const FREQ: Record<string, string> = { annual: "Yearly", quarterly: "Quarterly", monthly: "Monthly", weekly: "Weekly", daily: "Daily" };
 const UNIT: Record<string, string> = {
   usd: "US dollars", usd_chained: "Inflation-adjusted dollars", percent: "Percent", index: "Index", jobs: "Jobs",
-  people: "People", units: "Housing units", count: "Count", mw: "Megawatts",
+  people: "People", units: "Housing units", count: "Count", mw: "Megawatts", ratio: "Ratio",
 };
 
 function howRanked(e: DirEntry) {
@@ -76,7 +76,7 @@ export default function Directory({ api, onShow }: { api: Api; onShow: (metricId
                     <article key={r.metric_id} className="dir-card">
                       <div className="dir-head">
                         <div>
-                          <div className="dir-name">{r.name}</div>
+                          <div className="dir-name">{r.name}{r.check_needed && <span className="tag failed check" title={`Newest data is older than expected (${r.stale_after_days} days). The source may have moved its files; the nightly job flags this.`}>Check needed</span>}</div>
                           <div className="dir-src">
                             {r.source_url ? <a href={r.source_url} target="_blank" rel="noreferrer">{r.source} ↗</a> : r.source}
                             {r.agency && r.agency !== r.source ? <span className="muted"> · {r.agency}</span> : null}
@@ -91,6 +91,7 @@ export default function Directory({ api, onShow }: { api: Api; onShow: (metricId
                         <div><dt>History</dt><dd>{first && last ? `${fmtPeriod(first, r.frequency)} to ${fmtPeriod(last, r.frequency)}` : "–"}</dd></div>
                         <div><dt>Frequency</dt><dd>{FREQ[r.frequency] ?? r.frequency} · {UNIT[r.unit] ?? r.unit}</dd></div>
                         <div><dt>Release lag</dt><dd>{r.lag ?? "–"}</dd></div>
+                        <div><dt>Updates</dt><dd>{r.check_needed ? "Overdue: newest data is older than expected" : "Automatic (nightly check)"}</dd></div>
                         <div><dt>Last checked</dt><dd>{r.last_loaded ? new Date(r.last_loaded).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "–"}</dd></div>
                         <div><dt>Ranking</dt><dd>{howRanked(r)}</dd></div>
                       </dl>

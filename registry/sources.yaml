@@ -8,18 +8,22 @@ sources:
     secret: FRED_API_KEY
     schedule: daily
     lag: "Mortgage rate weekly (Thursdays); 10-year Treasury daily; CPI about two weeks after month-end"
+    stale_after_days: 60
   census_pep:
     name: Census Population Estimates Program
     agency: U.S. Census Bureau
     homepage: https://www.census.gov/programs-surveys/popest.html
     schedule: daily          # cheap check; new vintages land Dec (states) and Mar (counties, metros)
     lag: "States each December, counties and metros each spring, for July 1 of the prior year"
+    stale_after_days: 700
   census_acs5:
     name: American Community Survey 5-year
     agency: U.S. Census Bureau
     homepage: https://www.census.gov/programs-surveys/acs
     secret: CENSUS_API_KEY
     schedule: weekly
+    lag: "About 12 months after the last survey year (each December)"
+    stale_after_days: 800
   irs_migration:
     name: IRS SOI county-to-county migration
     agency: Internal Revenue Service
@@ -31,6 +35,7 @@ sources:
     homepage: https://www.bls.gov/cew/
     schedule: daily
     lag: "About 5 to 6 months after each quarter ends"
+    stale_after_days: 300
   bls_ces:
     name: BLS Current Employment Statistics (metro)
     agency: Bureau of Labor Statistics
@@ -44,6 +49,7 @@ sources:
     secret: BLS_API_KEY
     schedule: daily
     lag: "About 1 to 2 months after month-end"
+    stale_after_days: 120
   bea_regional:
     name: BEA Regional Economic Accounts
     agency: Bureau of Economic Analysis
@@ -51,6 +57,7 @@ sources:
     secret: BEA_API_KEY
     schedule: daily
     lag: "County GDP and income about 11 to 12 months after year-end"
+    stale_after_days: 760
   zillow:
     name: Zillow Research (ZORI, ZHVI)
     agency: Zillow Group
@@ -58,6 +65,7 @@ sources:
     terms_note: Reuse terms not stated on the data page; confirm before sharing outside a private group.
     schedule: daily
     lag: "Mid-month, for the prior month"
+    stale_after_days: 75
   apartment_list:
     name: Apartment List rent estimates
     agency: Apartment List
@@ -69,30 +77,35 @@ sources:
     homepage: https://www.fhfa.gov/data/hpi/datasets
     schedule: daily
     lag: "Quarterly index about 2 months after the quarter; annual county indexes once a year"
+    stale_after_days: 400
   census_bps:
     name: Census Building Permits Survey
     agency: U.S. Census Bureau
     homepage: https://www.census.gov/construction/bps/
     schedule: daily
     lag: "Annual county totals in the spring after the year ends"
+    stale_after_days: 560
   bls_qcew_defense:
     name: BLS QCEW, defense-heavy manufacturing industries
     agency: Bureau of Labor Statistics
     homepage: https://www.bls.gov/cew/
     schedule: weekly
     lag: "Annual averages about 9 months after year-end"
+    stale_after_days: 700
   usaspending:
     name: USAspending.gov (federal contract awards)
     agency: U.S. Department of the Treasury
     homepage: https://www.usaspending.gov
     schedule: weekly
     lag: "Prime contracts within days, with late reports for months; subcontracts lag a year or more"
+    stale_after_days: 700
   eia_860m:
     name: EIA-860M monthly generator inventory
     agency: U.S. Energy Information Administration
     homepage: https://www.eia.gov/electricity/data/eia860m/
     schedule: weekly
     lag: "Monthly, about 2 months behind"
+    stale_after_days: 120
   census_cbp:
     name: Census County Business Patterns
     agency: U.S. Census Bureau
@@ -100,9 +113,17 @@ sources:
     secret: CENSUS_API_KEY
     schedule: weekly
     lag: "About 18 months after the reference year"
+    stale_after_days: 950
   lbnl_queues:
     name: Berkeley Lab "Queued Up" interconnection queue data
     agency: Lawrence Berkeley National Laboratory (with GridTracker), CC BY 4.0
     homepage: https://emp.lbl.gov/queues
     schedule: weekly
     lag: "Once a year, mid-year, covering through the prior December"
+    stale_after_days: 600
+  overlay:
+    name: Overlay calculations
+    agency: Calculated from the layers named in the description
+    homepage: null
+    schedule: daily
+    lag: "Updates when its inputs update"

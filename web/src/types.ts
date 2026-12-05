@@ -98,6 +98,8 @@ export interface DirEntry {
   agency: string;
   source_url: string | null;
   lag: string | null;
+  check_needed?: boolean | null;
+  stale_after_days?: number | null;
   last_loaded: string | null;
   coverage: Partial<Record<Level, { first: string; last: string; periods: number; places: number }>> | null;
 }

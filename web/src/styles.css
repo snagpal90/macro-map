@@ -360,3 +360,4 @@ button.idea-card:hover { box-shadow: var(--shadow); transform: translateY(-1px);
   .ideas .rank-toolbar .seg { overflow-x: auto; max-width: 100%; scrollbar-width: none; }
   .directory .rank-toolbar .input { flex: 1; min-width: 0; }
 }
+.dir-name .check { margin-left: 8px; vertical-align: 2px; }

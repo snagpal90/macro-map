@@ -1,0 +1,52 @@
+import json
+from datetime import date
+
+import pandas as pd
+
+from pipeline import db, derive, registry
+from pipeline.loaders.base import RawFile
+from pipeline.loaders.census_acs import CensusAcsLoader
+
+
+def test_acs_parse():
+    payload = {"county": [["NAME", "B19013_001E", "B19013_001M", "B25064_001E", "B25064_001M", "state", "county"],
+                          ["Loudoun", "170000", "2000", "2300", "50", "51", "107"],
+                          ["Tiny", "-666666666", "-222222222", "700", "40", "48", "301"]],
+               "cbsa": [["NAME", "B19013_001E", "B19013_001M", "metropolitan statistical area/micropolitan statistical area"],
+                        ["Austin", "95000", "900", "12420"]]}
+    ld = CensusAcsLoader(registry.load().metrics_for("census_acs5"))
+    p = ld.parse(RawFile("2024", json.dumps(payload).encode(), "json"))
+    v = p.obs.set_index(["metric_id", "geo_id"])["value"]
+    assert v[("acs_median_hh_income", "county:51107")] == 170000
+    assert ("acs_median_hh_income", "county:48301") not in v.index
+    assert v[("acs_median_gross_rent", "county:48301")] == 700
+    assert v[("acs_median_hh_income", "cbsa:12420")] == 95000
+
+
+def test_computed_ratios(conn):
+    registry.sync_to_db(registry.load(), conn)
+    geos = pd.DataFrame([("county:01001", "county", "01001", "A", "01")], columns=db.GEO_COLUMNS)
+    db.upsert_geographies(conn, geos)
+    rows = []
+    for y in range(2015, 2025):
+        rows.append(("pop_total", "county:01001", date(y, 7, 1), 10000 + 250 * (y - 2015)))
+        rows.append(("permits_units", "county:01001", date(y, 1, 1), 50.0))
+        for q in (1, 4, 7, 10):
+            rows.append(("qcew_employment", "county:01001", date(y, q, 1), 5000 + 100 * (y - 2015)))
+    rows += [("acs_median_hh_income", "county:01001", date(2024, 1, 1), 60000.0),
+             ("acs_median_gross_rent", "county:01001", date(2024, 1, 1), 1500.0)]
+    obs = pd.DataFrame(rows, columns=["metric_id", "geo_id", "period", "value"]).assign(moe=None)
+    rid = db.record_release(conn, source_id="census_pep", dataset="t-compute", digest="c", file_key=None,
+                            row_count=len(obs), status="loaded", checks={})
+    db.load_observations(conn, rid, obs)
+    conn.commit()
+    out = derive.run(conn)
+    assert out["residents_per_permit_5y"] and out["rent_to_income_pct"]
+    with conn.cursor() as cur:
+        cur.execute("""select metric_id, value from core.observation_latest
+                       where geo_id = 'county:01001' and period = '2024-01-01'
+                         and metric_id in ('residents_per_permit_5y','jobs_per_permit_5y','rent_to_income_pct')""")
+        v = dict(cur.fetchall())
+    assert v["residents_per_permit_5y"] == 5.0     # 1,250 more people / 250 permits
+    assert v["jobs_per_permit_5y"] == 2.0          # 500 more jobs / 250 permits
+    assert v["rent_to_income_pct"] == 30.0

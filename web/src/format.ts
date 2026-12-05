@@ -14,6 +14,8 @@ export function fmtValue(v: number | null | undefined, unit: string, short = fal
       return `${v.toFixed(1)}%`;
     case "index":
       return v.toFixed(1);
+    case "ratio":
+      return v.toFixed(2);
     case "mw":
       return `${short || Math.abs(v) >= 1e5 ? compact.format(v) : whole.format(v)} MW`;
     default:
@@ -68,5 +70,6 @@ export const perCapLabel = (m: Metric) => (perResident(m) ? "Per resident" : "Pe
 export function groupOf(m: Metric): string {
   if (/^(defense_|dod_)/.test(m.metric_id)) return "Defense industrial";
   if (/^(power_|dc_|ix_)/.test(m.metric_id)) return "Power & data centers";
+  if (/(_to_income|^acs_|_per_permit_)/.test(m.metric_id)) return "Affordability & supply";
   return m.role === "driver" ? "Drivers" : m.role === "outcome" ? "Housing outcomes" : "Context";
 }

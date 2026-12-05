@@ -74,3 +74,31 @@ ideas:
     status: live
     category: Power & data centers
     notes: EIA-860M generators, Berkeley Lab interconnection queues, Census data center sites and jobs.
+  notes_on_map:
+    title: Notes and observations pinned to the map
+    status: idea
+    category: App
+    notes: >-
+      Drop a note on a place (a deal, a tour, a broker comment) and see it over the data layers, with dates, so
+      ideas and observations layer up over time. Proposed; waiting on Sachin's go-ahead.
+  screens:
+    title: Screens and correlations
+    status: idea
+    category: App
+    notes: >-
+      Saved screens like "metros with job growth in the top quartile and permits per new resident in the
+      bottom quartile", and which drivers best explain rent and value growth. Proposed; waiting on Sachin's go-ahead.
+  release_alerts:
+    title: Release alerts
+    status: idea
+    category: App
+    notes: >-
+      A short email or digest when a source publishes new data or a watched place moves sharply. Proposed;
+      waiting on Sachin's go-ahead.
+  free_data_round:
+    title: "Free data round: migration flows, affordability, climate risk, supply vs demand"
+    status: in_progress
+    category: New layer
+    notes: >-
+      IRS county-to-county migration (with a where-from / where-to view), rent- and price-to-income (Census ACS),
+      FEMA National Risk Index, and new residents and new jobs per permitted home.

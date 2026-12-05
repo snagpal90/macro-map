@@ -2,6 +2,7 @@ from .apartment_list import ApartmentListLoader
 from .bea_regional import BeaRegionalLoader
 from .bls_laus import BlsLausLoader
 from .bls_qcew import BlsQcewLoader
+from .census_acs import CensusAcsLoader
 from .census_bps import CensusBpsLoader
 from .census_cbp import CensusCbpLoader
 from .eia_860m import Eia860mLoader
@@ -28,4 +29,5 @@ LOADERS = {
     "eia_860m": Eia860mLoader,
     "census_cbp": CensusCbpLoader,
     "lbnl_queues": LbnlQueuesLoader,
+    "census_acs5": CensusAcsLoader,
 }
