@@ -88,3 +88,8 @@ sources:
     homepage: https://www.census.gov/programs-surveys/cbp.html
     secret: CENSUS_API_KEY
     schedule: weekly
+  lbnl_queues:
+    name: Berkeley Lab "Queued Up" interconnection queue data
+    agency: Lawrence Berkeley National Laboratory (with GridTracker), CC BY 4.0
+    homepage: https://emp.lbl.gov/queues
+    schedule: weekly

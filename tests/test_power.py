@@ -78,3 +78,34 @@ def test_eia_points_to_counties(conn):
     ld = Eia860mLoader(registry.load().metrics_for("eia_860m"), context=Context(conn))
     got = ld.counties_for(pd.DataFrame({"pid": ["200", "999"], "lat": [39.0, 10.0], "lon": [-77.5, 10.0]}))
     assert got == {"200": "county:51107"}
+
+
+def test_queues_parse():
+    from pipeline.loaders.lbnl_queues import LbnlQueuesLoader
+    cols = ["q_id", "q_status", "q_date", "wd_date", "on_date", "county_1", "county_2", "state", "type_clean", "mw1", "fips_codes"]
+    rows = [
+        ["1", "active", "2020-03-01", None, None, "Loudoun", None, "VA", "Battery", "200", "51107"],
+        ["2", "withdrawn", "2019-05-01", "2022-06-01", None, "Harris", "Fort Bend", "TX", "Gas", "400", "48201, 48157"],
+        ["3", "operational", "2015-01-01", None, "2018-07-01", "Harris", None, "TX", "Solar", "100", "48201"],
+        ["4", "active", "2024-02-01", None, None, "Harris", None, "TX", "Gas", "300", None],
+    ]
+    data = pd.DataFrame([["Codebook title"] + [None] * (len(cols) - 1), cols] + rows)
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf) as xw:
+        pd.DataFrame([["readme"]]).to_excel(xw, sheet_name="Readme", header=False, index=False)
+        data.to_excel(xw, sheet_name="data", header=False, index=False)
+
+    class L(LbnlQueuesLoader):
+        def county_lookup(self):
+            return {("48", "harris"): "county:48201"}
+
+    ld = L(registry.load().metrics_for("lbnl_queues"))
+    p = ld.parse(RawFile("thru2025", buf.getvalue(), "xlsx"))
+    v = p.obs.set_index(["metric_id", "geo_id", "period"])["value"]
+    assert v[("ix_active_mw", "county:51107", date(2020, 12, 1))] == 200
+    assert v[("ix_active_storage_mw", "county:51107", date(2025, 12, 1))] == 200
+    assert v[("ix_active_mw", "county:48201", date(2021, 12, 1))] == 200          # half of project 2
+    assert v[("ix_active_mw", "county:48201", date(2016, 12, 1))] == 100          # project 3 before it went live
+    assert v[("ix_active_gas_mw", "county:48201", date(2025, 12, 1))] == 300      # project 4, matched by name
+    assert v[("ix_withdrawn_pct", "county:48201", date(2025, 12, 1))] == 33.3     # 200 of 600 MW
+    assert p.notes["placed_in_county_share"] == 1.0

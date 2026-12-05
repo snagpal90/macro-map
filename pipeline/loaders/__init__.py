@@ -8,6 +8,7 @@ from .eia_860m import Eia860mLoader
 from .census_pep import CensusPepLoader
 from .defense import DefenseJobsLoader, DodContractsLoader
 from .fhfa_hpi import FhfaHpiLoader
+from .lbnl_queues import LbnlQueuesLoader
 from .fred import FredLoader
 from .zillow import ZillowLoader
 
@@ -26,4 +27,5 @@ LOADERS = {
     "usaspending": DodContractsLoader,
     "eia_860m": Eia860mLoader,
     "census_cbp": CensusCbpLoader,
+    "lbnl_queues": LbnlQueuesLoader,
 }

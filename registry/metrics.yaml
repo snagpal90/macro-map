@@ -369,3 +369,48 @@ metrics:
     frequency: annual
     levels: [nation, state, county]
     status: live
+  ix_active_mw:
+    name: "Grid queue: projects waiting (MW)"
+    description: >-
+      Power projects waiting in interconnection queues at year-end, by county (Berkeley Lab Queued Up). Most never get built; read it as developer interest.
+    unit: mw
+    source: lbnl_queues
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  ix_active_gas_mw:
+    name: "Grid queue: gas projects waiting (MW)"
+    description: >-
+      Gas-fired projects (including hybrids) waiting in interconnection queues at year-end.
+    unit: mw
+    source: lbnl_queues
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  ix_active_storage_mw:
+    name: "Grid queue: battery projects waiting (MW)"
+    description: >-
+      Battery storage projects (including solar+battery hybrids) waiting in interconnection queues at year-end.
+    unit: mw
+    source: lbnl_queues
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  ix_withdrawn_pct:
+    name: Grid queue withdrawal rate
+    description: >-
+      Share of MW that entered the queue since 2010 and later withdrew, through each year-end. High rates usually
+      mean costly grid upgrades or a congested grid. Counties with under 100 MW requested are left out.
+    unit: percent
+    source: lbnl_queues
+    role: driver
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live

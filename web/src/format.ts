@@ -67,6 +67,6 @@ export const perCapLabel = (m: Metric) => (perResident(m) ? "Per resident" : "Pe
 /** Thematic group for the layer picker */
 export function groupOf(m: Metric): string {
   if (/^(defense_|dod_)/.test(m.metric_id)) return "Defense industrial";
-  if (/^(power_|dc_)/.test(m.metric_id)) return "Power & data centers";
+  if (/^(power_|dc_|ix_)/.test(m.metric_id)) return "Power & data centers";
   return m.role === "driver" ? "Drivers" : m.role === "outcome" ? "Housing outcomes" : "Context";
 }
