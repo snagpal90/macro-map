@@ -133,7 +133,7 @@ metrics:
     role: driver
     frequency: quarterly
     levels: [nation, state, cbsa, county]
-    status: planned
+    status: live
   qcew_avg_weekly_wage:
     name: Average weekly wage
     unit: usd
@@ -141,7 +141,7 @@ metrics:
     role: driver
     frequency: quarterly
     levels: [nation, state, cbsa, county]
-    status: planned
+    status: live
   ces_nonfarm:
     name: Nonfarm payrolls (monthly)
     unit: jobs
@@ -156,9 +156,9 @@ metrics:
     source: bls_laus
     role: driver
     frequency: monthly
-    levels: [state, cbsa, county]
+    levels: [state, county]
     growth: diff
-    status: planned
+    status: live
   bea_real_gdp:
     name: Real GDP
     unit: usd_chained

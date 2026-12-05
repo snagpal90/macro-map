@@ -41,3 +41,16 @@ def test_checks_hold_on_missing_places():
     p = ld.parse(RawFile("state-v2021", pep_state_csv({"US": {2021: 1}, "06": {2021: 2}}), "csv"))
     res = run_checks(p.obs, p.expectations)
     assert not res["ok"] and any("state places" in h for h in res["hard"])
+
+
+def test_pep_history_keeps_only_2010s():
+    reg = registry.load()
+    ld = CensusPepLoader(reg.metrics_for("census_pep"))
+    years = {y: 100 + y for y in range(2010, 2021)}
+    csv = pep_state_csv({"US": years, "06": years})
+    p = ld.parse(RawFile("state-v2020h", csv, "csv"))
+    pop = p.obs[p.obs.metric_id == "pop_total"]
+    assert pop["period"].max() == date(2019, 7, 1) and pop["period"].min() == date(2010, 7, 1)
+    births = p.obs[p.obs.metric_id == "pop_births"]
+    assert births["period"].min() == date(2010, 7, 1)   # BIRTHS2011: July 2010 - June 2011
+    assert births["period"].max() == date(2019, 7, 1)   # BIRTHS2020: July 2019 - June 2020

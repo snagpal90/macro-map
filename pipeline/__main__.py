@@ -23,9 +23,11 @@ from .validate import run_checks
 def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> dict:
     src = reg.sources[source_id]
     metrics = reg.metrics_for(source_id)
-    loader = LOADERS[source_id](metrics, api_key=os.environ.get(src.secret) if src.secret else None)
-    summary = {"source": source_id, "files": []}
     conn = None if dry_run else db.connect()
+    from .loaders.base import Context
+    loader = LOADERS[source_id](metrics, api_key=os.environ.get(src.secret) if src.secret else None,
+                                context=Context(conn) if conn else None)
+    summary = {"source": source_id, "files": []}
     try:
         for raw in loader.fetch():
             digest = storage.sha256(raw.data)
@@ -36,6 +38,13 @@ def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> 
                 continue
             key = archive.put(storage.object_key(source_id, raw.dataset, digest, raw.ext), raw.data)
             parsed = loader.parse(raw)
+            if conn and not parsed.obs.empty:
+                db.upsert_geographies(conn, parsed.geos)
+                known = db.known_geo_ids(conn, sorted(parsed.obs["geo_id"].unique()))
+                unknown = ~parsed.obs["geo_id"].isin(known)
+                if unknown.any():
+                    item["dropped_unknown_places"] = sorted(parsed.obs.loc[unknown, "geo_id"].unique())[:20]
+                    parsed.obs = parsed.obs[~unknown].reset_index(drop=True)
             prev = None
             if conn and not parsed.obs.empty:
                 prev = db.latest_values(conn, sorted(parsed.obs["metric_id"].unique()),
@@ -43,7 +52,6 @@ def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> 
             checks = run_checks(parsed.obs, parsed.expectations, prev)
             item.update(rows=len(parsed.obs), checks=checks)
             if conn:
-                db.upsert_geographies(conn, parsed.geos)
                 status = "loaded" if checks["ok"] else "held"
                 rid = db.record_release(conn, source_id=source_id, dataset=raw.dataset, digest=digest,
                                         file_key=key, row_count=len(parsed.obs), status=status, checks=checks)

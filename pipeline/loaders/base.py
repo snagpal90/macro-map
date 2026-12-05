@@ -33,12 +33,32 @@ def empty_geos() -> pd.DataFrame:
     return pd.DataFrame(columns=["geo_id", "level", "code", "name", "state_fips"])
 
 
+class Context:
+    """What a loader may ask the database. None in dry runs."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def existing_periods(self, metric_ids: list[str]) -> set[date]:
+        with self.conn.cursor() as cur:
+            cur.execute("select distinct period from core.observation where metric_id = any(%s)", (metric_ids,))
+            return {r[0] for r in cur.fetchall()}
+
+    def geo_codes(self, level: str, with_shape_only: bool = True) -> list[str]:
+        with self.conn.cursor() as cur:
+            cur.execute("select code from core.geography where level = %s"
+                        + (" and boundary_vintage is not null" if with_shape_only else "") + " order by code", (level,))
+            return [r[0] for r in cur.fetchall()]
+
+
 class Loader:
     source_id: str = ""
 
-    def __init__(self, metrics: list[Metric], api_key: str | None = None, session: requests.Session | None = None):
+    def __init__(self, metrics: list[Metric], api_key: str | None = None, session: requests.Session | None = None,
+                 context: Context | None = None):
         self.metrics = {m.metric_id: m for m in metrics}
         self.api_key = api_key
+        self.ctx = context
         self.http = session or requests.Session()
         self.http.headers.setdefault("User-Agent", USER_AGENT)
 

@@ -30,6 +30,16 @@ EXPECT = {
     "county": Expectations(min_rows=1000, min_places={"county": 3100}),
     "cbsa": Expectations(min_rows=1000, min_places={"cbsa": 900}),
 }
+# 2010s history: the Vintage 2020 files (2010-2020 series with components of change). Only years before
+# the current decade's base are kept, so they never overwrite the 2020s vintages.
+HIST_BASE = "https://www2.census.gov/programs-surveys/popest/datasets/2010-2020"
+HIST_FILES = {
+    "state": ["/state/totals/nst-est2020-alldata.csv", "/state/totals/NST-EST2020-alldata.csv"],
+    "county": ["/counties/totals/co-est2020-alldata.csv", "/counties/totals/CO-EST2020-alldata.csv"],
+    "cbsa": ["/metro/totals/cbsa-est2020-alldata.csv", "/metro/totals/CBSA-EST2020-alldata.csv"],
+}
+HIST_LAST_STOCK_YEAR = 2019   # July 1, 2019 population is the last 2010s point kept
+HIST_LAST_FLOW_YEAR = 2020    # flows for July 2019 - June 2020
 METRO_LSAD = {"Metropolitan Statistical Area", "Micropolitan Statistical Area"}
 
 
@@ -54,6 +64,12 @@ class CensusPepLoader(Loader):
                 out.append(raw)
         if not out:
             raise RuntimeError("No Census PEP files found for recent vintages")
+        for key, paths in HIST_FILES.items():
+            for p in paths:
+                r = self.http.get(HIST_BASE + p, timeout=120)
+                if r.status_code == 200 and len(r.content) > 1000:
+                    out.append(RawFile(dataset=f"{key}-v2020h", data=r.content, ext="csv", url=HIST_BASE + p))
+                    break
         return out
 
     def _fetch_newest(self, key: str, paths: list[str]) -> RawFile | None:
@@ -67,6 +83,7 @@ class CensusPepLoader(Loader):
 
     def parse(self, raw: RawFile) -> Parsed:
         key, vtag = raw.dataset.split("-v")
+        history = vtag.endswith("h")
         df = pd.read_csv(io.BytesIO(raw.data), dtype=str, encoding="latin-1")
         df.columns = [c.strip().upper() for c in df.columns]
         if key == "state":
@@ -102,8 +119,15 @@ class CensusPepLoader(Loader):
                 continue
             long = df.melt(id_vars=["geo_id"], value_vars=list(year_cols), var_name="col", value_name="value")
             long["year"] = long["col"].map(year_cols)
-            if m.is_flow:
+            if history:
+                # 2010 flows cover only April-June 2010; 2020 stock belongs to the 2020s vintages
+                if m.is_flow:
+                    long = long[(long["year"] > 2010) & (long["year"] <= HIST_LAST_FLOW_YEAR)]
+                else:
+                    long = long[long["year"] <= HIST_LAST_STOCK_YEAR]
+            elif m.is_flow:
                 long = long[long["year"] > 2020]
+            if m.is_flow:
                 long["period"] = long["year"].map(lambda y: date(y - 1, 7, 1))
             else:
                 long["period"] = long["year"].map(lambda y: date(y, 7, 1))
@@ -114,4 +138,7 @@ class CensusPepLoader(Loader):
             obs["value"] = pd.to_numeric(obs["value"], errors="coerce")
             obs["moe"] = None
             obs = self.keep_declared_levels(obs[["metric_id", "geo_id", "period", "value", "moe"]])
-        return Parsed(obs=obs, geos=geos, expectations=EXPECT[key])
+        exp = EXPECT[key]
+        if history and key == "cbsa":
+            exp = Expectations(min_rows=1000, min_places={"cbsa": 900})
+        return Parsed(obs=obs, geos=geos, expectations=exp)

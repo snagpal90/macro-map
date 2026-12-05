@@ -1,3 +1,5 @@
+from .bls_laus import BlsLausLoader
+from .bls_qcew import BlsQcewLoader
 from .census_pep import CensusPepLoader
 from .fred import FredLoader
 
@@ -5,4 +7,6 @@ from .fred import FredLoader
 LOADERS = {
     "fred": FredLoader,
     "census_pep": CensusPepLoader,
+    "bls_qcew": BlsQcewLoader,
+    "bls_laus": BlsLausLoader,
 }

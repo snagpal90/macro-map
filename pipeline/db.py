@@ -104,7 +104,9 @@ def upsert_geographies(conn, geos: pd.DataFrame) -> None:
         cur.executemany(
             """insert into core.geography (geo_id, level, code, name, state_fips)
                values (%s, %s, %s, %s, %s)
-               on conflict (geo_id) do update set name = excluded.name""",
+               on conflict (geo_id) do update
+                 set name = case when core.geography.boundary_vintage is null then excluded.name
+                                 else core.geography.name end""",
             [tuple(None if pd.isna(v) else v for v in r) for r in geos[GEO_COLUMNS].itertuples(index=False)],
         )
 
@@ -139,3 +141,9 @@ def load_observations(conn, release_id: int, obs: pd.DataFrame) -> int:
             (release_id,),
         )
         return cur.rowcount
+
+
+def known_geo_ids(conn, ids: list[str]) -> set[str]:
+    with conn.cursor() as cur:
+        cur.execute("select geo_id from core.geography where geo_id = any(%s)", (ids,))
+        return {r[0] for r in cur.fetchall()}
