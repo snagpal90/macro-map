@@ -70,6 +70,16 @@ function Main({ email }: { email: string | null }) {
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [menu, setMenu] = useState(false);
   const [pwForm, setPwForm] = useState(false);
+  // Floating panels sit just below the top bar and controls; track their height
+  const chromeRef = useRef<HTMLDivElement>(null);
+  const [chromeH, setChromeH] = useState(140);
+  useEffect(() => {
+    const el = chromeRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setChromeH(el.getBoundingClientRect().height));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     api.metrics().then(setMetrics).catch((e) => setErr(String(e.message ?? e)));
@@ -211,7 +221,8 @@ function Main({ email }: { email: string | null }) {
   if (err && !metrics) return <div className="login"><div className="error">Couldn't load data: {err}</div></div>;
 
   return (
-    <div className={"app" + (selected ? " has-panel" : "")}>
+    <div className={"app" + (selected ? " has-panel" : "")} style={{ ["--chrome-h" as string]: `${chromeH}px` }}>
+      <div className="chrome" ref={chromeRef}>
       <header className="topbar">
         <div className="brand"><img src="/icon.svg" alt="" width={24} height={24} /> Overlay{api.demo && <span className="tag held">Demo data</span>}</div>
         <nav className="tabs">
@@ -303,8 +314,9 @@ function Main({ email }: { email: string | null }) {
         ) : null}
       </div>
 
-      <main className="body">
-        <div className={"map-wrap" + (tab !== "map" ? " hidden-mobile" : "")} style={{ display: tab === "map" ? undefined : "none" }}>
+      </div>
+      <main className="stage">
+        <div className="map-wrap">
           <MapView boundaries={boundaries} level={level ?? "state"} bins={scale?.bins ?? emptyBins} colors={scale?.colors ?? SEQUENTIAL}
             selected={selected} fitTo={fitTo} onHover={setHover} onSelect={(g) => selectPlace(g)} onZoom={setZoom} blankBasemap={api.demo} />
           {metric && (
@@ -349,11 +361,13 @@ function Main({ email }: { email: string | null }) {
             <div className="note">{metric?.name} isn't published for {LEVEL_NAMES[target].toLowerCase()}; showing {LEVEL_NAMES[level].toLowerCase()}.</div>
           )}
         </div>
+        {tab !== "map" && <div className="sheet">
         {tab === "rankings" && metric && level && window_ && (
           <Rankings metric={metric} level={level} window={window_} rows={rows} error={rowsErr} selected={selected}
             onSelect={(g) => selectPlace(g)} />
         )}
         {tab === "new" && <WhatsNew rows={releases} error={null} />}
+        </div>}
         {(selected) && metrics && (
           <PlacePanel place={place} loading={placeLoading} metrics={metrics} current={metric?.metric_id ?? ""}
             window={window_} rank={selRank} onClose={() => setSelected(null)}
