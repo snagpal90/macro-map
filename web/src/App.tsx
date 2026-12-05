@@ -72,6 +72,13 @@ function Main({ email }: { email: string | null }) {
   const [themeId, setThemeId] = useState(() => localStorage.getItem("overlay.theme") ?? "orchid");
   const theme = themeOf(themeId);
   useEffect(() => localStorage.setItem("overlay.theme", themeId), [themeId]);
+  const [view, setView] = useState<{ threeD: boolean; dark: boolean; smooth: boolean }>(() => {
+    try { return { threeD: false, dark: false, smooth: false, ...JSON.parse(localStorage.getItem("overlay.view") ?? "{}") }; }
+    catch { return { threeD: false, dark: false, smooth: false }; }
+  });
+  useEffect(() => localStorage.setItem("overlay.view", JSON.stringify(view)), [view]);
+  const toggle = (k: "threeD" | "dark" | "smooth") => setView((v) => ({ ...v, [k]: !v[k] }));
+  const [playing, setPlaying] = useState(false);
   const [pwForm, setPwForm] = useState(false);
   // Floating panels sit just below the top bar and controls; track their height
   const chromeRef = useRef<HTMLDivElement>(null);
@@ -116,10 +123,11 @@ function Main({ email }: { email: string | null }) {
   useEffect(() => {
     if (!metric || !level || !period_) return;
     let live = true;
-    setFrame(null);
+    if (!playing) setFrame(null);
     api.layer(metric.metric_id, level, growthMode && window_ ? window_[1] : period_)
       .then((f) => live && setFrame(f)).catch((e) => live && setErr(String(e.message ?? e)));
     return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metric, level, period_, growthMode, window_]);
 
   // Growth / flow rankings (growth map and rankings tab)
@@ -127,12 +135,13 @@ function Main({ email }: { email: string | null }) {
   useEffect(() => {
     if (!metric || !level || !window_ || !needRows) return;
     let live = true;
-    setRows(null);
+    if (!playing) setRows(null);
     setRowsErr(null);
     const f = metric.growth === "none" ? api.flowRank : api.growth;
     f(metric.metric_id, level, window_[0], window_[1])
       .then((r) => live && setRows(r)).catch((e) => live && setRowsErr(String(e.message ?? e)));
     return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metric, level, window_, needRows]);
 
   useEffect(() => {
@@ -190,6 +199,55 @@ function Main({ email }: { email: string | null }) {
     return { bins, colors: SEQUENTIAL, legend: qb.map((b) => ({ color: b.color, label: "", range: [b.lo, b.hi] as [number, number] })) };
   }, [growthMode, rows, frame, theme]);
 
+  // Position on the scale (0-1) for smooth color and 3D height
+  const tvals = useMemo(() => {
+    const t = new Map<string, number>();
+    if (growthMode) {
+      for (const r of rows ?? []) t.set(r.code, Math.max(0, Math.min(1, r.percentile / 100)));
+    } else if (frame) {
+      const e = Object.entries(frame).filter(([, v]) => Number.isFinite(v)).sort((a, b) => a[1] - b[1]);
+      const n = e.length;
+      e.forEach(([c], i) => t.set(c, n > 1 ? i / (n - 1) : 0.5));
+    }
+    return t;
+  }, [growthMode, rows, frame]);
+
+  // Time-lapse: step forward once the current frame has loaded
+  const stride = Math.max(1, Math.ceil(periods.length / 40));
+  const loaded = growthMode ? rows : frame;
+  useEffect(() => {
+    if (!playing || !loaded || !periods.length) return;
+    const t = setTimeout(() => {
+      if (growthMode && window_) {
+        const i0 = periods.indexOf(window_[0]), i1 = periods.indexOf(window_[1]);
+        if (i1 >= periods.length - 1) { setPlaying(false); return; }
+        const step = Math.min(stride, periods.length - 1 - i1);
+        setWin([periods[i0 + step], periods[i1 + step]]);
+      } else if (period_) {
+        const i = periods.indexOf(period_);
+        if (i >= periods.length - 1) { setPlaying(false); return; }
+        setPeriod(periods[Math.min(periods.length - 1, i + stride)]);
+      }
+    }, 950);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, loaded]);
+  function play() {
+    if (playing) { setPlaying(false); return; }
+    if (growthMode && window_) {
+      const i0 = periods.indexOf(window_[0]), i1 = periods.indexOf(window_[1]);
+      if (i1 >= periods.length - 1) setWin([periods[0], periods[i1 - i0]]);
+      else setWin([window_[0], window_[1]]);
+    } else if (period_ === last || !period) {
+      setPeriod(periods[0]);
+    }
+    setPlaying(true);
+  }
+  useEffect(() => setPlaying(false), [metric, level, mode]);
+  const playLabel = growthMode && window_
+    ? `${fmtPeriod(window_[0], metric?.frequency ?? "annual")} → ${fmtPeriod(window_[1], metric?.frequency ?? "annual")}`
+    : period_ ? fmtPeriod(period_, metric?.frequency ?? "annual") : "";
+
   useEffect(() => setHover(null), [level, metric]);
 
   const emptyBins = useMemo(() => new Map<string, number>(), []);
@@ -226,7 +284,7 @@ function Main({ email }: { email: string | null }) {
   if (err && !metrics) return <div className="login"><div className="error">Couldn't load data: {err}</div></div>;
 
   return (
-    <div className={"app" + (selected ? " has-panel" : "")} style={{ ["--chrome-h" as string]: `${chromeH}px`, ["--up" as string]: theme.diverging[6], ["--down" as string]: theme.diverging[0],
+    <div className={"app" + (selected ? " has-panel" : "") + (view.dark ? " dark" : "")} style={{ ["--chrome-h" as string]: `${chromeH}px`, ["--up" as string]: theme.diverging[6], ["--down" as string]: theme.diverging[0],
         ["--bar-up" as string]: theme.diverging[5], ["--bar-down" as string]: theme.diverging[1] }}>
       <div className="chrome" ref={chromeRef}>
         <div className="chrome-row">
@@ -344,7 +402,8 @@ function Main({ email }: { email: string | null }) {
       </div>
       <main className="stage">
         <div className="map-wrap">
-          <MapView boundaries={boundaries} level={level ?? "state"} bins={scale?.bins ?? emptyBins} colors={scale?.colors ?? SEQUENTIAL}
+          <MapView boundaries={boundaries} level={level ?? "state"} bins={scale?.bins ?? emptyBins} tvals={tvals} colors={scale?.colors ?? SEQUENTIAL}
+            smooth={view.smooth} threeD={view.threeD} dark={view.dark}
             selected={selected} fitTo={fitTo} onHover={setHover} onSelect={(g) => selectPlace(g)} onZoom={setZoom} blankBasemap={api.demo} />
           {metric && (
             <div className="legend">
@@ -358,8 +417,9 @@ function Main({ email }: { email: string | null }) {
                 const hi = [...L].reverse().find((b) => Number.isFinite(b.range[1]))?.range[1];
                 return (
                   <>
-                    <div className="ramp">
-                      {L.map((b, i) => (
+                    <div className={"ramp" + (view.smooth ? " smooth" : "")}
+                      style={view.smooth ? { background: `linear-gradient(90deg, ${scale.colors.join(", ")})` } : undefined}>
+                      {!view.smooth && L.map((b, i) => (
                         <span key={i} style={{ background: b.color }}
                           title={`${b.label ? b.label + ": " : ""}${Number.isFinite(b.range[0]) ? `${unitLabel(b.range[0])} to ${unitLabel(b.range[1])}` : "none"}`} />
                       ))}
@@ -376,6 +436,21 @@ function Main({ email }: { email: string | null }) {
               )}
             </div>
           )}
+          <div className="viewbar" role="toolbar" aria-label="View">
+            {periods.length > 1 && (
+              <button className={"vb play" + (playing ? " on" : "")} onClick={play} title="Play the time-lapse">
+                {playing
+                  ? <svg viewBox="0 0 16 16"><rect x="4" y="3" width="3" height="10" rx="1" /><rect x="9" y="3" width="3" height="10" rx="1" /></svg>
+                  : <svg viewBox="0 0 16 16"><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z" /></svg>}
+                <span>{playing ? playLabel : "Play"}</span>
+              </button>
+            )}
+            <button className={"vb" + (view.threeD ? " on" : "")} onClick={() => toggle("threeD")} title="Raise each place by its value">3D</button>
+            <button className={"vb" + (view.smooth ? " on" : "")} onClick={() => toggle("smooth")} title="Continuous color instead of 7 steps">Smooth</button>
+            <button className={"vb" + (view.dark ? " on" : "")} onClick={() => toggle("dark")} title="Dark map">
+              <svg viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z" /></svg>
+            </button>
+          </div>
           {hover && hoverText && (
             <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
               <div className="tt-head">{scale?.bins.has(hover.code) && <span className="sw" style={{ background: scale.colors[scale.bins.get(hover.code)!] }} />}<b>{hoverText.name}</b></div>

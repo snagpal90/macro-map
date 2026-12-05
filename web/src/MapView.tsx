@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
-import type { Map as MLMap, StyleSpecification } from "maplibre-gl";
+import type { ExpressionSpecification, Map as MLMap, StyleSpecification } from "maplibre-gl";
 import { Protocol } from "pmtiles";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -8,12 +8,15 @@ import type { BBox, Boundaries, Level } from "./types";
 
 let protocolAdded = false;
 
-const BASEMAP = (import.meta.env.VITE_BASEMAP as string | undefined) ?? "https://tiles.openfreemap.org/styles/positron";
-const BLANK: StyleSpecification = {
+const LIGHT = (import.meta.env.VITE_BASEMAP as string | undefined) ?? "https://tiles.openfreemap.org/styles/positron";
+const DARK = "https://tiles.openfreemap.org/styles/dark";
+const blank = (dark: boolean): StyleSpecification => ({
   version: 8,
   sources: {},
-  layers: [{ id: "bg", type: "background", paint: { "background-color": "#f4f4f2" } }],
-};
+  layers: [{ id: "bg", type: "background", paint: { "background-color": dark ? "#15171c" : "#f4f4f2" } }],
+});
+// Extrusion height for a place at the top of the scale, by level (meters; tuned so the US reads like a skyline)
+const HEIGHT: Record<string, number> = { state: 420000, cbsa: 260000, county: 160000, tract: 20000 };
 
 export interface HoverInfo {
   level: Level;
@@ -26,9 +29,14 @@ export interface HoverInfo {
 interface Props {
   boundaries: Boundaries;
   level: Level;
-  /** code -> color index for the active level */
+  /** code -> color step (0-6) for the active level */
   bins: Map<string, number>;
+  /** code -> position on the scale, 0 (lowest/slowest) to 1 (highest/fastest) */
+  tvals: Map<string, number>;
   colors: string[];
+  smooth: boolean;
+  threeD: boolean;
+  dark: boolean;
   selected: string | null; // geo_id
   fitTo: { bbox: BBox; key: number } | null;
   onHover: (h: HoverInfo | null) => void;
@@ -40,6 +48,15 @@ interface Props {
 const srcId = (b: Boundaries, l: Level) => (b.kind === "pmtiles" ? "bounds" : `bounds-${l}`);
 const srcLayer = (b: Boundaries, l: Level) => (b.kind === "pmtiles" ? l : undefined);
 
+function colorExpr(colors: string[], smooth: boolean): ExpressionSpecification {
+  if (smooth) {
+    const stops = colors.flatMap((c, i) => [i / (colors.length - 1), c]);
+    return ["interpolate", ["linear"], ["to-number", ["feature-state", "t"], 0], ...stops] as unknown as ExpressionSpecification;
+  }
+  return ["match", ["to-number", ["feature-state", "bin"], -1], ...colors.flatMap((c, i) => [i, c]), "#000000"] as unknown as ExpressionSpecification;
+}
+const HAS: ExpressionSpecification = ["==", ["typeof", ["feature-state", "bin"]], "number"];
+
 export default function MapView(p: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
@@ -49,6 +66,56 @@ export default function MapView(p: Props) {
   const prevBins = useRef<{ level: Level; codes: string[] } | null>(null);
   const hovered = useRef<{ level: Level; code: string } | null>(null);
   const selectedRef = useRef<{ level: Level; code: string } | null>(null);
+  const styleDark = useRef(p.dark);
+
+  function styleFor(dark: boolean) {
+    return props.current.blankBasemap ? blank(dark) : dark ? DARK : LIGHT;
+  }
+
+  /** Our sources and layers; called after every style load (initial and light/dark switches). */
+  function addLayers(m: MLMap) {
+    const b = props.current.boundaries;
+    const dark = styleDark.current;
+    const firstSymbol = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
+    if (b.kind === "pmtiles") {
+      const url = b.url.startsWith("http") ? b.url : location.origin + b.url;
+      if (!m.getSource("bounds"))
+        m.addSource("bounds", { type: "vector", url: `pmtiles://${url}`, promoteId: "GEOID", attribution: "Boundaries: US Census Bureau" });
+    } else {
+      for (const l of b.levels) if (!m.getSource(`bounds-${l}`)) m.addSource(`bounds-${l}`, { type: "geojson", data: b.urls[l]!, promoteId: "GEOID" });
+    }
+    const line = dark ? "#0d0f13" : "#ffffff";
+    for (const l of b.levels) {
+      const base = { source: srcId(b, l), ...(srcLayer(b, l) ? { "source-layer": srcLayer(b, l)! } : {}) };
+      m.addLayer({ id: `fill-${l}`, type: "fill", ...base, layout: { visibility: "none" },
+        paint: { "fill-color": "#000", "fill-opacity": 0 } }, firstSymbol);
+      m.addLayer({ id: `line-${l}`, type: "line", ...base, layout: { visibility: "none" },
+        paint: { "line-color": line, "line-width": l === "county" ? 0.3 : 0.6, "line-opacity": dark ? 0.7 : 0.9 } }, firstSymbol);
+    }
+    if (b.levels.includes("state")) {
+      m.addLayer({ id: "state-borders", type: "line", source: srcId(b, "state"),
+        ...(srcLayer(b, "state") ? { "source-layer": "state" } : {}), layout: { visibility: "none" },
+        paint: { "line-color": dark ? "#9aa0ab" : "#5c5c5c", "line-width": 0.8, "line-opacity": dark ? 0.5 : 1 } }, firstSymbol);
+    }
+    for (const l of b.levels) {
+      const base = { source: srcId(b, l), ...(srcLayer(b, l) ? { "source-layer": srcLayer(b, l)! } : {}) };
+      m.addLayer({ id: `hl-${l}`, type: "line", ...base, layout: { visibility: "none" },
+        paint: {
+          "line-color": dark ? "#ffffff" : "#14171f",
+          "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 2.5,
+            ["boolean", ["feature-state", "hover"], false], 1.5, 0],
+        } });
+      // 3D: the same shapes raised by their position on the scale (drawn above labels so they read as solids)
+      m.addLayer({ id: `ext-${l}`, type: "fill-extrusion", ...base, layout: { visibility: "none" },
+        paint: { "fill-extrusion-color": "#000", "fill-extrusion-opacity": 0.92, "fill-extrusion-height": 0,
+          "fill-extrusion-vertical-gradient": true } });
+    }
+    prevBins.current = null;
+    selectedRef.current = null;
+    ready.current = true;
+    apply();
+    applySelected();
+  }
 
   // Create the map once
   useEffect(() => {
@@ -59,11 +126,12 @@ export default function MapView(p: Props) {
     }
     const m = new maplibregl.Map({
       container: el.current!,
-      style: p.blankBasemap ? BLANK : BASEMAP,
+      style: styleFor(p.dark),
       center: [-96.5, 38.5],
       zoom: window.innerWidth < 700 ? 2.6 : 3.4,
       minZoom: 2.5,
       maxZoom: 13,
+      maxPitch: 65,
       attributionControl: { compact: true },
       dragRotate: false,
       pitchWithRotate: false,
@@ -71,39 +139,12 @@ export default function MapView(p: Props) {
     m.touchZoomRotate.disableRotation();
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     map.current = m;
+    m.on("style.load", () => addLayers(m));
 
-    m.on("load", () => {
-      const b = props.current.boundaries;
-      const firstSymbol = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
-      if (b.kind === "pmtiles") {
-        const url = b.url.startsWith("http") ? b.url : location.origin + b.url;
-        m.addSource("bounds", { type: "vector", url: `pmtiles://${url}`, promoteId: "GEOID",
-          attribution: "Boundaries: US Census Bureau" });
-      } else {
-        for (const l of b.levels) m.addSource(`bounds-${l}`, { type: "geojson", data: b.urls[l]!, promoteId: "GEOID" });
-      }
-      for (const l of b.levels) {
-        const base = { source: srcId(b, l), ...(srcLayer(b, l) ? { "source-layer": srcLayer(b, l)! } : {}) };
-        m.addLayer({ id: `fill-${l}`, type: "fill", ...base, layout: { visibility: "none" },
-          paint: { "fill-color": "#000", "fill-opacity": 0 } }, firstSymbol);
-        m.addLayer({ id: `line-${l}`, type: "line", ...base, layout: { visibility: "none" },
-          paint: { "line-color": "#ffffff", "line-width": l === "county" ? 0.3 : 0.6, "line-opacity": 0.9 } }, firstSymbol);
-      }
-      // State borders on top of finer levels, then hover/selected outlines
-      if (b.levels.includes("state")) {
-        m.addLayer({ id: "state-borders", type: "line", source: srcId(b, "state"),
-          ...(srcLayer(b, "state") ? { "source-layer": "state" } : {}), layout: { visibility: "none" },
-          paint: { "line-color": "#5c5c5c", "line-width": 0.8 } }, firstSymbol);
-      }
-      for (const l of b.levels) {
-        m.addLayer({ id: `hl-${l}`, type: "line", source: srcId(b, l),
-          ...(srcLayer(b, l) ? { "source-layer": srcLayer(b, l)! } : {}), layout: { visibility: "none" },
-          paint: {
-            "line-color": "#191919",
-            "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 2.5,
-              ["boolean", ["feature-state", "hover"], false], 1.5, 0],
-          } });
-        m.on("mousemove", `fill-${l}`, (e) => {
+    const b = p.boundaries;
+    for (const l of b.levels) {
+      for (const lid of [`fill-${l}`, `ext-${l}`]) {
+        m.on("mousemove", lid, (e) => {
           const f = e.features?.[0];
           if (!f || props.current.level !== l) return;
           const code = String(f.id ?? f.properties?.GEOID);
@@ -111,23 +152,21 @@ export default function MapView(p: Props) {
           props.current.onHover({ level: l, code, name: String(f.properties?.NAME ?? code), x: e.point.x, y: e.point.y });
           m.getCanvas().style.cursor = "pointer";
         });
-        m.on("mouseleave", `fill-${l}`, () => {
+        m.on("mouseleave", lid, () => {
           setHover(null, "");
           props.current.onHover(null);
           m.getCanvas().style.cursor = "";
         });
-        m.on("click", `fill-${l}`, (e) => {
+        m.on("click", lid, (e) => {
           const f = e.features?.[0];
           if (!f || props.current.level !== l) return;
           const code = String(f.id ?? f.properties?.GEOID);
           props.current.onSelect(`${l}:${code}`, String(f.properties?.NAME ?? code));
         });
       }
-      m.on("zoomend", () => props.current.onZoom(m.getZoom()));
-      ready.current = true;
-      props.current.onZoom(m.getZoom());
-      apply();
-    });
+    }
+    m.on("zoomend", () => props.current.onZoom(m.getZoom()));
+    m.once("load", () => props.current.onZoom(m.getZoom()));
     return () => m.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -144,53 +183,73 @@ export default function MapView(p: Props) {
 
   function apply() {
     const m = map.current;
-    if (!m || !ready.current) return;
-    const { boundaries: b, level, bins, colors } = props.current;
+    if (!m || !ready.current || !m.getLayer(`fill-${props.current.level}`)) return;
+    const { boundaries: b, level, bins, tvals, colors, smooth, threeD } = props.current;
     for (const l of b.levels) {
       const vis = l === level ? "visible" : "none";
       for (const k of ["fill", "line", "hl"]) m.setLayoutProperty(`${k}-${l}`, "visibility", vis);
+      m.setLayoutProperty(`ext-${l}`, "visibility", l === level && threeD ? "visible" : "none");
     }
     if (m.getLayer("state-borders"))
-      m.setLayoutProperty("state-borders", "visibility", level !== "state" ? "visible" : "none");
+      m.setLayoutProperty("state-borders", "visibility", level !== "state" && !threeD ? "visible" : "none");
 
-    // Clear old color states, then set new ones
     const prev = prevBins.current;
     if (prev) {
       for (const code of prev.codes)
-        m.setFeatureState({ source: srcId(b, prev.level), sourceLayer: srcLayer(b, prev.level), id: code }, { bin: null });
+        m.setFeatureState({ source: srcId(b, prev.level), sourceLayer: srcLayer(b, prev.level), id: code }, { bin: null, t: null });
     }
     for (const [code, bin] of bins)
-      m.setFeatureState({ source: srcId(b, level), sourceLayer: srcLayer(b, level), id: code }, { bin });
+      m.setFeatureState({ source: srcId(b, level), sourceLayer: srcLayer(b, level), id: code }, { bin, t: tvals.get(code) ?? 0 });
     prevBins.current = { level, codes: [...bins.keys()] };
 
-    m.setPaintProperty(`fill-${level}`, "fill-color",
-      ["match", ["to-number", ["feature-state", "bin"], -1], ...colors.flatMap((c, i) => [i, c]), "#000000"] as any);
-    m.setPaintProperty(`fill-${level}`, "fill-opacity",
-      ["case", ["==", ["typeof", ["feature-state", "bin"]], "number"],
-        ["case", ["boolean", ["feature-state", "hover"], false], 0.95, 0.82], 0]);
+    const color = colorExpr(colors, smooth);
+    m.setPaintProperty(`fill-${level}`, "fill-color", color);
+    m.setPaintProperty(`fill-${level}`, "fill-opacity", threeD ? 0 :
+      ["case", HAS, ["case", ["boolean", ["feature-state", "hover"], false], 0.95, 0.85], 0]);
+    m.setPaintProperty(`ext-${level}`, "fill-extrusion-color", color);
+    m.setPaintProperty(`ext-${level}`, "fill-extrusion-height",
+      ["case", HAS, ["+", 4000, ["*", ["to-number", ["feature-state", "t"], 0], HEIGHT[level] ?? 100000]], 0]);
   }
 
-  // Re-apply colors when data or level change
-  useEffect(apply, [p.bins, p.level, p.colors]);
-
-  // Selected outline
-  useEffect(() => {
+  function applySelected() {
     const m = map.current;
     if (!m || !ready.current) return;
-    const b = p.boundaries;
+    const b = props.current.boundaries;
     if (selectedRef.current) {
       const s = selectedRef.current;
       m.setFeatureState({ source: srcId(b, s.level), sourceLayer: srcLayer(b, s.level), id: s.code }, { selected: false });
       selectedRef.current = null;
     }
-    if (p.selected) {
-      const [l, code] = p.selected.split(":") as [Level, string];
+    const sel = props.current.selected;
+    if (sel) {
+      const [l, code] = sel.split(":") as [Level, string];
       if (b.levels.includes(l)) {
         m.setFeatureState({ source: srcId(b, l), sourceLayer: srcLayer(b, l), id: code }, { selected: true });
         selectedRef.current = { level: l, code };
       }
     }
-  }, [p.selected, p.boundaries]);
+  }
+
+  useEffect(apply, [p.bins, p.tvals, p.level, p.colors, p.smooth, p.threeD]);
+  useEffect(applySelected, [p.selected, p.boundaries]);
+
+  // Tilt for 3D
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    if (p.threeD) { m.dragRotate.enable(); m.easeTo({ pitch: 52, duration: 900 }); }
+    else { m.dragRotate.disable(); m.easeTo({ pitch: 0, bearing: 0, duration: 900 }); }
+  }, [p.threeD]);
+
+  // Light / dark basemap
+  useEffect(() => {
+    const m = map.current;
+    if (!m || styleDark.current === p.dark) return;
+    styleDark.current = p.dark;
+    ready.current = false;
+    m.setStyle(styleFor(p.dark), { diff: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.dark]);
 
   useEffect(() => {
     if (p.fitTo && map.current)
