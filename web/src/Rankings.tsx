@@ -13,9 +13,10 @@ interface Props {
   error: string | null;
   selected: string | null;
   onSelect: (geoId: string, name: string) => void;
+  colorOf?: (code: string) => string | undefined;
 }
 
-export default function Rankings({ metric, level, window, rows, error, selected, onSelect }: Props) {
+export default function Rankings({ metric, level, window, rows, error, selected, onSelect, colorOf }: Props) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: "rank", desc: false });
   const [limit, setLimit] = useState(250);
@@ -52,6 +53,32 @@ export default function Rankings({ metric, level, window, rows, error, selected,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, q, sort, metric.metric_id]);
 
+  const barKey = flow ? "per_1k" : "annual_rate_pct";
+  const maxAbs = useMemo(() => Math.max(1e-9, ...(rows ?? []).map((r) => Math.abs(((r as any)[barKey] as number) ?? 0))), [rows, barKey]);
+
+  function cell(c: Col, r: any) {
+    if (c.key === "rank") return <td key={c.key} className="num rank">{r.rank}</td>;
+    if (c.key === "name") {
+      const col = colorOf?.(r.code);
+      return <td key={c.key} className="place">{col ? <span className="sw" style={{ background: col }} /> : <span className="sw nodata" />}{r.name}</td>;
+    }
+    if (c.key === barKey) {
+      const v = (r[barKey] as number | null) ?? 0;
+      const w = (Math.abs(v) / maxAbs) * 45;
+      return (
+        <td key={c.key} className="num">
+          <span className="gbar">
+            <span className={v > 0 ? "up" : v < 0 ? "down" : ""}>{c.fmt(r)}</span>
+            <span className="track"><span className="zero" style={{ left: "50%" }} />
+              <i style={{ left: v >= 0 ? "50%" : `${50 - w}%`, width: `${w}%`, background: v >= 0 ? "#4fa79e" : "#c8963e" }} /></span>
+          </span>
+        </td>
+      );
+    }
+    if (c.key === "percentile") return <td key={c.key} className="num"><span className="pct">{c.fmt(r)}</span></td>;
+    return <td key={c.key} className={c.num ? "num" : ""}>{c.fmt(r)}</td>;
+  }
+
   function exportCsv() {
     const head = ["geo_id", ...cols.map((c) => c.label)];
     const esc = (s: unknown) => `"${String(s ?? "").replace(/"/g, '""')}"`;
@@ -76,8 +103,8 @@ export default function Rankings({ metric, level, window, rows, error, selected,
           <div className="muted small">{title}{rows ? ` · ${rows.length.toLocaleString()} places` : ""}</div>
         </div>
         <div className="row gap">
-          <input className="input" placeholder="Filter by name (e.g. TX, Florida)" value={q} onChange={(e) => setQ(e.target.value)} />
-          <button className="btn" onClick={exportCsv} disabled={!shown.length}>Download CSV</button>
+          <input className="input" placeholder="Filter, e.g. TX or Florida" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button className="btn" onClick={exportCsv} disabled={!shown.length}>↓ CSV</button>
         </div>
       </div>
       {error && <div className="error">{error}</div>}
@@ -98,13 +125,7 @@ export default function Rankings({ metric, level, window, rows, error, selected,
             <tbody>
               {shown.slice(0, limit).map((r) => (
                 <tr key={r.geo_id} className={r.geo_id === selected ? "sel" : ""} onClick={() => onSelect(r.geo_id, r.name)}>
-                  {cols.map((c) => (
-                    <td key={c.key} className={c.num ? "num" : ""}>
-                      {c.key === "percentile" ? (
-                        <span className="pbar"><span style={{ width: `${r.percentile}%` }} />{c.fmt(r)}</span>
-                      ) : c.fmt(r)}
-                    </td>
-                  ))}
+                  {cols.map((c) => cell(c, r))}
                 </tr>
               ))}
             </tbody>

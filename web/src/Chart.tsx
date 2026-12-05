@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { fmtPeriod, fmtValue } from "./format";
 import type { Metric } from "./types";
 
-const W = 320, H = 96, PAD = { l: 4, r: 4, t: 8, b: 16 };
+const W = 340, H = 110, PAD = { l: 4, r: 4, t: 8, b: 16 };
 
 /** One metric over time for one place: a 2px line, crosshair and value on hover, first/last labels. */
 export default function Chart({ points, metric, window }: {
@@ -11,6 +11,7 @@ export default function Chart({ points, metric, window }: {
   window?: [string, string] | null;
 }) {
   const [hi, setHi] = useState<number | null>(null);
+  const gid = useId().replace(/:/g, "");
   if (points.length < 2) return <div className="chart-empty">Not enough history</div>;
   const xs = points.map((p) => Date.parse(p[0]));
   const ys = points.map((p) => p[1]);
@@ -23,6 +24,7 @@ export default function Chart({ points, metric, window }: {
   const sy = (y: number) => PAD.t + (1 - (y - y0) / (y1 - y0)) * (H - PAD.t - PAD.b);
   const d = points.map((p, i) => `${i ? "L" : "M"}${sx(xs[i]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join("");
   const zero = y0 < 0 && y1 > 0 ? sy(0) : null;
+  const area = `${d}L${sx(xs[xs.length - 1]).toFixed(1)},${H - PAD.b}L${sx(xs[0]).toFixed(1)},${H - PAD.b}Z`;
 
   function onMove(e: React.PointerEvent<SVGRectElement>) {
     const r = e.currentTarget.getBoundingClientRect();
@@ -36,9 +38,16 @@ export default function Chart({ points, metric, window }: {
   return (
     <div className="chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${metric.name} over time`}>
+        <defs>
+          <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#1a2367" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#1a2367" stopOpacity="0" />
+          </linearGradient>
+        </defs>
         {wx && <rect x={Math.min(wx[0], wx[1])} y={PAD.t} width={Math.abs(wx[1] - wx[0])} height={H - PAD.t - PAD.b} className="chart-window" />}
         <line x1={PAD.l} x2={W - PAD.r} y1={H - PAD.b} y2={H - PAD.b} className="chart-base" />
         {zero != null && <line x1={PAD.l} x2={W - PAD.r} y1={zero} y2={zero} className="chart-zero" />}
+        <path d={area} fill={`url(#${gid})`} />
         <path d={d} className="chart-line" />
         {hi != null && (
           <g>

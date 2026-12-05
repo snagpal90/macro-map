@@ -1,7 +1,9 @@
-// Map colors. Sequential (how much): one blue hue, light to dark.
-// Diverging (growth percentile): red for the slowest, gray in the middle, blue for the fastest.
-export const SEQUENTIAL = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"];
-export const DIVERGING = ["#a8292a", "#e05a5b", "#f3aaaa", "#e4e4e4", "#9dc8f7", "#338ced", "#1757ac"];
+// Map colors, from ColorBrewer (designed for maps and safe for common color blindness).
+// Sequential (how much): YlGnBu, pale green-blue to deep indigo.
+// Diverging (growth percentile): BrBG, brown for the slowest, sand in the middle, teal for the fastest.
+// Deliberately not red/blue, which reads as an election map.
+export const SEQUENTIAL = ["#d6efc2", "#a3dbb7", "#5fc0bf", "#2c9fc2", "#2272b0", "#253f94", "#1a2367"];
+export const DIVERGING = ["#8c510a", "#c8963e", "#ead9ad", "#f2efe8", "#b3e0d8", "#4fa79e", "#01665e"];
 
 export interface Bin {
   color: string;

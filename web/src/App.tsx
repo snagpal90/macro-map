@@ -223,97 +223,109 @@ function Main({ email }: { email: string | null }) {
   return (
     <div className={"app" + (selected ? " has-panel" : "")} style={{ ["--chrome-h" as string]: `${chromeH}px` }}>
       <div className="chrome" ref={chromeRef}>
-      <header className="topbar">
-        <div className="brand"><img src="/icon.svg" alt="" width={24} height={24} /> Overlay{api.demo && <span className="tag held">Demo data</span>}</div>
-        <nav className="tabs">
-          {(["map", "rankings", "new"] as Tab[]).map((t) => (
-            <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-              {t === "map" ? "Map" : t === "rankings" ? "Rankings" : "What's new"}
-            </button>
-          ))}
-        </nav>
-        <div className="search">
-          <input className="input" placeholder="Find a state, metro or county" value={q} onChange={(e) => setQ(e.target.value)} />
-          {hits.length > 0 && (
-            <ul className="hits">
-              {hits.map((h) => (
-                <li key={h.geo_id}><button onClick={() => openHit(h)}>{h.name} <span className="muted small">{LEVEL_SINGULAR[h.level]}</span></button></li>
+        <div className="chrome-row">
+          <header className="bar brandbar">
+            <div className="brand"><img src="/icon.svg" alt="" width={26} height={26} /><span>Overlay</span>{api.demo && <span className="tag held">Demo</span>}</div>
+            <nav className="tabs">
+              {(["map", "rankings", "new"] as Tab[]).map((t) => (
+                <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
+                  {t === "map" ? "Map" : t === "rankings" ? "Rankings" : "What's new"}
+                </button>
               ))}
-            </ul>
-          )}
-        </div>
-        <div className="account">
-          <button className="icon-btn" onClick={() => setMenu((x) => !x)} aria-label="Account">☰</button>
-          {menu && (
-            <div className="menu">
-              {email && <div className="muted small pad">{email}</div>}
-              {supabase && !pwForm && <button onClick={() => setPwForm(true)}>Set or change password</button>}
-              {supabase && pwForm && <ChangePassword onDone={() => { setPwForm(false); setMenu(false); }} />}
-              {supabase && <button onClick={() => supabase!.auth.signOut()}>Sign out</button>}
+            </nav>
+          </header>
+          <div className="bar searchbar">
+            <div className="search">
+              <svg className="search-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6" /><path d="M13.5 13.5 L17 17" /></svg>
+              <input className="input" placeholder="Search places" value={q} onChange={(e) => setQ(e.target.value)} />
+              {hits.length > 0 && (
+                <ul className="hits">
+                  {hits.map((h) => (
+                    <li key={h.geo_id}><button onClick={() => openHit(h)}><span>{h.name}</span><span className="muted small">{LEVEL_SINGULAR[h.level]}</span></button></li>
+                  ))}
+                </ul>
+              )}
             </div>
-          )}
-        </div>
-      </header>
-
-      <div className="controls">
-        <label className="ctl">
-          <span>Layer</span>
-          <select value={metric?.metric_id ?? ""} onChange={(e) => setMetricId(e.target.value)}>
-            {(["driver", "outcome", "context"] as const).map((role) => {
-              const ms = mapMetrics.filter((m) => m.role === role);
-              return ms.length ? (
-                <optgroup key={role} label={role === "driver" ? "Drivers" : role === "outcome" ? "Housing outcomes" : "Context"}>
-                  {ms.map((m) => <option key={m.metric_id} value={m.metric_id}>{m.name}</option>)}
-                </optgroup>
-              ) : null;
-            })}
-          </select>
-        </label>
-        <label className="ctl">
-          <span>Geography</span>
-          <select value={geo} onChange={(e) => setGeo(e.target.value as GeoChoice)}>
-            <option value="auto">Auto by zoom{level ? ` (${LEVEL_NAMES[level]})` : ""}</option>
-            {boundaries.levels.map((l) => (
-              <option key={l} value={l} disabled={!available.includes(l)}>{LEVEL_NAMES[l]}{available.includes(l) ? "" : " (no data)"}</option>
-            ))}
-          </select>
-        </label>
-        <div className="ctl">
-          <span>Show</span>
-          <div className="seg">
-            <button className={mode === "level" ? "on" : ""} onClick={() => setMode("level")}>Level</button>
-            <button className={mode === "growth" ? "on" : ""} onClick={() => setMode("growth")}>
-              {metric?.growth === "none" ? "Total over window" : "Growth rank"}
-            </button>
+            <div className="account">
+              <button className="avatar" onClick={() => setMenu((x) => !x)} aria-label="Account">{(email ?? "?").slice(0, 1).toUpperCase()}</button>
+              {menu && (
+                <div className="menu">
+                  {email && <div className="muted small pad">{email}</div>}
+                  {supabase && !pwForm && <button onClick={() => setPwForm(true)}>Set or change password</button>}
+                  {supabase && pwForm && <ChangePassword onDone={() => { setPwForm(false); setMenu(false); }} />}
+                  {supabase && <button onClick={() => supabase!.auth.signOut()}>Sign out</button>}
+                </div>
+              )}
+            </div>
           </div>
         </div>
-        {(growthMode || tab === "rankings") && window_ ? (
-          <div className="ctl">
-            <span>Window</span>
-            <div className="row gap">
-              <div className="seg">
-                {[1, 3, 5, 10].map((y) => (
-                  <button key={y} className={!win && years === y ? "on" : ""} onClick={() => { setYears(y); setWin(null); }}>{y}y</button>
-                ))}
+
+        <section className="bar layercard">
+          <div className="layer-head">
+            <div className="title-select-wrap">
+              <span className="title-text">{metric?.name ?? "Choose a layer"}</span>
+              <select className="title-select" value={metric?.metric_id ?? ""} onChange={(e) => setMetricId(e.target.value)} aria-label="Layer">
+                {(["driver", "outcome", "context"] as const).map((role) => {
+                  const ms = mapMetrics.filter((m) => m.role === role);
+                  return ms.length ? (
+                    <optgroup key={role} label={role === "driver" ? "Drivers" : role === "outcome" ? "Housing outcomes" : "Context"}>
+                      {ms.map((m) => <option key={m.metric_id} value={m.metric_id}>{m.name}</option>)}
+                    </optgroup>
+                  ) : null;
+                })}
+              </select>
+              <svg className="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 7.5 L9 4.5" /></svg>
+            </div>
+            {metric && (
+              <div className="layer-sub">
+                {growthMode
+                  ? metric.growth === "none" ? "Total over the window, per 1,000 residents" : metric.growth === "diff" ? "Change over the window, ranked" : "Annual growth, ranked by percentile"
+                  : "Level in the selected period"}
+                {" · "}{metric.source}
               </div>
-              <select value={window_[0]} onChange={(e) => setWin([e.target.value, window_[1]])}>
-                {periods.filter((p) => p < window_[1]).map((p) => <option key={p} value={p}>{fmtPeriod(p, metric!.frequency)}</option>)}
-              </select>
-              <span className="muted">to</span>
-              <select value={window_[1]} onChange={(e) => setWin([window_[0] < e.target.value ? window_[0] : periods[0], e.target.value])}>
-                {periods.filter((p) => p > periods[0]).map((p) => <option key={p} value={p}>{fmtPeriod(p, metric!.frequency)}</option>)}
-              </select>
+            )}
+          </div>
+          <div className="chips">
+            <div className="seg">
+              <button className={mode === "level" ? "on" : ""} onClick={() => setMode("level")}>Level</button>
+              <button className={mode === "growth" ? "on" : ""} onClick={() => setMode("growth")}>
+                {metric?.growth === "none" ? "Window total" : "Growth"}
+              </button>
             </div>
+            <label className="chip">
+              <select value={geo} onChange={(e) => setGeo(e.target.value as GeoChoice)} aria-label="Geography">
+                <option value="auto">Auto{level ? `: ${LEVEL_NAMES[level]}` : ""}</option>
+                {boundaries.levels.map((l) => (
+                  <option key={l} value={l} disabled={!available.includes(l)}>{LEVEL_NAMES[l]}{available.includes(l) ? "" : " (no data)"}</option>
+                ))}
+              </select>
+            </label>
+            {(growthMode || tab === "rankings") && window_ ? (
+              <>
+                <div className="seg">
+                  {[1, 3, 5, 10].map((y) => (
+                    <button key={y} className={!win && years === y ? "on" : ""} onClick={() => { setYears(y); setWin(null); }}>{y}Y</button>
+                  ))}
+                </div>
+                <div className="chip range-chip">
+                  <select value={window_[0]} onChange={(e) => setWin([e.target.value, window_[1]])} aria-label="Window start">
+                    {periods.filter((p) => p < window_[1]).map((p) => <option key={p} value={p}>{fmtPeriod(p, metric!.frequency)}</option>)}
+                  </select>
+                  <span className="arrow">→</span>
+                  <select value={window_[1]} onChange={(e) => setWin([window_[0] < e.target.value ? window_[0] : periods[0], e.target.value])} aria-label="Window end">
+                    {periods.filter((p) => p > periods[0]).map((p) => <option key={p} value={p}>{fmtPeriod(p, metric!.frequency)}</option>)}
+                  </select>
+                </div>
+              </>
+            ) : periods.length > 0 && period_ ? (
+              <div className="chip slider-chip">
+                <span className="period">{fmtPeriod(period_, metric!.frequency)}</span>
+                <input type="range" min={0} max={periods.length - 1} value={periods.indexOf(period_)}
+                  onChange={(e) => setPeriod(periods[Number(e.target.value)])} aria-label="Period" />
+              </div>
+            ) : null}
           </div>
-        ) : periods.length > 0 && period_ ? (
-          <div className="ctl grow">
-            <span>{fmtPeriod(period_, metric!.frequency)}</span>
-            <input type="range" min={0} max={periods.length - 1} value={periods.indexOf(period_)}
-              onChange={(e) => setPeriod(periods[Number(e.target.value)])} />
-          </div>
-        ) : null}
-      </div>
-
+        </section>
       </div>
       <main className="stage">
         <div className="map-wrap">
@@ -322,36 +334,36 @@ function Main({ email }: { email: string | null }) {
           {metric && (
             <div className="legend">
               <div className="legend-title">
-                {growthMode
-                  ? metric.growth === "none"
-                    ? `${metric.name}, total per 1,000 residents: percentile`
-                    : `${metric.name}: ${metric.growth === "diff" ? "change" : "growth"} percentile`
-                  : `${metric.name}, ${period_ ? fmtPeriod(period_, metric.frequency) : ""}`}
+                {growthMode ? (metric.growth === "none" ? "Per 1,000 residents" : "Growth percentile") : (period_ ? fmtPeriod(period_, metric.frequency) : "")}
+                <span className="muted"> · {LEVEL_NAMES[level ?? "state"]}</span>
               </div>
-              <div className="muted small">
-                {LEVEL_NAMES[level ?? "state"]}
-                {growthMode && window_ ? ` · ${fmtPeriod(window_[0], metric.frequency)} to ${fmtPeriod(window_[1], metric.frequency)}` : ""}
-                {" · "}{metric.source}
-              </div>
-              {scale ? (
-                <ul>
-                  {[...scale.legend].reverse().map((b, i) => (
-                    <li key={i}>
-                      <span className="sw" style={{ background: b.color }} />
-                      {b.label && <span className="lab">{b.label}</span>}
-                      <span className="rng">{Number.isFinite(b.range[0]) ? `${unitLabel(b.range[0])} to ${unitLabel(b.range[1])}` : "–"}</span>
-                    </li>
-                  ))}
-                  <li><span className="sw nodata" /><span className="rng">No data</span></li>
-                </ul>
-              ) : (
-                <div className="muted small pad">{rowsErr ?? "Loading…"}</div>
+              {scale ? (() => {
+                const L = scale.legend;
+                const lo = L.find((b) => Number.isFinite(b.range[0]))?.range[0];
+                const hi = [...L].reverse().find((b) => Number.isFinite(b.range[1]))?.range[1];
+                return (
+                  <>
+                    <div className="ramp">
+                      {L.map((b, i) => (
+                        <span key={i} style={{ background: b.color }}
+                          title={`${b.label ? b.label + ": " : ""}${Number.isFinite(b.range[0]) ? `${unitLabel(b.range[0])} to ${unitLabel(b.range[1])}` : "none"}`} />
+                      ))}
+                    </div>
+                    <div className="ramp-labels">
+                      <span>{growthMode ? "Slowest" : "Low"}<b>{lo != null ? unitLabel(lo) : ""}</b></span>
+                      <span className="r">{growthMode ? "Fastest" : "High"}<b>{hi != null ? unitLabel(hi) : ""}</b></span>
+                    </div>
+                    <div className="legend-foot"><span className="sw nodata" /> No data</div>
+                  </>
+                );
+              })() : (
+                <div className="muted small">{rowsErr ?? "Loading…"}</div>
               )}
             </div>
           )}
           {hover && hoverText && (
             <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
-              <b>{hoverText.name}</b>
+              <div className="tt-head">{scale?.bins.has(hover.code) && <span className="sw" style={{ background: scale.colors[scale.bins.get(hover.code)!] }} />}<b>{hoverText.name}</b></div>
               <div>{hoverText.value}{!growthMode && period_ ? ` (${fmtPeriod(period_, metric!.frequency)})` : ""}</div>
               {hoverText.r && "annual_rate_pct" in hoverText.r && <div>{fmtGrowth(hoverText.r.annual_rate_pct, metric!, true)} · {ordinal(hoverText.r.rank)} of {hoverText.r.places_ranked}</div>}
               {hoverText.r && "per_1k" in hoverText.r && <div>{fmtValue(hoverText.r.total, metric!.unit)} total{hoverText.r.per_1k != null ? `, ${hoverText.r.per_1k.toFixed(1)} per 1k` : ""} · {ordinal(hoverText.r.rank)} of {hoverText.r.places_ranked}</div>}
@@ -364,7 +376,7 @@ function Main({ email }: { email: string | null }) {
         {tab !== "map" && <div className="sheet">
         {tab === "rankings" && metric && level && window_ && (
           <Rankings metric={metric} level={level} window={window_} rows={rows} error={rowsErr} selected={selected}
-            onSelect={(g) => selectPlace(g)} />
+            onSelect={(g) => selectPlace(g)} colorOf={(c) => { const b = scale?.bins.get(c); return b == null ? undefined : scale!.colors[b]; }} />
         )}
         {tab === "new" && <WhatsNew rows={releases} error={null} />}
         </div>}

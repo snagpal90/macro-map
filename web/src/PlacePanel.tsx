@@ -21,28 +21,53 @@ function nearest(points: [string, number][], date: string) {
   return best;
 }
 
-function windowChange(points: [string, number][], m: Metric, w: [string, string] | null): string | null {
+/** Change over the window: [text, sign] */
+function windowChange(points: [string, number][], m: Metric, w: [string, string] | null): [string, number] | null {
   if (!w || points.length < 2) return null;
   if (m.growth === "none") {
     const s = points.filter((p) => p[0] > w[0] && p[0] <= w[1]).reduce((a, p) => a + p[1], 0);
-    return `${fmtValue(s, m.unit)} total`;
+    return [`${s > 0 ? "+" : ""}${fmtValue(s, m.unit, true)} total`, Math.sign(s)];
   }
   const a = nearest(points, w[0]), b = nearest(points, w[1]);
   if (a[0] === b[0]) return null;
   const yrs = (Date.parse(b[0]) - Date.parse(a[0])) / (365.25 * 864e5);
-  if (m.growth === "diff") return fmtGrowth(b[1] - a[1], m, false);
+  if (m.growth === "diff") return [fmtGrowth(b[1] - a[1], m, false), Math.sign(b[1] - a[1])];
   if (a[1] <= 0) return null;
-  return fmtGrowth(100 * (Math.pow(b[1] / a[1], 1 / yrs) - 1), m, true);
+  const g = 100 * (Math.pow(b[1] / a[1], 1 / yrs) - 1);
+  return [fmtGrowth(g, m, true), Math.sign(g)];
 }
 
-const ROLE_TITLES: Record<string, string> = { driver: "Drivers", outcome: "Housing outcomes", context: "Context" };
+function Spark({ pts }: { pts: [string, number][] }) {
+  const tail = pts.slice(-60);
+  if (tail.length < 2) return <svg className="spark" />;
+  const ys = tail.map((p) => p[1]);
+  const lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
+  const X = (i: number) => (i / (tail.length - 1)) * 84;
+  const Y = (v: number) => 28 - ((v - lo) / span) * 26;
+  const d = tail.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  return (
+    <svg className="spark" viewBox="0 0 84 30" preserveAspectRatio="none" aria-hidden="true">
+      <path className="a" d={`${d}L84,30L0,30Z`} />
+      <path className="l" d={d} />
+      <circle cx={X(tail.length - 1)} cy={Y(ys[ys.length - 1])} r={2.2} />
+    </svg>
+  );
+}
+
+const ROLE_TITLES: Record<string, string> = { outcome: "Housing", driver: "Drivers", context: "Context" };
+const sideClass = (s: number) => (s > 0 ? "up" : s < 0 ? "down" : "");
 
 export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace }: Props) {
   if (!place && !loading) return null;
-  const byRole = ["outcome", "driver", "context"].map((r) => ({
+  const cur = metrics.find((m) => m.metric_id === current);
+  const curPts = cur && place ? place.series[cur.metric_id] : undefined;
+  const curLast = curPts?.[curPts.length - 1];
+  const curCh = cur && curPts ? windowChange(curPts, cur, window) : null;
+  const groups = ["outcome", "driver", "context"].map((r) => ({
     role: r,
-    items: metrics.filter((m) => m.role === r && (place?.series[m.metric_id]?.length ?? 0) > 0),
+    items: metrics.filter((m) => m.role === r && m.metric_id !== current && (place?.series[m.metric_id]?.length ?? 0) > 0),
   }));
+
   return (
     <aside className="panel">
       <header className="panel-head">
@@ -50,50 +75,58 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
           <div className="eyebrow">{place ? LEVEL_SINGULAR[place.level] : "Loading"}</div>
           <h2>{place?.name ?? "…"}</h2>
           {place && place.metros.length > 0 && (
-            <div className="muted small">
-              In{" "}
+            <div className="muted small" style={{ marginTop: 4 }}>
               {place.metros.map((m, i) => (
-                <span key={m.geo_id}>
-                  {i > 0 && ", "}
-                  <button className="link" onClick={() => onOpenPlace(m.geo_id)}>{m.name}</button>
-                </span>
+                <span key={m.geo_id}>{i > 0 && " · "}<button className="link" onClick={() => onOpenPlace(m.geo_id)}>{m.name}</button></span>
               ))}
             </div>
           )}
         </div>
-        <button className="icon-btn" onClick={onClose} aria-label="Close">×</button>
+        <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
       </header>
-      {rank && (
-        <div className="rank-card">
-          <div className="rank-big">{ordinal(rank.rank)} <span className="muted">of {rank.of}</span></div>
-          <div className="muted small">{Math.round(rank.percentile)}th percentile for {metrics.find((m) => m.metric_id === current)?.name.toLowerCase()} over the window</div>
+
+      {loading && <div className="muted pad">Loading…</div>}
+
+      {place && cur && curPts && curLast && (
+        <div className="hero">
+          <div className="hero-label">{cur.name} · {fmtPeriod(curLast[0], cur.frequency)}</div>
+          <div className="hero-value">{fmtValue(curLast[1], cur.unit)}</div>
+          <div className="hero-meta">
+            {curCh && <span className={"pill " + sideClass(curCh[1])}>{curCh[1] > 0 ? "▲" : curCh[1] < 0 ? "▼" : ""} {curCh[0]}</span>}
+            {rank && <span className="pill">{ordinal(rank.rank)} of {rank.of} · {Math.round(rank.percentile)}th pct</span>}
+          </div>
+          <Chart points={curPts} metric={cur} window={window} />
         </div>
       )}
-      {loading && <div className="muted pad">Loading…</div>}
-      {place && byRole.map(({ role, items }) => items.length > 0 && (
+
+      {place && groups.map(({ role, items }) => items.length > 0 && (
         <section key={role}>
           <h3>{ROLE_TITLES[role]}</h3>
-          {items.map((m) => {
-            const pts = place.series[m.metric_id];
-            const last = pts[pts.length - 1];
-            const ch = windowChange(pts, m, window);
-            return (
-              <div key={m.metric_id} className={"metric-row" + (m.metric_id === current ? " current" : "")}>
-                <button className="metric-row-head" onClick={() => onPickMetric(m.metric_id)} title="Show this on the map">
-                  <span className="metric-name">{m.name}</span>
-                  <span className="metric-val">{fmtValue(last[1], m.unit)}</span>
-                </button>
-                <div className="muted small metric-sub">
-                  <span>{fmtPeriod(last[0], m.frequency)}</span>
-                  {ch && <span>Window: {ch}</span>}
-                </div>
-                <Chart points={pts} metric={m} window={window} />
-              </div>
-            );
-          })}
+          <ul className="watch">
+            {items.map((m) => {
+              const pts = place.series[m.metric_id];
+              const last = pts[pts.length - 1];
+              const ch = windowChange(pts, m, window);
+              return (
+                <li key={m.metric_id}>
+                  <button className="watch-row" onClick={() => onPickMetric(m.metric_id)} title="Show on the map">
+                    <div>
+                      <div className="watch-name">{m.name}</div>
+                      <div className="watch-sub">{fmtPeriod(last[0], m.frequency)}</div>
+                    </div>
+                    <Spark pts={pts} />
+                    <div>
+                      <div className="watch-val">{fmtValue(last[1], m.unit, true)}</div>
+                      {ch && <div className={"watch-ch " + sideClass(ch[1])}>{ch[0]}</div>}
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       ))}
-      {place && byRole.every((g) => g.items.length === 0) && <div className="muted pad">No data for this place yet.</div>}
+      {place && !curPts && groups.every((g) => g.items.length === 0) && <div className="muted pad">No data for this place yet.</div>}
     </aside>
   );
 }
