@@ -51,6 +51,8 @@ def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> 
                                         sorted(parsed.obs["period"].unique()))
             checks = run_checks(parsed.obs, parsed.expectations, prev)
             item.update(rows=len(parsed.obs), checks=checks)
+            if getattr(parsed, "notes", None):
+                item["notes"] = parsed.notes
             if conn:
                 status = "loaded" if checks["ok"] else "held"
                 rid = db.record_release(conn, source_id=source_id, dataset=raw.dataset, digest=digest,

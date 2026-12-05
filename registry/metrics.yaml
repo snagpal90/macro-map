@@ -160,13 +160,14 @@ metrics:
     growth: diff
     status: live
   bea_real_gdp:
-    name: Real GDP
+    name: Real GDP (chained 2017 dollars)
     unit: usd_chained
     source: bea_regional
     role: driver
     frequency: annual
     levels: [nation, state, cbsa, county]
-    status: planned
+    status: live
+    config: {table: CAGDP9, line: 1}
   bea_personal_income:
     name: Personal income
     unit: usd
@@ -174,25 +175,37 @@ metrics:
     role: driver
     frequency: annual
     levels: [nation, state, cbsa, county]
-    status: planned
+    status: live
+    config: {table: CAINC1, line: 1}
+  bea_per_capita_income:
+    name: Per capita personal income
+    unit: usd
+    source: bea_regional
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {table: CAINC1, line: 3}
 
   # ---- Outcomes: rents, values, supply ----
   zori:
     name: Asking rent (Zillow ZORI)
+    description: Smoothed typical asking rent for new leases, all homes plus multifamily
     unit: usd
     source: zillow
     role: outcome
     frequency: monthly
-    levels: [nation, state, cbsa, county, zip]
-    status: planned
+    levels: [nation, cbsa, county]
+    status: live
   zhvi:
     name: Home value (Zillow ZHVI)
+    description: Typical home value, single-family and condo, middle third of homes, seasonally adjusted
     unit: usd
     source: zillow
     role: outcome
     frequency: monthly
-    levels: [nation, state, cbsa, county, zip]
-    status: planned
+    levels: [nation, state, cbsa, county]
+    status: live
   apt_list_rent:
     name: Asking rent (Apartment List)
     unit: usd
