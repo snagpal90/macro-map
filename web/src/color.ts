@@ -1,9 +1,26 @@
-// Map colors, from ColorBrewer (designed for maps and safe for common color blindness).
-// Sequential (how much): YlGnBu, pale green-blue to deep indigo.
-// Diverging (growth percentile): BrBG, brown for the slowest, sand in the middle, teal for the fastest.
-// Deliberately not red/blue, which reads as an election map.
-export const SEQUENTIAL = ["#d6efc2", "#a3dbb7", "#5fc0bf", "#2c9fc2", "#2272b0", "#253f94", "#1a2367"];
-export const DIVERGING = ["#8c510a", "#c8963e", "#ead9ad", "#f2efe8", "#b3e0d8", "#4fa79e", "#01665e"];
+// Map color themes. Diverging runs slowest -> fastest with a quiet middle; sequential runs low -> high.
+export interface Theme { id: string; name: string; diverging: string[]; sequential: string[] }
+export const THEMES: Theme[] = [
+  { id: "orchid", name: "Orchid & Jade",
+    diverging: ["#6d1f56", "#a8538e", "#dcb2d1", "#f3efef", "#b5e2cc", "#43a883", "#0b6b4f"],
+    sequential: ["#e4f4ec", "#bfe5d2", "#8fd0b4", "#5bb594", "#329578", "#18745e", "#0b4f42"] },
+  { id: "ember", name: "Ember & Indigo",
+    diverging: ["#9a3412", "#e0733f", "#f6c7a8", "#f3f0ec", "#c5c8f1", "#6b70d8", "#2f2a91"],
+    sequential: ["#ecebfb", "#cfd0f5", "#a9aaec", "#8282df", "#5f5bcc", "#4238ad", "#2a2179"] },
+  { id: "earth", name: "Earth & Teal",
+    diverging: ["#8c510a", "#c8963e", "#ead9ad", "#f2efe8", "#b3e0d8", "#4fa79e", "#01665e"],
+    sequential: ["#d6efc2", "#a3dbb7", "#5fc0bf", "#2c9fc2", "#2272b0", "#253f94", "#1a2367"] },
+  { id: "gold", name: "Gold & Violet",
+    diverging: ["#7a5200", "#c9961a", "#efd88f", "#f3f1ea", "#d9c8ef", "#9368d3", "#4a238c"],
+    sequential: ["#fbf3d5", "#f6df9a", "#eec25a", "#dd9b2b", "#bb7116", "#8c4d0f", "#5c300a"] },
+  { id: "night", name: "Copper & Ice",
+    diverging: ["#7c2d12", "#c2612f", "#eab18c", "#eef0f2", "#a9d8ec", "#3d9bd0", "#0c4f8a"],
+    sequential: ["#f1f5f9", "#cbd5e1", "#94a3b8", "#64748b", "#475569", "#334155", "#0f172a"] },
+];
+export const DEFAULT_THEME = "orchid";
+export const themeOf = (id: string | null | undefined) => THEMES.find((t) => t.id === id) ?? THEMES[0];
+export const SEQUENTIAL = THEMES[0].sequential;
+export const DIVERGING = THEMES[0].diverging;
 
 export interface Bin {
   color: string;

@@ -70,7 +70,7 @@ export default function Rankings({ metric, level, window, rows, error, selected,
           <span className="gbar">
             <span className={v > 0 ? "up" : v < 0 ? "down" : ""}>{c.fmt(r)}</span>
             <span className="track"><span className="zero" style={{ left: "50%" }} />
-              <i style={{ left: v >= 0 ? "50%" : `${50 - w}%`, width: `${w}%`, background: v >= 0 ? "#4fa79e" : "#c8963e" }} /></span>
+              <i style={{ left: v >= 0 ? "50%" : `${50 - w}%`, width: `${w}%`, background: v >= 0 ? "var(--bar-up)" : "var(--bar-down)" }} /></span>
           </span>
         </td>
       );

@@ -7,7 +7,7 @@ import WhatsNew from "./WhatsNew";
 import Login, { ChangePassword } from "./Login";
 import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
-import { binOf, DIVERGING, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL } from "./color";
+import { binOf, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
 import { fmtGrowth, fmtPeriod, fmtValue, LEVEL_NAMES, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
 import type { BBox, FlowRow, Frame, GrowthRow, Level, Metric, Place, Release, SearchHit } from "./types";
 
@@ -69,6 +69,9 @@ function Main({ email }: { email: string | null }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [menu, setMenu] = useState(false);
+  const [themeId, setThemeId] = useState(() => localStorage.getItem("overlay.theme") ?? "orchid");
+  const theme = themeOf(themeId);
+  useEffect(() => localStorage.setItem("overlay.theme", themeId), [themeId]);
   const [pwForm, setPwForm] = useState(false);
   // Floating panels sit just below the top bar and controls; track their height
   const chromeRef = useRef<HTMLDivElement>(null);
@@ -168,6 +171,7 @@ function Main({ email }: { email: string | null }) {
     if (growthMode) {
       if (!rows) return null;
       const bins = new Map<string, number>();
+      const DIVERGING = theme.diverging;
       const ranges: [number, number][] = DIVERGING.map(() => [Infinity, -Infinity]);
       for (const r of rows) {
         const b = percentileBin(r.percentile);
@@ -179,11 +183,12 @@ function Main({ email }: { email: string | null }) {
     }
     if (!frame) return null;
     const vals = Object.values(frame);
+    const SEQUENTIAL = theme.sequential;
     const { breaks, bins: qb } = quantileBins(vals, SEQUENTIAL);
     const bins = new Map<string, number>();
     for (const [c, v] of Object.entries(frame)) bins.set(c, binOf(v, breaks));
     return { bins, colors: SEQUENTIAL, legend: qb.map((b) => ({ color: b.color, label: "", range: [b.lo, b.hi] as [number, number] })) };
-  }, [growthMode, rows, frame]);
+  }, [growthMode, rows, frame, theme]);
 
   useEffect(() => setHover(null), [level, metric]);
 
@@ -221,7 +226,8 @@ function Main({ email }: { email: string | null }) {
   if (err && !metrics) return <div className="login"><div className="error">Couldn't load data: {err}</div></div>;
 
   return (
-    <div className={"app" + (selected ? " has-panel" : "")} style={{ ["--chrome-h" as string]: `${chromeH}px` }}>
+    <div className={"app" + (selected ? " has-panel" : "")} style={{ ["--chrome-h" as string]: `${chromeH}px`, ["--up" as string]: theme.diverging[6], ["--down" as string]: theme.diverging[0],
+        ["--bar-up" as string]: theme.diverging[5], ["--bar-down" as string]: theme.diverging[1] }}>
       <div className="chrome" ref={chromeRef}>
         <div className="chrome-row">
           <header className="bar brandbar">
@@ -251,6 +257,15 @@ function Main({ email }: { email: string | null }) {
               {menu && (
                 <div className="menu">
                   {email && <div className="muted small pad">{email}</div>}
+                  <div className="menu-label">Map colors</div>
+                  <div className="themes">
+                    {THEMES.map((t) => (
+                      <button key={t.id} className={"theme" + (t.id === theme.id ? " on" : "")} onClick={() => setThemeId(t.id)} title={t.name}>
+                        <span className="theme-ramp">{t.diverging.map((c, i) => <i key={i} style={{ background: c }} />)}</span>
+                        <span className="theme-name">{t.name}</span>
+                      </button>
+                    ))}
+                  </div>
                   {supabase && !pwForm && <button onClick={() => setPwForm(true)}>Set or change password</button>}
                   {supabase && pwForm && <ChangePassword onDone={() => { setPwForm(false); setMenu(false); }} />}
                   {supabase && <button onClick={() => supabase!.auth.signOut()}>Sign out</button>}
