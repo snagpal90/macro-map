@@ -11,7 +11,7 @@ def test_parse_overall_rows_only():
            "Austin TX,Metro,12420,2400000,TX,,Austin,overall,1300,1290\n"
            "Austin TX,Metro,12420,2400000,TX,,Austin,1br,1100,1090\n"
            "Travis County,County,48453,1300000,TX,Travis,Austin,overall,1350,\n")
-    p = ApartmentListLoader(registry.load().metrics_for("apartment_list")).parse(RawFile("rent-estimates", csv.encode(), "csv"))
+    p = ApartmentListLoader(registry.load().metrics_for("apartment_list", live_only=False)).parse(RawFile("rent-estimates", csv.encode(), "csv"))
     v = p.obs.set_index(["geo_id", "period"])["value"]
     assert v[("cbsa:12420", date(2025, 10, 1))] == 1290
     assert v[("nation:US", date(2025, 9, 1))] == 1390
