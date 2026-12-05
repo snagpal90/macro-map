@@ -213,7 +213,7 @@ function Main({ email }: { email: string | null }) {
   return (
     <div className={"app" + (selected ? " has-panel" : "")}>
       <header className="topbar">
-        <div className="brand"><img src="/icon.svg" alt="" width={24} height={24} /> Macro Map{api.demo && <span className="tag held">Demo data</span>}</div>
+        <div className="brand"><img src="/icon.svg" alt="" width={24} height={24} /> Overlay{api.demo && <span className="tag held">Demo data</span>}</div>
         <nav className="tabs">
           {(["map", "rankings", "new"] as Tab[]).map((t) => (
             <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>

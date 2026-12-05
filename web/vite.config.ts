@@ -9,9 +9,9 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],
       manifest: {
-        name: "Macro Map",
-        short_name: "Macro Map",
-        description: "US demographic, economic and housing data by place",
+        name: "Overlay",
+        short_name: "Overlay",
+        description: "Layers of data and observations on US places",
         theme_color: "#0e3d7e",
         background_color: "#f9f9f9",
         display: "standalone",

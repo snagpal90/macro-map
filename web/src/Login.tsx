@@ -33,7 +33,7 @@ export default function Login() {
     <div className="login">
       <form className="login-card" onSubmit={submit}>
         <img src="/icon.svg" width={48} height={48} alt="" />
-        <h1>Macro Map</h1>
+        <h1>Overlay</h1>
         {!supabase ? (
           <p className="muted">This build isn't connected to the database yet.</p>
         ) : state === "sent" ? (

@@ -1,4 +1,4 @@
-# Macro Map web app
+# Overlay (web app)
 
 Vite + React + TypeScript, MapLibre GL for the map, Supabase for sign-in and data, installable as a phone app (PWA).
 
