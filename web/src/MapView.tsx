@@ -37,6 +37,10 @@ interface Props {
   smooth: boolean;
   threeD: boolean;
   dark: boolean;
+  /** Show high-voltage transmission lines and substations */
+  grid: boolean;
+  /** PMTiles with layers "lines" and "subs"; no URL means no grid overlay */
+  gridUrl?: string;
   selected: string | null; // geo_id
   fitTo: { bbox: BBox; key: number } | null;
   onHover: (h: HoverInfo | null) => void;
@@ -110,6 +114,23 @@ export default function MapView(p: Props) {
         paint: { "fill-extrusion-color": "#000", "fill-extrusion-opacity": 0.92, "fill-extrusion-height": 0,
           "fill-extrusion-vertical-gradient": true } });
     }
+    // Grid overlay: transmission lines by voltage, substations as dots
+    const gu = props.current.gridUrl;
+    if (gu) {
+      const url = gu.startsWith("http") ? gu : location.origin + gu;
+      if (!m.getSource("grid"))
+        m.addSource("grid", { type: "vector", url: `pmtiles://${url}`, attribution: "Grid: HIFLD (DHS)" });
+      const vis = props.current.grid ? "visible" : "none";
+      const kvColor: ExpressionSpecification = ["match", ["get", "kv"], 765, "#d4380d", 500, "#fa8c16", 345, "#7c3aed", "#475569"];
+      m.addLayer({ id: "grid-lines", type: "line", source: "grid", "source-layer": "lines", layout: { visibility: vis, "line-cap": "round" },
+        paint: { "line-color": kvColor, "line-opacity": dark ? 0.9 : 0.8,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 3, ["match", ["get", "kv"], 765, 1.6, 500, 1.3, 345, 0.9, 0.6],
+            10, ["match", ["get", "kv"], 765, 4, 500, 3.2, 345, 2.4, 1.6]] } });
+      m.addLayer({ id: "grid-subs", type: "circle", source: "grid", "source-layer": "subs", layout: { visibility: vis },
+        paint: { "circle-color": kvColor, "circle-stroke-color": dark ? "#15171c" : "#ffffff", "circle-stroke-width": 1,
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, ["match", ["get", "kv"], 765, 3, 500, 2.6, 345, 2, 1.6],
+            10, ["match", ["get", "kv"], 765, 7, 500, 6, 345, 5, 4]] } });
+    }
     prevBins.current = null;
     selectedRef.current = null;
     ready.current = true;
@@ -165,6 +186,16 @@ export default function MapView(p: Props) {
         });
       }
     }
+    // Substation name and voltage on hover
+    const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: "grid-pop", offset: 8 });
+    m.on("mousemove", "grid-subs", (e) => {
+      const f = e.features?.[0];
+      if (!f) return;
+      const pr = f.properties ?? {};
+      const name = String(pr.name || "Substation").replace(/[<>&]/g, "");
+      popup.setLngLat(e.lngLat).setHTML(`<b>${name}</b><br>${pr.volt} kV substation${pr.lines ? ` · ${pr.lines} lines` : ""}`).addTo(m);
+    });
+    m.on("mouseleave", "grid-subs", () => popup.remove());
     m.on("zoomend", () => props.current.onZoom(m.getZoom()));
     m.once("load", () => props.current.onZoom(m.getZoom()));
     return () => m.remove();
@@ -232,6 +263,14 @@ export default function MapView(p: Props) {
 
   useEffect(apply, [p.bins, p.tvals, p.level, p.colors, p.smooth, p.threeD]);
   useEffect(applySelected, [p.selected, p.boundaries]);
+
+  // Grid overlay on/off
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready.current) return;
+    for (const id of ["grid-lines", "grid-subs"])
+      if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", p.grid ? "visible" : "none");
+  }, [p.grid]);
 
   // Tilt for 3D
   useEffect(() => {

@@ -11,6 +11,7 @@ Besides county totals, the county-to-county pairs for the latest few years go to
 from __future__ import annotations
 
 import io
+import re
 from datetime import date
 
 import pandas as pd
@@ -66,7 +67,11 @@ class IrsMigrationLoader(Loader):
         read = lambda x: pd.read_csv(io.BytesIO(x), dtype=str, encoding="latin-1")  # noqa: E731
         inf, outf = read(a), read(b)
         for df in (inf, outf):
-            df.columns = [c.strip().lower() for c in df.columns]
+            # newer files start with a UTF-8 byte-order mark, which latin-1 reads as junk on the first column
+            df.columns = [re.sub(r"^[^a-z0-9]+", "", c.replace("\ufeff", "").strip().lower()) for c in df.columns]
+            missing = {"y1_statefips", "y1_countyfips", "y2_statefips", "y2_countyfips", "n1", "n2", "agi"} - set(df.columns)
+            if missing:
+                raise ValueError(f"IRS file {raw.dataset} is missing columns {sorted(missing)}; has {list(df.columns)[:12]}")
             for c in ("y1_statefips", "y1_countyfips", "y2_statefips", "y2_countyfips", "n1", "n2", "agi"):
                 df[c] = pd.to_numeric(df[c], errors="coerce")
         return inf, outf

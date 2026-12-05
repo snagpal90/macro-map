@@ -59,3 +59,38 @@ def test_nri_parse():
     v = p.obs.set_index(["metric_id", "geo_id"])["value"]
     assert v[("nri_risk_score", "county:12086")] == 99.9 and v[("nri_wildfire_score", "county:04013")] == 90.2
     assert ("nri_hurricane_score", "county:04013") not in v.index
+
+
+def test_irs_parse_with_bom():
+    ld = IrsMigrationLoader(registry.load().metrics_for("irs_migration"))
+    bom = b"\xef\xbb\xbf"
+    p = ld.parse(RawFile("2324", bom + IN.encode() + b"\n#OUTFLOW\n" + bom + OUT.encode(), "csv"))
+    v = p.obs.set_index(["metric_id", "geo_id"])["value"]
+    assert v[("irs_net_people", "county:48453")] == 10000
+
+
+def test_nri_arcgis_fallback():
+    class R:
+        def __init__(self, ok, content=b"", js=None):
+            self.ok, self.content, self.status_code, self.headers, self._js = ok, content, 403 if not ok else 200, {}, js
+            self.text = ""
+
+        def json(self):
+            return self._js
+
+    feats = [{"attributes": {"STCOFIPS": f"{i:05d}", "NRI_VER": "March 2023", "RISK_SCORE": 50.0}} for i in range(1001, 4201)]
+
+    class S:
+        headers: dict = {}
+
+        def get(self, url, **kw):
+            if "query" not in url:
+                return R(False)
+            off = kw["params"]["resultOffset"]
+            return R(True, js={"features": feats[off:off + 1000]})
+
+    ld = FemaNriLoader(registry.load().metrics_for("fema_nri"), session=S())
+    files = ld.fetch()
+    assert files and files[0].dataset == "2023-03"
+    p = ld.parse(files[0])
+    assert len(p.obs[p.obs.metric_id == "nri_risk_score"]) == 3200

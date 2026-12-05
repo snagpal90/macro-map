@@ -12,3 +12,14 @@ tippecanoe -o "$ROOT/web/tiles-build/boundaries.pmtiles" --force \
   -L state:"$WORK/state.geojsonl" -L cbsa:"$WORK/cbsa.geojsonl" -L county:"$WORK/county.geojsonl" \
   --attribution='Boundaries: <a href="https://www.census.gov/geographies/mapping-files.html">US Census Bureau</a>'
 ls -la "$ROOT/web/tiles-build"
+
+# Grid overlay: high-voltage lines and substations (skipped if the sources are unreachable)
+GRID="$(mktemp -d)"
+python "$ROOT/web/scripts/grid_geojson.py" "$GRID" || true
+if [ -s "$GRID/lines.geojsonl" ] && [ -s "$GRID/subs.geojsonl" ]; then
+  tippecanoe -o "$ROOT/web/tiles-build/grid.pmtiles" --force -Z3 -z11 \
+    --drop-densest-as-needed --extend-zooms-if-still-dropping \
+    -L lines:"$GRID/lines.geojsonl" -L subs:"$GRID/subs.geojsonl" \
+    --attribution='Grid: HIFLD (DHS), via ORNL and NASA NCCS'
+fi
+ls -la "$ROOT/web/tiles-build"

@@ -20,11 +20,11 @@ ideas:
       change detection. Raw point clouds would be a separate project.
   transmission:
     title: Transmission lines and substations
-    status: idea
+    status: live
     category: Power & data centers
     notes: >-
-      HIFLD lines and substations as a line/point overlay on the map, e.g. high-voltage lines near counties with
-      big queues. Needs a new map layer type (lines and points, not shaded areas).
+      Built: the Grid button draws 230 kV+ lines and substations (HIFLD, frozen around 2022-23), and three county
+      layers give distance to the nearest 230 kV+ and 345 kV+ substation plus a substation count.
   ercot_large_load:
     title: Texas large-load queue (data center demand)
     status: parked

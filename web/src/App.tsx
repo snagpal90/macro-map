@@ -73,12 +73,12 @@ function Main({ email }: { email: string | null }) {
   const [themeId, setThemeId] = useState(() => localStorage.getItem("overlay.theme") ?? "orchid");
   const theme = themeOf(themeId);
   useEffect(() => localStorage.setItem("overlay.theme", themeId), [themeId]);
-  const [view, setView] = useState<{ threeD: boolean; dark: boolean; smooth: boolean }>(() => {
-    try { return { threeD: false, dark: false, smooth: false, ...JSON.parse(localStorage.getItem("overlay.view") ?? "{}") }; }
+  const [view, setView] = useState<{ threeD: boolean; dark: boolean; smooth: boolean; grid: boolean }>(() => {
+    try { return { threeD: false, dark: false, smooth: false, grid: false, ...JSON.parse(localStorage.getItem("overlay.view") ?? "{}") }; }
     catch { return { threeD: false, dark: false, smooth: false }; }
   });
   useEffect(() => localStorage.setItem("overlay.view", JSON.stringify(view)), [view]);
-  const toggle = (k: "threeD" | "dark" | "smooth") => setView((v) => ({ ...v, [k]: !v[k] }));
+  const toggle = (k: "threeD" | "dark" | "smooth" | "grid") => setView((v) => ({ ...v, [k]: !v[k] }));
   const [playing, setPlaying] = useState(false);
   const [pwForm, setPwForm] = useState(false);
   // Floating panels sit just below the top bar and controls; track their height
@@ -431,7 +431,7 @@ function Main({ email }: { email: string | null }) {
       <main className="stage">
         <div className="map-wrap">
           <MapView boundaries={boundaries} level={level ?? "state"} bins={flowScale?.bins ?? scale?.bins ?? emptyBins} tvals={flowScale?.tvals ?? tvals} colors={flowScale?.colors ?? scale?.colors ?? SEQUENTIAL}
-            smooth={view.smooth} threeD={view.threeD} dark={view.dark}
+            smooth={view.smooth} threeD={view.threeD} dark={view.dark} grid={view.grid} gridUrl={DEMO ? undefined : "/tiles/grid.pmtiles"}
             selected={selected} fitTo={fitTo} onHover={setHover} onSelect={(g) => selectPlace(g)} onZoom={setZoom} blankBasemap={api.demo} />
           {metric && flowScale && flows && (
             <div className="legend">
@@ -489,10 +489,18 @@ function Main({ email }: { email: string | null }) {
             )}
             <button className={"vb" + (view.threeD ? " on" : "")} onClick={() => toggle("threeD")} title="Raise each place by its value">3D</button>
             <button className={"vb" + (view.smooth ? " on" : "")} onClick={() => toggle("smooth")} title="Continuous color instead of 7 steps">Smooth</button>
+            {!DEMO && <button className={"vb" + (view.grid ? " on" : "")} onClick={() => toggle("grid")} title="High-voltage transmission lines (230 kV+) and substations. HIFLD data, frozen around 2022-23">Grid</button>}
             <button className={"vb" + (view.dark ? " on" : "")} onClick={() => toggle("dark")} title="Dark map">
               <svg viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z" /></svg>
             </button>
           </div>
+          {view.grid && !DEMO && (
+            <div className="gridkey" aria-label="Grid key">
+              {[["765", "#d4380d"], ["500", "#fa8c16"], ["345", "#7c3aed"], ["230", "#475569"]].map(([k, c]) => (
+                <span key={k}><i style={{ background: c }} />{k}</span>))}
+              <span className="muted">kV · dots are substations · HIFLD, ~2022</span>
+            </div>
+          )}
           {hover && hoverText && (
             <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
               <div className="tt-head">{!flowScale && scale?.bins.has(hover.code) && <span className="sw" style={{ background: scale.colors[scale.bins.get(hover.code)!] }} />}<b>{hoverText.name}</b></div>

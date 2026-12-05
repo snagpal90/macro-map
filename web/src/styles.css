@@ -375,3 +375,15 @@ button.idea-card:hover { box-shadow: var(--shadow); transform: translateY(-1px);
 .fbar.up { background: var(--up); }
 .fbar.down { background: var(--down); }
 .flow-note { margin-top: 8px; }
+
+/* Grid overlay substation popup */
+.grid-pop .maplibregl-popup-content { font: 12px/1.4 Inter, system-ui, sans-serif; padding: 6px 9px; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.app.dark .grid-pop .maplibregl-popup-content { background: #1d2027; color: #e8eaee; }
+.app.dark .grid-pop .maplibregl-popup-tip { border-top-color: #1d2027; }
+.gridkey { position: absolute; right: 54px; bottom: 76px; z-index: 12; display: flex; gap: 10px; align-items: center; padding: 6px 10px;
+  border-radius: 10px; font-size: 11.5px; color: var(--ink-2); background: var(--card); box-shadow: var(--shadow);
+  -webkit-backdrop-filter: saturate(1.6) blur(16px); backdrop-filter: saturate(1.6) blur(16px); font-variant-numeric: tabular-nums; }
+.gridkey span { display: inline-flex; align-items: center; gap: 4px; }
+.gridkey i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.gridkey .muted { color: var(--ink-3, var(--ink-2)); }
+@media (max-width: 700px) { .gridkey { right: 8px; left: 8px; bottom: 120px; flex-wrap: wrap; gap: 6px 10px; } }

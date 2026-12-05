@@ -22,6 +22,8 @@ URLS = [
     "https://hazards.fema.gov/nri/Content/StaticDocuments/DataDownload//NRI_Table_Counties/NRI_Table_Counties.zip",
     "https://hazards.fema.gov/nri/Content/StaticDocuments/DataDownload/NRI_Table_Counties/NRI_Table_Counties.zip",
 ]
+# FEMA's own map service carries the same county table; used when the download site blocks the runner (403)
+ARCGIS = "https://hazards.geoplatform.gov/server/rest/services/Hosted/NRI_Counties_(October_2020)/FeatureServer/0/query"
 BROWSER = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
            "Accept": "application/zip,application/octet-stream,*/*"}
 COLS = {
@@ -50,7 +52,7 @@ class FemaNriLoader(Loader):
 
     def fetch(self) -> list[RawFile]:
         for url in self.candidates():
-            r = self.http.get(url, timeout=300, headers=BROWSER)
+            r = self.http.get(url, timeout=300, headers=BROWSER | {"Referer": PAGE})
             if r.ok and r.content[:2] == b"PK":
                 version = r.headers.get("Last-Modified", "")
                 try:
@@ -59,7 +61,46 @@ class FemaNriLoader(Loader):
                     d = date.today()
                 return [RawFile(dataset=f"{d:%Y-%m}", data=r.content, ext="zip", url=url, published_at=d)]
             print(f"::warning::FEMA NRI: {url} returned {r.status_code} {r.headers.get('content-type')}")
-        return []
+        return self.from_arcgis()
+
+    def from_arcgis(self) -> list[RawFile]:
+        """Same county table from FEMA's ArcGIS service, packed as a zipped CSV so parse() treats it alike."""
+        cols = sorted({"STCOFIPS", "NRI_VER"} | {c for cs in COLS.values() for c in cs})
+        rows, off = [], 0
+        try:
+            while True:
+                r = self.http.get(ARCGIS, timeout=180, headers=BROWSER, params={
+                    "where": "1=1", "outFields": ",".join(cols), "returnGeometry": "false",
+                    "orderByFields": "STCOFIPS", "resultOffset": off, "resultRecordCount": 1000, "f": "json"})
+                js = r.json()
+                if "error" in js:   # e.g. a field name differs: retry with every field
+                    if cols != ["*"]:
+                        cols, rows, off = ["*"], [], 0
+                        continue
+                    raise RuntimeError(js["error"])
+                feats = js.get("features", [])
+                rows += [f["attributes"] for f in feats]
+                if not feats or (len(feats) < 1000 and not js.get("exceededTransferLimit")):
+                    break
+                off += len(feats)
+        except Exception as e:   # noqa: BLE001
+            print(f"::warning::FEMA NRI: map service fallback failed ({e})")
+            return []
+        if len(rows) < 3000:
+            print(f"::warning::FEMA NRI: map service returned only {len(rows)} counties")
+            return []
+        df = pd.DataFrame(rows)
+        df.columns = [c.upper() for c in df.columns]
+        ver = str(df["NRI_VER"].dropna().iloc[0]) if "NRI_VER" in df and df["NRI_VER"].notna().any() else ""
+        try:
+            d = pd.to_datetime(ver).date() if ver else date.today()
+        except (ValueError, TypeError):
+            d = date.today()
+        print(f"FEMA NRI: {len(rows)} counties from the map service, version {ver or 'unknown'}")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("NRI_Table_Counties.csv", df.to_csv(index=False))
+        return [RawFile(dataset=f"{d:%Y-%m}", data=buf.getvalue(), ext="zip", url=ARCGIS, published_at=d)]
 
     def parse(self, raw: RawFile) -> Parsed:
         z = zipfile.ZipFile(io.BytesIO(raw.data))

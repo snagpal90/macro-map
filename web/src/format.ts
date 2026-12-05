@@ -18,6 +18,8 @@ export function fmtValue(v: number | null | undefined, unit: string, short = fal
       return v.toFixed(1);
     case "ratio":
       return v.toFixed(2);
+    case "km":
+      return `${v.toFixed(Math.abs(v) < 10 ? 1 : 0)} km`;
     case "mw":
       return `${short || Math.abs(v) >= 1e5 ? compact.format(v) : whole.format(v)} MW`;
     default:
@@ -71,7 +73,7 @@ export const perCapLabel = (m: Metric) => (perResident(m) ? "Per resident" : "Pe
 /** Thematic group for the layer picker */
 export function groupOf(m: Metric): string {
   if (/^(defense_|dod_)/.test(m.metric_id)) return "Defense industrial";
-  if (/^(power_|dc_|ix_)/.test(m.metric_id)) return "Power & data centers";
+  if (/^(power_|dc_|ix_|grid_)/.test(m.metric_id)) return "Power & data centers";
   if (/(_to_income|^acs_|_per_permit_)/.test(m.metric_id)) return "Affordability & supply";
   if (/^irs_|^pop_net/.test(m.metric_id)) return "Migration";
   if (/^nri_/.test(m.metric_id)) return "Climate & hazard risk";

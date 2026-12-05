@@ -623,3 +623,34 @@ metrics:
     levels: [county]
     growth: diff
     status: live
+  grid_hv_sub_km:
+    name: "Distance to a 230 kV+ substation (km)"
+    description: "Straight-line distance from the county's center to the nearest in-service substation of 230 kV or more (HIFLD). A rough proxy for how easy it is to hook up a big new load like a data center; actual headroom isn't public. Lower is closer."
+    unit: km
+    source: hifld_grid
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live
+  grid_ehv_sub_km:
+    name: "Distance to a 345 kV+ substation (km)"
+    description: "Same as above for extra-high-voltage substations (345 kV and up), the backbone that hyperscale campuses and large plants usually tie into."
+    unit: km
+    source: hifld_grid
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live
+  grid_hv_subs:
+    name: "High-voltage substations (230 kV+)"
+    description: "Number of in-service substations of 230 kV or more inside the area (HIFLD, frozen around 2022-23)."
+    unit: count
+    source: hifld_grid
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}

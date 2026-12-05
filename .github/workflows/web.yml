@@ -30,7 +30,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: web/tiles-build
-          key: boundaries-v2-${{ hashFiles('web/scripts/build_tiles.sh', 'web/scripts/boundaries_geojson.py', 'pipeline/geo.py') }}
+          key: boundaries-v3-${{ hashFiles('web/scripts/build_tiles.sh', 'web/scripts/boundaries_geojson.py', 'web/scripts/grid_geojson.py', 'pipeline/geo.py') }}
       - name: Restore tippecanoe
         if: steps.tiles.outputs.cache-hit != 'true'
         id: tippecanoe

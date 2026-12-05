@@ -10,6 +10,7 @@ from .census_pep import CensusPepLoader
 from .defense import DefenseJobsLoader, DodContractsLoader
 from .fema_nri import FemaNriLoader
 from .fhfa_hpi import FhfaHpiLoader
+from .hifld_grid import HifldGridLoader
 from .lbnl_queues import LbnlQueuesLoader
 from .fred import FredLoader
 from .irs_migration import IrsMigrationLoader
@@ -34,4 +35,5 @@ LOADERS = {
     "census_acs5": CensusAcsLoader,
     "irs_migration": IrsMigrationLoader,
     "fema_nri": FemaNriLoader,
+    "hifld_grid": HifldGridLoader,
 }

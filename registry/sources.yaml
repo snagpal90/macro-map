@@ -136,3 +136,10 @@ sources:
     schedule: weekly
     lag: "Republished every year or two; each version is stored separately"
     stale_after_days: 1100
+  hifld_grid:
+    name: HIFLD electric substations (ORNL mirror)
+    agency: DHS Homeland Infrastructure Foundation-Level Data, hosted by Oak Ridge National Laboratory
+    homepage: https://www.arcgis.com/home/item.html?id=755e8c8ae15a4c9abfceca7b2bb6a3c6
+    schedule: weekly
+    lag: "Frozen snapshot from about 2022-23; HIFLD Open closed in 2025, so it won't update unless the mirror does"
+    stale_after_days: 100000
