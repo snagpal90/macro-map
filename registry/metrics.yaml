@@ -167,7 +167,7 @@ metrics:
     frequency: annual
     levels: [nation, state, cbsa, county]
     status: live
-    config: {table: CAGDP9, line: 1}
+    config: {table: CAGDP9, line: 1, aggregate_to: [cbsa]}
   bea_personal_income:
     name: Personal income
     unit: usd
@@ -176,14 +176,14 @@ metrics:
     frequency: annual
     levels: [nation, state, cbsa, county]
     status: live
-    config: {table: CAINC1, line: 1}
+    config: {table: CAINC1, line: 1, aggregate_to: [cbsa]}
   bea_per_capita_income:
     name: Per capita personal income
     unit: usd
     source: bea_regional
     role: driver
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, county]
     status: live
     config: {table: CAINC1, line: 3}
 
@@ -213,21 +213,43 @@ metrics:
     role: outcome
     frequency: monthly
     levels: [nation, state, cbsa, county]
-    status: planned
+    status: live
   fhfa_hpi_annual:
     name: Home price index (FHFA, annual)
+    description: All-transactions repeat-sales index; tract and ZIP versions come in phase 3
     unit: index
     source: fhfa_hpi
     role: outcome
     frequency: annual
-    levels: [state, cbsa, county, zip, tract]
-    status: planned
+    levels: [state, cbsa, county]
+    status: live
+  fhfa_hpi_quarterly:
+    name: Home price index (FHFA, quarterly)
+    description: All-transactions repeat-sales index, not seasonally adjusted
+    unit: index
+    source: fhfa_hpi
+    role: outcome
+    frequency: quarterly
+    levels: [cbsa]
+    status: live
   permits_units:
-    name: Housing units permitted
+    name: Housing units permitted (all)
     unit: units
     source: census_bps
     role: outcome
-    frequency: monthly
+    frequency: annual
     levels: [nation, state, cbsa, county]
     is_flow: true
-    status: planned
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  permits_units_5plus:
+    name: Housing units permitted in 5+ unit buildings
+    description: Multifamily supply pipeline proxy
+    unit: units
+    source: census_bps
+    role: outcome
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    is_flow: true
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}

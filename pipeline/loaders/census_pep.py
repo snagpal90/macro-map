@@ -99,6 +99,10 @@ class CensusPepLoader(Loader):
             df["name"] = df["CTYNAME"] + ", " + df["STNAME"]
             df["state_fips"] = df["STATE"].str.zfill(2)
         elif key == "cbsa":
+            members = df[df["LSAD"].str.strip() == "County or equivalent"]
+            xwalk = pd.DataFrame({"from_geo": "county:" + members["STCOU"].str.zfill(5),
+                                  "to_geo": "cbsa:" + members["CBSA"].str.zfill(5),
+                                  "weight": 1.0, "method": "membership"}).drop_duplicates()
             df = df[df["LSAD"].isin(METRO_LSAD)].copy()
             df["level"] = "cbsa"
             df["code"] = df["CBSA"].str.zfill(5)
@@ -139,6 +143,7 @@ class CensusPepLoader(Loader):
             obs["moe"] = None
             obs = self.keep_declared_levels(obs[["metric_id", "geo_id", "period", "value", "moe"]])
         exp = EXPECT[key]
+        crosswalk = xwalk if key == "cbsa" and not history else None
         if history and key == "cbsa":
             exp = Expectations(min_rows=1000, min_places={"cbsa": 900})
-        return Parsed(obs=obs, geos=geos, expectations=exp)
+        return Parsed(obs=obs, geos=geos, expectations=exp, crosswalk=crosswalk)

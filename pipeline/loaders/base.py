@@ -27,6 +27,7 @@ class Parsed:
     obs: pd.DataFrame       # columns: metric_id, geo_id, period, value, moe
     geos: pd.DataFrame      # columns: geo_id, level, code, name, state_fips
     expectations: Expectations = field(default_factory=Expectations)
+    crosswalk: pd.DataFrame | None = None   # columns: from_geo, to_geo, weight, method
 
 
 def empty_geos() -> pd.DataFrame:

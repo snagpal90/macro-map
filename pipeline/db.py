@@ -168,3 +168,17 @@ def known_geo_ids(conn, ids: list[str]) -> set[str]:
     with conn.cursor() as cur:
         cur.execute("select geo_id from core.geography where geo_id = any(%s)", (ids,))
         return {r[0] for r in cur.fetchall()}
+
+
+def replace_crosswalk(conn, xw: pd.DataFrame, method: str) -> int:
+    """Swap in the current county-to-metro membership. Rows whose places are unknown are skipped."""
+    with conn.cursor() as cur:
+        cur.execute("delete from core.geo_crosswalk where method = %s", (method,))
+        cur.executemany(
+            """insert into core.geo_crosswalk (from_geo, to_geo, weight, method)
+               select %s, %s, %s, %s where exists (select 1 from core.geography where geo_id = %s)
+               on conflict do nothing""",
+            [(r.from_geo, r.to_geo, r.weight, r.method, r.to_geo) for r in xw.itertuples(index=False)],
+        )
+        cur.execute("select count(*) from core.geo_crosswalk where method = %s", (method,))
+        return cur.fetchone()[0]

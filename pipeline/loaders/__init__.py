@@ -1,7 +1,10 @@
+from .apartment_list import ApartmentListLoader
 from .bea_regional import BeaRegionalLoader
 from .bls_laus import BlsLausLoader
 from .bls_qcew import BlsQcewLoader
+from .census_bps import CensusBpsLoader
 from .census_pep import CensusPepLoader
+from .fhfa_hpi import FhfaHpiLoader
 from .fred import FredLoader
 from .zillow import ZillowLoader
 
@@ -13,4 +16,7 @@ LOADERS = {
     "bls_laus": BlsLausLoader,
     "bea_regional": BeaRegionalLoader,
     "zillow": ZillowLoader,
+    "fhfa_hpi": FhfaHpiLoader,
+    "census_bps": CensusBpsLoader,
+    "apartment_list": ApartmentListLoader,
 }

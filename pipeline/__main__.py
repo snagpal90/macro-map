@@ -62,6 +62,8 @@ def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> 
                                         file_key=key, row_count=len(parsed.obs), status=status, checks=checks)
                 item["inserted"] = db.load_observations(conn, rid, parsed.obs) if checks["ok"] else 0
                 item["result"] = status
+                if parsed.crosswalk is not None and checks["ok"]:
+                    item["crosswalk_rows"] = db.replace_crosswalk(conn, parsed.crosswalk, "membership")
                 conn.commit()
             else:
                 item["result"] = "dry-run ok" if checks["ok"] else "dry-run would hold"
@@ -80,6 +82,7 @@ def main(argv=None) -> int:
     sub.add_parser("migrate")
     sub.add_parser("sync-registry")
     sub.add_parser("report")
+    sub.add_parser("derive")
     run = sub.add_parser("run")
     run.add_argument("--source", action="append", help="source_id; repeatable. Default: every source with a loader")
     run.add_argument("--dry-run", action="store_true")
@@ -101,6 +104,11 @@ def main(argv=None) -> int:
     if args.cmd == "migrate":
         with db.connect() as conn:
             print("Applied:", db.migrate(conn) or "nothing new")
+        return 0
+    if args.cmd == "derive":
+        from . import derive
+        with db.connect() as conn:
+            print(json.dumps({"derived_rows": derive.run(conn)}))
         return 0
     if args.cmd == "report":
         with db.connect() as conn, conn.cursor() as cur:

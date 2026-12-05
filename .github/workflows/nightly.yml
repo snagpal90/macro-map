@@ -54,6 +54,9 @@ jobs:
         run: |
           SRC="${{ github.event.inputs.source }}"
           python -m pipeline run ${{ steps.gate.outputs.dry }} ${SRC:+--source "$SRC"}
+      - name: Build metro and state totals from counties
+        if: steps.gate.outputs.dry == ''
+        run: python -m pipeline derive
       - name: Database report
         if: always() && steps.gate.outputs.dry == ''
         run: python -m pipeline report
