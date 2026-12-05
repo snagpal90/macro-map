@@ -119,6 +119,12 @@ def main(argv=None) -> int:
                            where n.nspname = 'core' and c.relkind = 'r' order by pg_total_relation_size(c.oid) desc""")
             for name, size in cur.fetchall():
                 print(f"  {name}: {size}")
+            cur.execute("select method, count(*), count(distinct to_geo) from core.geo_crosswalk group by 1")
+            for method, n, metros in cur.fetchall():
+                print(f"  crosswalk {method}: {n:,} county links into {metros:,} metros")
+            cur.execute("""select m.metric_id, g.level, count(*) from core.observation o join core.metric m using (metric_key)
+                           join core.geography g using (geo_key) where g.level = 'cbsa' group by 1, 2 order by 1""")
+            print("  metro values by layer:", ", ".join(f"{r[0]}={r[2]:,}" for r in cur.fetchall()))
             cur.execute("""select m.metric_id, count(*), min(period), max(period), count(distinct geo_key)
                            from core.observation o join core.metric m using (metric_key) group by 1 order by 1""")
             for r in cur.fetchall():

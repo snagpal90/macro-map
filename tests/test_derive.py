@@ -26,3 +26,19 @@ def test_metro_totals_need_every_member(conn):
     with conn.cursor() as cur:
         cur.execute("select geo_id, value from core.observation_latest where metric_id='bea_real_gdp' and geo_id like 'cbsa:%'")
         assert dict(cur.fetchall()) == {"cbsa:11111": 15.0}   # cbsa:22222 skipped: its county has no value
+
+
+def test_flow_metro_totals_count_missing_as_zero(conn):
+    test_metro_totals_need_every_member(conn)
+    y = date(2024, 1, 1)
+    obs = pd.DataFrame([("dod_contracts", "county:01001", y, 7.0)],
+                       columns=["metric_id", "geo_id", "period", "value"]).assign(moe=None)
+    rid = db.record_release(conn, source_id="usaspending", dataset="t2", digest="y", file_key=None, row_count=1,
+                            status="loaded", checks={})
+    db.load_observations(conn, rid, obs)
+    conn.commit()
+    out = derive.run(conn)
+    assert "dod_contracts" in out, out
+    with conn.cursor() as cur:
+        cur.execute("select geo_id, value from core.observation_latest where metric_id='dod_contracts' and geo_id like 'cbsa:%'")
+        assert dict(cur.fetchall()) == {"cbsa:11111": 7.0}
