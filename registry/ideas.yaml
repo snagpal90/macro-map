@@ -121,3 +121,14 @@ ideas:
     category: Power & data centers
     notes: >-
       ERCOT, MISO and PJM publish their queues monthly or faster, versus the annual national file we use now.
+  bankruptcy_scan:
+    title: Bankruptcy scanner (distress and tenant credit)
+    status: idea
+    category: New layer
+    notes: >-
+      His idea (Dec 2026). Two parts. (1) A map layer of business bankruptcy filings by federal court district, from
+      the US Courts quarterly statistics (table F-2, free, by chapter and business vs consumer, about a month after
+      quarter-end). (2) A scanner for new Chapter 11 cases of real estate owners and big tenants (retail, office,
+      hotel, healthcare operators), from CourtListener's free RECAP docket API (only cases someone has pulled, so
+      partial), with PACER (10 cents a page, first $30 a quarter free) to fill gaps. Matching tenants to markets would
+      need a property/tenant list.
