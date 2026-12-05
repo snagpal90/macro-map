@@ -213,7 +213,7 @@ metrics:
     role: outcome
     frequency: monthly
     levels: [nation, state, cbsa, county]
-    status: live
+    status: planned   # data page renders its CSV link with JavaScript; needs another route
   fhfa_hpi_annual:
     name: Home price index (FHFA, annual)
     description: All-transactions repeat-sales index; tract and ZIP versions come in phase 3

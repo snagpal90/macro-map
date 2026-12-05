@@ -61,7 +61,7 @@ class FhfaHpiLoader(Loader):
             need = {"state": {"state": 50}, "cbsa": {"cbsa": 380}, "county": {"county": 1000}}[level]
         else:
             obs = self._quarterly(raw.data)
-            need = {"cbsa": 380}
+            need = {"cbsa": 350}   # ~410 rows include metro divisions, which are not CBSAs
         obs = self.keep_declared_levels(obs) if len(obs) else obs
         return Parsed(obs=obs, geos=empty_geos(),
                       expectations=Expectations(min_rows=100, min_places=need, max_null_share=0.25))
