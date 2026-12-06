@@ -78,11 +78,9 @@ export function groupOf(m: Metric): string {
   if (/^(cmbs_|bk_)/.test(m.metric_id)) return "Credit & distress";
   if (/^(defense_|dod_)/.test(m.metric_id)) return "Defense industrial";
   if (/^(power_|dc_|ix_|isoq_|grid_)/.test(m.metric_id)) return "Power & data centers";
-  if (/(_to_income|^acs_|_per_permit_)/.test(m.metric_id)) return "Affordability & supply";
+  if (/(_to_income|^acs_median_(hh_income|gross_rent|home_value)|_per_permit_)/.test(m.metric_id)) return "Affordability & supply";
+  if (/^acs_/.test(m.metric_id)) return "People & households";
   if (/^irs_|^pop_net/.test(m.metric_id)) return "Migration";
   if (/^nri_/.test(m.metric_id)) return "Climate & hazard risk";
   return m.role === "driver" ? "Drivers" : m.role === "outcome" ? "Housing outcomes" : "Context";
 }
-
-/** Layers built by Overlay itself (combined or parsed from raw filings), not available as a ready-made series elsewhere. */
-export const isExclusive = (metricId: string) => /^(bk_|cmbs_|grid_|residents_per_permit|jobs_per_permit)/.test(metricId);

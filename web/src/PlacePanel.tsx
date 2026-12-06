@@ -1,5 +1,5 @@
 import Chart from "./Chart";
-import { fmtGrowth, fmtPeriod, fmtValue, isExclusive, LEVEL_SINGULAR, ordinal } from "./format";
+import { fmtGrowth, fmtPeriod, fmtValue, LEVEL_SINGULAR, ordinal } from "./format";
 import type { FlowsInfo, Metric, Place } from "./types";
 
 interface Props {
@@ -101,7 +101,7 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
 
       {place && cur && curPts && curLast && (
         <div className="hero">
-          <div className="hero-label">{cur.name}{isExclusive(cur.metric_id) && <> <span className="excl">Overlay exclusive</span></>}</div>
+          <div className="hero-label">{cur.name}</div>
           <div className="hero-src">{cur.source} · {fmtPeriod(curLast[0], cur.frequency)}</div>
           <div className="hero-value">{fmtValue(curLast[1], cur.unit)}</div>
           <div className="hero-meta">
@@ -154,7 +154,7 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
                 <li key={m.metric_id}>
                   <button className="watch-row" onClick={() => onPickMetric(m.metric_id)} title="Show on the map">
                     <div>
-                      <div className="watch-name">{m.name}{isExclusive(m.metric_id) && <> <span className="excl">Overlay exclusive</span></>}</div>
+                      <div className="watch-name">{m.name}</div>
                       <div className="watch-sub">{m.source} · {fmtPeriod(last[0], m.frequency)}</div>
                     </div>
                     <Spark pts={pts} />

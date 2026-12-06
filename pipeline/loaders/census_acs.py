@@ -1,12 +1,18 @@
-"""Census American Community Survey 5-year estimates: median household income, median gross rent and
-median home value (owner-reported), for nation, states, metros and counties.
+"""Census American Community Survey 5-year estimates for nation, states, metros and counties.
 
-A "2024" 5-year estimate pools surveys from 2020 to 2024, so it trails fast-moving markets; we store it at the
-end year. Each value comes with a margin of error, kept in the moe column.
+Two kinds of layers:
+- Single published values (median income, rent, home value, median age, average household size, population).
+- Shares built from a published table (e.g. households earning $100k+ out of all households). These are found by the
+  variable's label, not its number, so a renumbered table can't silently feed the wrong rows. If a label match in some
+  year doesn't find exactly the expected number of variables, that layer is skipped for that year and noted.
+
+A "2024" 5-year estimate pools surveys from 2020 to 2024, so it trails fast-moving markets; we store it at the end
+year. Single values keep their margin of error in the moe column; computed shares don't have one.
 """
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 
 import pandas as pd
@@ -15,14 +21,58 @@ from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 
 URL = "https://api.census.gov/data/{y}/acs/acs5"
+GROUPS = "https://api.census.gov/data/{y}/acs/acs5/groups/{t}.json"
 FIRST_YEAR = 2012
-VARS = {"acs_median_hh_income": "B19013_001", "acs_median_gross_rent": "B25064_001", "acs_median_home_value": "B25077_001"}
+CHUNK = 45   # the API takes at most 50 variables per call
+VARS = {
+    "acs_median_hh_income": "B19013_001", "acs_median_gross_rent": "B25064_001", "acs_median_home_value": "B25077_001",
+    "acs_pop": "B01003_001", "acs_median_age": "B01002_001", "acs_avg_hh_size": "B25010_001",
+}
+SEX = r"(Male|Female)"
+# metric -> (table, numerator label pattern, how many variables it must match). Denominator is the table's "Total".
+SHARES: dict[str, tuple[str, str, int]] = {
+    "acs_under18_pct": ("B01001", rf"Total!!{SEX}!!(Under 5 years|5 to 9 years|10 to 14 years|15 to 17 years)", 8),
+    "acs_age_25_44_pct": ("B01001", rf"Total!!{SEX}!!(25 to 29|30 to 34|35 to 39|40 to 44) years", 8),
+    "acs_age_65plus_pct": ("B01001", rf"Total!!{SEX}!!(65 and 66 years|67 to 69 years|70 to 74 years|75 to 79 years|80 to 84 years|85 years and over)", 12),
+    "acs_hh_income_under35k_pct": ("B19001", r"Total!!(Less than \$10,000|\$10,000 to \$14,999|\$15,000 to \$19,999|\$20,000 to \$24,999|\$25,000 to \$29,999|\$30,000 to \$34,999)", 6),
+    "acs_hh_income_100k_plus_pct": ("B19001", r"Total!!(\$100,000 to \$124,999|\$125,000 to \$149,999|\$150,000 to \$199,999|\$200,000 or more)", 4),
+    "acs_hh_income_200k_plus_pct": ("B19001", r"Total!!\$200,000 or more", 1),
+    "acs_bachelors_plus_pct": ("B15003", r"Total!!(Bachelor's degree|Master's degree|Professional school degree|Doctorate degree)", 4),
+    "acs_renter_share": ("B25003", r"Total!!Renter occupied", 1),
+    "acs_wfh_pct": ("B08301", r"Total!!Worked (from|at) home", 1),
+    "acs_commute_60plus_pct": ("B08303", r"Total!!(60 to 89 minutes|90 or more minutes)", 2),
+    "acs_occ_mgmt_prof_pct": ("C24010", rf"Total!!{SEX}!!Management, business, science, and arts occupations", 2),
+    "acs_occ_service_pct": ("C24010", rf"Total!!{SEX}!!Service occupations", 2),
+    "acs_occ_production_pct": ("C24010", rf"Total!!{SEX}!!Production, transportation, and material moving occupations", 2),
+}
 GEOS = {
     "nation": {"for": "us:1"},
     "state": {"for": "state:*"},
     "cbsa": {"for": "metropolitan statistical area/micropolitan statistical area:*"},
     "county": {"for": "county:*"},
 }
+
+
+def norm(label: str) -> str:
+    """'Estimate!!Total:!!Male:!!25 to 29 years' -> 'Total!!Male!!25 to 29 years' (older years have no colons)."""
+    s = label.replace(":", "").strip()
+    return s[len("Estimate!!"):] if s.startswith("Estimate!!") else s
+
+
+def resolve(labels: dict[str, str], metrics) -> tuple[dict[str, tuple[list[str], str]], list[str]]:
+    """For each share metric: (numerator variables, denominator variable), using the tables' labels."""
+    out, notes = {}, []
+    for mid, (table, pat, n) in SHARES.items():
+        if mid not in metrics:
+            continue
+        in_table = {v: norm(l) for v, l in labels.items() if v.startswith(table + "_") and v.endswith("E")}
+        num = sorted(v for v, l in in_table.items() if re.fullmatch(pat, l))
+        den = [v for v, l in in_table.items() if l == "Total"]
+        if len(num) == n and len(den) == 1:
+            out[mid] = (num, den[0])
+        elif in_table:
+            notes.append(f"{mid}: expected {n} matching variables in {table}, found {len(num)}; skipped")
+    return out, notes
 
 
 class CensusAcsLoader(Loader):
@@ -33,30 +83,57 @@ class CensusAcsLoader(Loader):
         years = list(range(FIRST_YEAR, today.year))
         if not self.ctx:
             return years[-2:]
-        have = {p.year for p in self.ctx.existing_periods(list(self.metrics))}
-        return [y for y in years if y not in have]
+        # A year is done once every layer has it, so newly added layers backfill their history
+        have = None
+        for mid in self.metrics:
+            got = {p.year for p in self.ctx.existing_periods([mid])}
+            have = got if have is None else have & got
+        return [y for y in years if y not in (have or set())]
 
     def fetch(self) -> list[RawFile]:
-        cols = [VARS[m] + s for m in VARS if m in self.metrics for s in ("E", "M")]
         out = []
+        tables = sorted({SHARES[m][0] for m in self.metrics if m in SHARES})
         for y in self.wanted_years():
-            payload = {}
+            labels: dict[str, str] = {}
+            for t in tables:
+                r = self.http.get(GROUPS.format(y=y, t=t), timeout=120)
+                if r.ok and r.text.strip().startswith("{"):
+                    labels.update({k: v.get("label", "") for k, v in r.json().get("variables", {}).items()})
+            shares, _ = resolve(labels, self.metrics)
+            cols = [VARS[m] + s for m in VARS if m in self.metrics for s in ("E", "M")]
+            cols += sorted({v for num, den in shares.values() for v in [*num, den]})
+            payload: dict = {"labels": {k: v for k, v in labels.items() if k in cols}}
             for lv, geo in GEOS.items():
-                params = {"get": ",".join(["NAME"] + cols), **geo}
-                if self.api_key:
-                    params["key"] = self.api_key
-                r = self.http.get(URL.format(y=y), params=params, timeout=180)
-                if r.status_code in (204, 400, 404) or not r.text.strip().startswith("["):
+                parts = []
+                for i in range(0, len(cols), CHUNK):
+                    params = {"get": ",".join(["NAME"] + cols[i:i + CHUNK]), **geo}
+                    if self.api_key:
+                        params["key"] = self.api_key
+                    r = self.http.get(URL.format(y=y), params=params, timeout=180)
+                    if r.status_code in (204, 400, 404) or not r.text.strip().startswith("["):
+                        parts = []
+                        break   # that year isn't published yet
+                    r.raise_for_status()
+                    parts.append(r.json())
+                if not parts:
                     payload = {}
-                    break   # that year isn't published yet
-                r.raise_for_status()
-                payload[lv] = r.json()
+                    break
+                head, rows = list(parts[0][0]), [list(r) for r in parts[0][1:]]
+                for p in parts[1:]:   # same places, same order; append the new columns
+                    new = [c for c in p[0] if c not in head]
+                    idx = [p[0].index(c) for c in new]
+                    head += new
+                    for row, extra in zip(rows, p[1:]):
+                        row += [extra[i] for i in idx]
+                payload[lv] = [head] + rows
             if payload:
                 out.append(RawFile(dataset=str(y), data=json.dumps(payload).encode(), ext="json", url=URL.format(y=y)))
         return out
 
     def parse(self, raw: RawFile) -> Parsed:
         payload = json.loads(raw.data)
+        labels = payload.pop("labels", {})
+        shares, notes = resolve(labels, self.metrics)
         period = date(int(raw.dataset), 1, 1)
         frames = []
         for lv, table in payload.items():
@@ -69,18 +146,28 @@ class CensusAcsLoader(Loader):
                 gid = "county:" + df["state"].str.zfill(2) + df["county"].str.zfill(3)
             else:
                 gid = "cbsa:" + df[[c for c in df.columns if c.startswith("metropolitan")][0]].str.zfill(5)
+            num = lambda c: pd.to_numeric(df[c], errors="coerce")
             for mid, v in VARS.items():
                 if mid not in self.metrics or v + "E" not in df.columns:
                     continue
-                est = pd.to_numeric(df[v + "E"], errors="coerce")
-                moe = pd.to_numeric(df.get(v + "M"), errors="coerce") if v + "M" in df.columns else None
+                est = num(v + "E")
+                moe = num(v + "M") if v + "M" in df.columns else None
                 est = est.where(est > 0)            # negative codes mean "not available"
                 if moe is not None:
                     moe = moe.where(moe >= 0)
                 frames.append(pd.DataFrame({"metric_id": mid, "geo_id": gid.values, "period": period,
                                             "value": est.values, "moe": moe.values if moe is not None else None}))
+            for mid, (nvars, den) in shares.items():
+                if not all(c in df.columns for c in [*nvars, den]):
+                    continue
+                d = num(den).where(lambda x: x > 0)
+                n = sum(num(c).clip(lower=0) for c in nvars)
+                frames.append(pd.DataFrame({"metric_id": mid, "geo_id": gid.values, "period": period,
+                                            "value": (100 * n / d).round(2).values, "moe": None}))
         obs = pd.concat(frames, ignore_index=True).dropna(subset=["value"])
         obs = self.keep_declared_levels(obs)
-        return Parsed(obs=obs, geos=empty_geos(),
-                      expectations=Expectations(min_rows=3000, min_places={"state": 50, "county": 3000, "cbsa": 800},
-                                                max_null_share=0.0))
+        p = Parsed(obs=obs, geos=empty_geos(),
+                   expectations=Expectations(min_rows=3000, min_places={"state": 50, "county": 3000, "cbsa": 800},
+                                             max_null_share=0.0))
+        p.notes = {"layers": sorted(obs["metric_id"].unique().tolist()), "skipped": notes}
+        return p

@@ -50,3 +50,24 @@ def test_computed_ratios(conn):
     assert v["residents_per_permit_5y"] == 5.0     # 1,250 more people / 250 permits
     assert v["jobs_per_permit_5y"] == 2.0          # 500 more jobs / 250 permits
     assert v["rent_to_income_pct"] == 30.0
+
+
+def test_acs_shares_by_label():
+    labels = {"B25003_001E": "Estimate!!Total:", "B25003_002E": "Estimate!!Total:!!Owner occupied",
+              "B25003_003E": "Estimate!!Total:!!Renter occupied",
+              "B19001_001E": "Estimate!!Total", "B19001_017E": "Estimate!!Total!!$200,000 or more",   # older style, no colons
+              "B08301_001E": "Estimate!!Total:", "B08301_021E": "Estimate!!Total:!!Worked from home",
+              "B08301_010E": "Estimate!!Total:!!Public transportation (excluding taxicab):"}
+    payload = {"labels": labels,
+               "county": [["NAME", "B25003_001E", "B25003_003E", "B19001_001E", "B19001_017E", "B08301_001E", "B08301_021E", "state", "county"],
+                          ["A", "1000", "350", "1000", "120", "500", "60", "51", "107"],
+                          ["B", "0", "0", "-666666666", "5", "10", "1", "48", "301"]]}
+    ld = CensusAcsLoader(registry.load().metrics_for("census_acs5"))
+    p = ld.parse(RawFile("2023", json.dumps(payload).encode(), "json"))
+    v = p.obs.set_index(["metric_id", "geo_id"])["value"]
+    assert v[("acs_renter_share", "county:51107")] == 35.0
+    assert v[("acs_hh_income_200k_plus_pct", "county:51107")] == 12.0
+    assert v[("acs_wfh_pct", "county:51107")] == 12.0
+    assert ("acs_renter_share", "county:48301") not in v.index           # zero households: no share
+    assert ("acs_hh_income_200k_plus_pct", "county:48301") not in v.index
+    assert "acs_bachelors_plus_pct" not in set(p.obs.metric_id)           # table not requested: nothing invented

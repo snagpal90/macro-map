@@ -95,34 +95,6 @@ metrics:
     is_flow: true
     status: live
     config: {column: INTERNATIONALMIG}
-  acs_pop:
-    name: Population (ACS 5-year)
-    unit: people
-    source: census_acs5
-    role: driver
-    frequency: annual
-    levels: [state, cbsa, county, tract]
-    status: planned
-    config: {variable: B01003_001E}
-  acs_median_hh_income:
-    name: Median household income
-    unit: usd
-    source: census_acs5
-    role: driver
-    frequency: annual
-    levels: [state, cbsa, county, tract]
-    status: planned
-    config: {variable: B19013_001E}
-  acs_renter_share:
-    name: Renter-occupied share
-    unit: percent
-    source: census_acs5
-    role: driver
-    frequency: annual
-    levels: [state, cbsa, county, tract]
-    growth: diff
-    status: planned
-
   # ---- Drivers: jobs and output ----
   qcew_employment:
     name: Employment (QCEW, all industries)
@@ -448,6 +420,167 @@ metrics:
     frequency: annual
     levels: [nation, state, cbsa, county]
     status: live
+  # ---- People & households (Census ACS 5-year) ----
+  acs_pop:
+    name: Population (ACS)
+    description: "Total population, ACS 5-year estimate (a 2024 value pools 2020-2024 surveys). The official yearly count is the Census population estimate layer."
+    unit: people
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+  acs_median_age:
+    name: Median age
+    description: "Median age of residents, ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: years
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_avg_hh_size:
+    name: Average household size
+    description: "People per occupied home, ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: people
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_renter_share:
+    name: Renter share of households
+    description: "Share of occupied homes that are rented, ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_under18_pct:
+    name: Under 18, share of residents
+    description: "ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_age_25_44_pct:
+    name: Age 25-44, share of residents
+    description: "Prime renting and first-time-buying ages. ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_age_65plus_pct:
+    name: Age 65+, share of residents
+    description: "ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_hh_income_under35k_pct:
+    name: Households earning under $35k
+    description: "Share of households, current dollars (not adjusted for inflation, so this falls over time partly from inflation). ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_hh_income_100k_plus_pct:
+    name: Households earning $100k+
+    description: "Share of households, current dollars (not adjusted for inflation). ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_hh_income_200k_plus_pct:
+    name: Households earning $200k+
+    description: "Share of households, current dollars (not adjusted for inflation). ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_bachelors_plus_pct:
+    name: Bachelor's degree or higher
+    description: "Share of adults 25 and older. ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_wfh_pct:
+    name: Work from home
+    description: "Share of workers 16+ who usually worked from home. ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_commute_60plus_pct:
+    name: Commute of an hour or more
+    description: "Share of commuters (excluding people who work from home) with a one-way trip of 60+ minutes. ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_occ_mgmt_prof_pct:
+    name: Management, professional, science & arts jobs
+    description: "Share of employed residents 16+ by occupation (where they live, not where they work). ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_occ_service_pct:
+    name: Service jobs
+    description: "Share of employed residents 16+ in service occupations (food, health support, cleaning, personal care, protective). ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  acs_occ_production_pct:
+    name: Production, transport & warehouse jobs
+    description: "Share of employed residents 16+ in production, transportation and material moving occupations. ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+
   rent_to_income_pct:
     name: Rent to income
     description: "Median gross rent times 12 divided by median household income (both ACS 5-year), in percent. Above 30% is the usual stretched line, though renters earn less than the median household."

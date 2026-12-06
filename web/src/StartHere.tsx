@@ -1,4 +1,3 @@
-import { isExclusive } from "./format";
 import type { Level, Metric } from "./types";
 
 /** Curated starting points. Each one only sets up a view of the data: a layer, a window and a geography. No conclusions. */
@@ -29,7 +28,7 @@ export default function StartHere({ metrics, active, open, onToggle, onPick }: P
           {views.map((v) => (
             <li key={v.id}>
               <button className={"sh-view" + (active === v.id ? " on" : "")} onClick={() => onPick(v)}>
-                <span className="sh-title">{v.title}{isExclusive(v.metric) && <> <span className="excl">Overlay exclusive</span></>}</span>
+                <span className="sh-title">{v.title}</span>
                 <span className="sh-sub">{v.sub}</span>
               </button>
             </li>

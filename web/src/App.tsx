@@ -13,7 +13,7 @@ import Login, { ChangePassword } from "./Login";
 import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
 import { binOf, DARK_THEME, DEFAULT_THEME, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
-import { isExclusive, fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
+import { fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
 import type { BBox, FlowRow, FlowsInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
 
 const api = DEMO ? demoApi : liveApi;
@@ -363,7 +363,7 @@ function Main({ email }: { email: string | null }) {
       layer: metric && { name: metric.name, description: metric.description, unit: metric.unit, source: metric.source, frequency: metric.frequency,
         view: growthMode ? (metric.growth === "none" ? "total over window" : "annual growth rate over window, ranked") : "level in one period",
         geography: level ? LEVEL_NAMES[level] : null, window: growthMode ? window_ : null, period: growthMode ? null : period_,
-        latest_period_available: last, overlay_exclusive: isExclusive(metric.metric_id) },
+        latest_period_available: last },
       ranking: ranked.length ? { top: ranked.slice(0, 15).map(brief), bottom: ranked.slice(-10).map(brief), places_ranked: ranked.length } : null,
       selected_place: place ? { name: place.name, level: place.level, rank_on_this_layer: selRank, latest_values: latest(place) } : null,
       united_states: latest(us),
@@ -429,11 +429,11 @@ function Main({ email }: { email: string | null }) {
 
         <section className={"bar layercard" + (tab === "ideas" || tab === "data" || tab === "distress" || tab === "how" ? " hidden" : "")}>
           <div className="layer-head">
-            {metric && <div className="eyebrow layer-eyebrow">{groupOf(metric)}{isExclusive(metric.metric_id) && <span className="excl">Overlay exclusive</span>}</div>}
+            {metric && <div className="eyebrow layer-eyebrow">{groupOf(metric)}</div>}
             <div className="title-select-wrap">
               <span className="title-text">{metric?.name ?? "Choose a layer"}</span>
               <select className="title-select" value={metric?.metric_id ?? ""} onChange={(e) => setMetricId(e.target.value)} aria-label="Layer">
-                {["Momentum (monthly & weekly)", "Credit & distress", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"].map((grp) => {
+                {["Momentum (monthly & weekly)", "Credit & distress", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "People & households", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"].map((grp) => {
                   const ms = mapMetrics.filter((m) => groupOf(m) === grp);
                   return ms.length ? (
                     <optgroup key={grp} label={grp}>
