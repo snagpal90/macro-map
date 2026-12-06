@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import re
+from datetime import date
 
 import pandas as pd
 
@@ -56,9 +57,30 @@ class AhrqSystemsLoader(Loader):
     standalone = True   # runs without map layers of its own
 
     def fetch(self) -> list[RawFile]:
-        links = linkage_links(self.get(INDEX).text)
+        # the data files sit on one page per edition (compendium-2023.html); look at the newest few
+        try:
+            html = self.get(INDEX).text
+        except Exception:  # noqa: BLE001
+            html = ""
+        links = linkage_links(html)
+        pages = {int(y): (u if u.startswith("http") else BASE + u)
+                 for u, y in re.findall(r'href="([^"]*compendium-(20\d\d)\.html)"', html)}
+        this_year = date.today().year
+        for y in range(this_year, this_year - 5, -1):
+            pages.setdefault(y, f"{BASE}/chsp/data-resources/compendium-{y}.html")
+        tried = []
+        for y in sorted(pages, reverse=True):
+            if links:
+                break
+            try:
+                r = self.http.get(pages[y], timeout=60)
+                tried.append(f"{y}:{r.status_code}")
+                if r.ok:
+                    links = linkage_links(r.text)
+            except Exception as e:  # noqa: BLE001
+                tried.append(f"{y}:{type(e).__name__}")
         if not links:
-            raise RuntimeError("no hospital linkage file found on the AHRQ Compendium page")
+            raise RuntimeError(f"no hospital linkage file found on the AHRQ Compendium pages ({', '.join(tried)})")
         y = max(links)
         r = self.get(links[y])
         return [RawFile(dataset=f"linkage-{y}", data=r.content, ext=links[y].rsplit(".", 1)[-1], url=links[y])]
