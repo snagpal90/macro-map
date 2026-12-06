@@ -500,6 +500,38 @@ metrics:
     status: live
     config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
 
+  # ---- Healthcare (medical office demand) ----
+  hc_hospitals:
+    name: Acute care hospitals
+    description: "Active Medicare-certified short-term acute care and critical access hospitals (CMS Provider of Services file). One snapshot a year plus the newest quarter."
+    unit: count
+    source: cms_pos
+    role: driver
+    frequency: quarterly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  hc_hospital_beds:
+    name: Acute care hospital beds
+    description: "Total beds at active short-term acute care and critical access hospitals (CMS Provider of Services file)."
+    unit: count
+    source: cms_pos
+    role: driver
+    frequency: quarterly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  hc_asc_count:
+    name: Ambulatory surgery centers
+    description: "Active Medicare-certified ambulatory surgical centers, outpatient surgery sites that often sit in or near medical office buildings (CMS Provider of Services file)."
+    unit: count
+    source: cms_pos
+    role: driver
+    frequency: quarterly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+
   # ---- People & households (Census ACS 5-year) ----
   acs_pop:
     name: Population (ACS)

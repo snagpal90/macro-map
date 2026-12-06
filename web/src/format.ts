@@ -81,6 +81,7 @@ export function groupOf(m: Metric): string {
   if (/^(defense_|dod_)/.test(m.metric_id)) return "Defense industrial";
   if (/^(power_|dc_|ix_|isoq_|grid_)/.test(m.metric_id)) return "Power & data centers";
   if (/^(freight|trade|air_cargo)_/.test(m.metric_id)) return "Freight & logistics";
+  if (/^hc_/.test(m.metric_id)) return "Healthcare";
   if (/(_to_income|^acs_median_(hh_income|gross_rent|home_value)|_per_permit_)/.test(m.metric_id)) return "Affordability & supply";
   if (/^acs_/.test(m.metric_id)) return "People & households";
   if (/^irs_|^pop_net/.test(m.metric_id)) return "Migration";
