@@ -45,6 +45,9 @@ def main() -> None:
     http = requests.Session()
     http.headers["User-Agent"] = USER_AGENT
     year = a.year or geo.newest_year(http)
+    if not a.year and get_zip(http, geo.BASE.format(y=year) + geo.NATIONAL["state"].format(y=year), tries=2) is None:
+        print(f"::warning::{year} boundary files aren't downloadable yet; using {year - 1}")
+        year -= 1
     files = {level: [fname.format(y=year)] for level, fname in geo.NATIONAL.items()}
     files["tract"] = [geo.TRACT.format(y=year, st=st) for st in geo.STATE_FIPS]   # one file per state
     for level, names in files.items():

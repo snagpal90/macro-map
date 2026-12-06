@@ -39,8 +39,11 @@ def _download(http: requests.Session, url: str) -> bytes | None:
 
 def newest_year(http: requests.Session) -> int:
     for y in range(date.today().year, date.today().year - 4, -1):
-        r = http.head(BASE.format(y=y) + NATIONAL["state"].format(y=y), timeout=60)
-        if r.status_code == 200:
+        r = http.head(BASE.format(y=y) + NATIONAL["state"].format(y=y), timeout=60, allow_redirects=True)
+        kind = r.headers.get("Content-Type", "")
+        size = int(r.headers.get("Content-Length") or 0)
+        # Census can answer 200 with an HTML page for a year that isn't posted yet; only a real zip counts
+        if r.status_code == 200 and "html" not in kind and size > 100_000:
             return y
     raise RuntimeError("No recent cartographic boundary files found")
 
