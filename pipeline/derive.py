@@ -140,6 +140,7 @@ COMPUTE = {
     "rent_to_income_pct": lambda c: ratio(c, "acs_median_gross_rent", "acs_median_hh_income", 1200, 1),
     "value_to_income": lambda c: ratio(c, "acs_median_home_value", "acs_median_hh_income", 1, 2),
     "zhvi_to_income": lambda c: ratio(c, "zhvi", "acs_median_hh_income", 1, 2, num_need=6),
+    "nh_occupancy_pct": lambda c: ratio(c, "nh_residents", "nh_beds", 100, 1),
 }
 
 

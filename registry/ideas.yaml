@@ -186,7 +186,7 @@ ideas:
       physician counts by specialty and ZIP, HRSA shortage areas. All free downloads, no signup.
   senior_housing:
     title: Senior housing demand and supply
-    status: idea
+    status: in_progress
     category: Healthcare & senior housing
     notes: >-
       Queued after healthcare. ACS 75+ and 80+ population and income (to tracts), health insurance coverage by

@@ -40,6 +40,8 @@ SHARES: dict[str, tuple[str, str, int]] = {
     "acs_under18_pct": ("B01001", rf"Total!!{SEX}!!(Under 5 years|5 to 9 years|10 to 14 years|15 to 17 years)", 8),
     "acs_age_25_44_pct": ("B01001", rf"Total!!{SEX}!!(25 to 29|30 to 34|35 to 39|40 to 44) years", 8),
     "acs_age_65plus_pct": ("B01001", rf"Total!!{SEX}!!(65 and 66 years|67 to 69 years|70 to 74 years|75 to 79 years|80 to 84 years|85 years and over)", 12),
+    "acs_age_75plus_pct": ("B01001", rf"Total!!{SEX}!!(75 to 79 years|80 to 84 years|85 years and over)", 6),
+    "acs_age_85plus_pct": ("B01001", rf"Total!!{SEX}!!85 years and over", 2),
     "acs_hh_income_under35k_pct": ("B19001", r"Total!!(Less than \$10,000|\$10,000 to \$14,999|\$15,000 to \$19,999|\$20,000 to \$24,999|\$25,000 to \$29,999|\$30,000 to \$34,999)", 6),
     "acs_hh_income_100k_plus_pct": ("B19001", r"Total!!(\$100,000 to \$124,999|\$125,000 to \$149,999|\$150,000 to \$199,999|\$200,000 or more)", 4),
     "acs_hh_income_200k_plus_pct": ("B19001", r"Total!!\$200,000 or more", 1),

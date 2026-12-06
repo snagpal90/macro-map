@@ -532,6 +532,39 @@ metrics:
     status: live
     config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
 
+  # ---- Senior housing ----
+  nh_beds:
+    name: Nursing home beds
+    description: "Medicare/Medicaid-certified nursing home beds (CMS Care Compare, refreshed monthly; history starts with Overlay's first load)."
+    unit: count
+    source: cms_nursing_homes
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  nh_residents:
+    name: Nursing home residents (daily average)
+    description: "Average number of residents per day in certified nursing homes (CMS Care Compare)."
+    unit: count
+    source: cms_nursing_homes
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  nh_occupancy_pct:
+    name: Nursing home occupancy
+    description: "Average daily residents divided by certified beds, in percent (CMS Care Compare)."
+    unit: percent
+    source: overlay
+    role: driver
+    frequency: annual
+    levels: [state, cbsa, county]
+    growth: diff
+    status: live
+    config: {compute: nh_occupancy_pct}
+
   # ---- People & households (Census ACS 5-year) ----
   acs_pop:
     name: Population (ACS)
@@ -595,6 +628,26 @@ metrics:
   acs_age_65plus_pct:
     name: Age 65+, share of residents
     description: "ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county, tract]
+    growth: diff
+    status: live
+  acs_age_75plus_pct:
+    name: Age 75+, share of residents
+    description: "Residents 75 and older as a share of all residents; the core age group for senior housing demand. ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county, tract]
+    growth: diff
+    status: live
+  acs_age_85plus_pct:
+    name: Age 85+, share of residents
+    description: "Residents 85 and older as a share of all residents; the typical age of assisted living and memory care residents. ACS 5-year estimate."
     unit: percent
     source: census_acs5
     role: context

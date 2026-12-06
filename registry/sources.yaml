@@ -156,6 +156,13 @@ sources:
     homepage: https://www.ahrq.gov/chsp/data-resources/compendium.html
     schedule: weekly
     lag: "Yearly; each edition describes systems about two years earlier"
+  cms_nursing_homes:
+    name: CMS Care Compare nursing home provider information
+    agency: Centers for Medicare & Medicaid Services
+    homepage: https://data.cms.gov/provider-data/dataset/4pq5-n9py
+    schedule: weekly
+    lag: "Refreshed monthly"
+    stale_after_days: 120
   faa_cargo:
     name: FAA all-cargo landed weight by airport
     agency: Federal Aviation Administration

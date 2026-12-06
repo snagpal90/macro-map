@@ -67,3 +67,18 @@ def test_hospitals_systems_and_mm_health(conn):
     assert h["hospitals"] == 2 and h["beds"] == 1006
     assert h["systems"][0]["name"] == "Cedars-Sinai Health System" and h["systems"][1]["independent"] is True
     assert h["largest"][0]["name"] == "Cedars-Sinai Medical Center"
+
+
+def test_nursing_home_columns_and_period():
+    import json
+
+    from pipeline import registry
+    from pipeline.loaders.base import RawFile
+    from pipeline.loaders.cms_nursing_homes import CmsNursingHomesLoader, pick
+    assert pick(["Number of Certified Beds", "x"], "number_of_certified_beds") == "Number of Certified Beds"
+    rows = [{"cms_certification_number_ccn": "015009", "number_of_certified_beds": "100",
+             "average_number_of_residents_per_day": "80.5", "latitude": "33.5", "longitude": "-86.8",
+             "processing_date": "2026-11-01"}]
+    p = CmsNursingHomesLoader(registry.load().metrics_for("cms_nursing_homes")).parse(
+        RawFile("provider-info", json.dumps(rows).encode(), "json"))
+    assert p.notes == {"homes": 1, "placed": 0, "beds": 100, "period": "2026-11-01"}

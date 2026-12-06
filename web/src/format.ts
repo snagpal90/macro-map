@@ -81,7 +81,7 @@ export function groupOf(m: Metric): string {
   if (/^(defense_|dod_)/.test(m.metric_id)) return "Defense industrial";
   if (/^(power_|dc_|ix_|isoq_|grid_)/.test(m.metric_id)) return "Power & data centers";
   if (/^(freight|trade|air_cargo)_/.test(m.metric_id)) return "Freight & logistics";
-  if (/^hc_/.test(m.metric_id)) return "Healthcare";
+  if (/^(hc|nh)_/.test(m.metric_id)) return "Healthcare & senior housing";
   if (/(_to_income|^acs_median_(hh_income|gross_rent|home_value)|_per_permit_)/.test(m.metric_id)) return "Affordability & supply";
   if (/^acs_/.test(m.metric_id)) return "People & households";
   if (/^irs_|^pop_net/.test(m.metric_id)) return "Migration";
@@ -93,6 +93,7 @@ export function groupOf(m: Metric): string {
 export const CALC: Record<string, string> = {
   residents_per_permit_5y: "Population change over 5 years to July (Census population estimates) ÷ housing units permitted over the 5 calendar years ending that year (Census building permits). Places with under 50 permits are left blank.",
   jobs_per_permit_5y: "Change in jobs over 5 years, annual average (BLS QCEW) ÷ housing units permitted over the same 5 years (Census building permits). Places with under 50 permits are left blank.",
+  nh_occupancy_pct: "Average daily nursing home residents ÷ certified beds, both from CMS Care Compare, averaged over the year, as a percent.",
   rent_to_income_pct: "Median gross rent × 12 ÷ median household income, both from the same Census ACS 5-year estimate, as a percent.",
   value_to_income: "Median home value ÷ median household income, both from the same Census ACS 5-year estimate.",
   zhvi_to_income: "Zillow Home Value Index (ZHVI) ÷ median household income (Census ACS 5-year) for the same year.",

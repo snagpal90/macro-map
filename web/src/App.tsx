@@ -452,7 +452,7 @@ function Main({ email }: { email: string | null }) {
             <div className="title-select-wrap">
               <span className="title-text">{metric?.name ?? "Choose a layer"}</span>
               <select className="title-select" value={metric?.metric_id ?? ""} onChange={(e) => setMetricId(e.target.value)} aria-label="Layer">
-                {["Momentum (monthly & weekly)", "Credit & distress", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "People & households", "Freight & logistics", "Healthcare", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"].map((grp) => {
+                {["Momentum (monthly & weekly)", "Credit & distress", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "People & households", "Freight & logistics", "Healthcare & senior housing", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"].map((grp) => {
                   const ms = mapMetrics.filter((m) => groupOf(m) === grp);
                   return ms.length ? (
                     <optgroup key={grp} label={grp}>
