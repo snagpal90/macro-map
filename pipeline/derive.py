@@ -47,9 +47,15 @@ def run(conn) -> dict:
         cur.execute("select core.ensure_membership()")
         out["_membership_rows"] = cur.fetchone()[0]
     conn.commit()
+    with conn.cursor() as cur:
+        cur.execute("select core.changed_sources()")
+        changed = set(cur.fetchone()[0] or [])
     for m in reg.metrics.values():
         targets = (m.config or {}).get("aggregate_to") or []
         if m.status != "live" or not targets:
+            continue
+        if m.source not in changed:   # nothing new from this source since the last run: totals can't have changed
+            out[m.metric_id] = "unchanged"
             continue
         frames = []
         for level in targets:
@@ -76,7 +82,7 @@ def run(conn) -> dict:
     out.update(compute(conn, reg))
     with conn.cursor() as cur:
         cur.execute("select core.refresh_coverage()")
-        out["_coverage_rows"] = cur.fetchone()[0]
+        out["_coverage_layers_refreshed"] = cur.fetchone()[0]
     conn.commit()
     return out
 

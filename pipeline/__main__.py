@@ -131,13 +131,15 @@ def main(argv=None) -> int:
             cur.execute("select method, count(*), count(distinct to_geo) from core.geo_crosswalk group by 1")
             for method, n, metros in cur.fetchall():
                 print(f"  crosswalk {method}: {n:,} county links into {metros:,} metros")
-            cur.execute("""select m.metric_id, g.level, count(*) from core.observation o join core.metric m using (metric_key)
-                           join core.geography g using (geo_key) where g.level = 'cbsa' group by 1, 2 order by 1""")
-            print("  metro values by layer:", ", ".join(f"{r[0]}={r[2]:,}" for r in cur.fetchall()))
-            cur.execute("""select m.metric_id, count(*), min(period), max(period), count(distinct geo_key)
-                           from core.observation o join core.metric m using (metric_key) group by 1 order by 1""")
+            # from the small coverage table, not the value store: whole-table scans here slowed the app
+            cur.execute("""select m.metric_id, sum(c.places) from core.metric_coverage c join core.metric m using (metric_key)
+                           where c.level = 'cbsa' group by 1 order by 1""")
+            print("  metro values by layer:", ", ".join(f"{r[0]}={r[1]:,}" for r in cur.fetchall()))
+            cur.execute("""select m.metric_id, sum(c.places), min(c.period), max(c.period),
+                                  string_agg(distinct c.level, ',')
+                           from core.metric_coverage c join core.metric m using (metric_key) group by 1 order by 1""")
             for r in cur.fetchall():
-                print(f"  {r[0]}: {r[1]:,} values, {r[2]} to {r[3]}, {r[4]:,} places")
+                print(f"  {r[0]}: {r[1]:,} values, {r[2]} to {r[3]}, levels {r[4]}")
             cur.execute("""select geo_id, name, rank, round(annual_rate_pct::numeric, 2), percentile
                            from core.growth_rank('pop_total', 'state', date '2020-07-01', date '2025-07-01')
                            order by rank limit 10""")
