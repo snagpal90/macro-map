@@ -11,6 +11,7 @@ County values sum to metro, state and US totals in the nightly derive step.
 from __future__ import annotations
 
 import io
+import json
 import re
 from datetime import date
 
@@ -21,6 +22,7 @@ from .base import Loader, Parsed, RawFile, empty_geos
 
 CATALOG = "https://data.cms.gov/data.json"
 TITLE = "Provider of Services File - Hospital & Non-Hospital Facilities"
+DATASET_ID = "8ba0f9b4-9493-4aa0-9f82-44ea9468d1b5"   # data.cms.gov id of the POS hospital & non-hospital dataset
 FIRST_YEAR = 2015
 HOSPITAL, ASC = "01", "15"
 ACUTE_SUBTYPES = {"01", "11"}   # short term, critical access
@@ -39,12 +41,14 @@ def pick_files(catalog: dict, first_year: int = FIRST_YEAR) -> dict[date, str]:
     """Snapshot month -> CSV URL: the newest file of each year, plus the newest overall."""
     key = lambda t: re.sub(r"[^a-z]", "", str(t).lower().replace("&amp;", "&"))  # noqa: E731
     want = key(TITLE)
-    found = [d for d in catalog.get("dataset", []) if key(d.get("title", "")).startswith(want)]
+    found = [d for d in catalog.get("dataset", []) if DATASET_ID in json.dumps(d)]
+    if not found:
+        found = [d for d in catalog.get("dataset", []) if key(d.get("title", "")).startswith(want)]
     if not found:   # looser: any POS dataset about hospitals
         found = [d for d in catalog.get("dataset", [])
                  if "providerofservices" in key(d.get("title", "")) and "hospital" in key(d.get("title", ""))]
     if not found:
-        titles = [d.get("title") for d in catalog.get("dataset", []) if "provider" in str(d.get("title", "")).lower()]
+        titles = [d.get("title") for d in catalog.get("dataset", []) if "services" in str(d.get("title", "")).lower()]
         raise RuntimeError(f"POS dataset not in the CMS catalog; provider titles seen: {titles[:10]}")
     files: dict[date, str] = {}
     for dist in [x for d in found for x in d.get("distribution", [])]:
