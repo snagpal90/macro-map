@@ -59,7 +59,12 @@ def connect() -> psycopg.Connection:
     problem = describe_url_problem(url)
     if problem:
         raise SystemExit(f"DATABASE_URL looks wrong: {problem}")
-    return psycopg.connect(url)
+    conn = psycopg.connect(url)
+    with conn.cursor() as cur:
+        # the pipeline is a batch job: no per-statement time limit (the app's own requests keep theirs)
+        cur.execute("set statement_timeout = 0")
+    conn.commit()
+    return conn
 
 
 def migrate(conn) -> list[str]:
