@@ -83,3 +83,6 @@ export function groupOf(m: Metric): string {
   if (/^nri_/.test(m.metric_id)) return "Climate & hazard risk";
   return m.role === "driver" ? "Drivers" : m.role === "outcome" ? "Housing outcomes" : "Context";
 }
+
+/** Layers built by Overlay itself (combined or parsed from raw filings), not available as a ready-made series elsewhere. */
+export const isExclusive = (metricId: string) => /^(bk_|cmbs_|grid_|residents_per_permit|jobs_per_permit)/.test(metricId);

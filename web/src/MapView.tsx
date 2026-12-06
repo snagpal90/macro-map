@@ -13,8 +13,18 @@ const DARK = "https://tiles.openfreemap.org/styles/dark";
 const blank = (dark: boolean): StyleSpecification => ({
   version: 8,
   sources: {},
-  layers: [{ id: "bg", type: "background", paint: { "background-color": dark ? "#15171c" : "#f4f4f2" } }],
+  layers: [{ id: "bg", type: "background", paint: { "background-color": dark ? "#0b0e13" : "#f6f2ea" } }],
 });
+// Warm the light basemap (paper tone) and deepen the dark one so they match the app's two looks
+function tint(m: MLMap, dark: boolean) {
+  for (const l of m.getStyle().layers ?? []) {
+    try {
+      if (l.type === "background") m.setPaintProperty(l.id, "background-color", dark ? "#0b0e13" : "#f3eee4");
+      else if (l.type === "fill" && /water|ocean|lake/.test(l.id)) m.setPaintProperty(l.id, "fill-color", dark ? "#080a0e" : "#e3e6e1");
+      else if (!dark && l.type === "fill" && /landcover|landuse|park|wood|grass/.test(l.id)) m.setPaintProperty(l.id, "fill-opacity", 0.25);
+    } catch { /* layer without that paint property */ }
+  }
+}
 // Extrusion height for a place at the top of the scale, by level (meters; tuned so the US reads like a skyline)
 const HEIGHT: Record<string, number> = { state: 420000, cbsa: 260000, county: 160000, tract: 20000 };
 
@@ -160,7 +170,7 @@ export default function MapView(p: Props) {
     m.touchZoomRotate.disableRotation();
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     map.current = m;
-    m.on("style.load", () => addLayers(m));
+    m.on("style.load", () => { tint(m, props.current.dark); addLayers(m); });
 
     const b = p.boundaries;
     for (const l of b.levels) {

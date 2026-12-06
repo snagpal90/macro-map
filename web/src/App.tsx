@@ -7,11 +7,13 @@ import Ideas from "./Ideas";
 import Directory from "./Directory";
 import Distress from "./Distress";
 import HowItWorks from "./HowItWorks";
+import StartHere, { START_VIEWS, type StartView } from "./StartHere";
+import Ask from "./Ask";
 import Login, { ChangePassword } from "./Login";
 import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
-import { binOf, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
-import { fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
+import { binOf, DARK_THEME, DEFAULT_THEME, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
+import { isExclusive, fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
 import type { BBox, FlowRow, FlowsInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
 
 const api = DEMO ? demoApi : liveApi;
@@ -20,6 +22,8 @@ const boundaries = DEMO ? demoBoundaries : liveBoundaries;
 type GeoChoice = "auto" | Level;
 type Mode = "level" | "growth";
 type Tab = "map" | "rankings" | "distress" | "ideas" | "data" | "how";
+
+const START_IDS: Record<string, string> = Object.fromEntries(START_VIEWS.map((v) => [v.id, v.metric]));
 
 const PREFS: Record<Level, Level[]> = {
   nation: ["state"],
@@ -72,15 +76,21 @@ function Main({ email }: { email: string | null }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [menu, setMenu] = useState(false);
-  const [themeId, setThemeId] = useState(() => localStorage.getItem("overlay.theme") ?? "orchid");
-  const theme = themeOf(themeId);
-  useEffect(() => localStorage.setItem("overlay.theme", themeId), [themeId]);
+  const [themeId, setThemeId] = useState(() => localStorage.getItem("overlay.theme.v2") ?? DEFAULT_THEME);
+  useEffect(() => localStorage.setItem("overlay.theme.v2", themeId), [themeId]);
   const [view, setView] = useState<{ threeD: boolean; dark: boolean; smooth: boolean; grid: boolean }>(() => {
     try { return { threeD: false, dark: false, smooth: false, grid: false, ...JSON.parse(localStorage.getItem("overlay.view") ?? "{}") }; }
     catch { return { threeD: false, dark: false, smooth: false }; }
   });
   useEffect(() => localStorage.setItem("overlay.view", JSON.stringify(view)), [view]);
   const toggle = (k: "threeD" | "dark" | "smooth" | "grid") => setView((v) => ({ ...v, [k]: !v[k] }));
+  const theme = view.dark ? DARK_THEME : themeOf(themeId);
+  const [startOpen, setStartOpen] = useState(() => localStorage.getItem("overlay.start") !== "closed");
+  useEffect(() => localStorage.setItem("overlay.start", startOpen ? "open" : "closed"), [startOpen]);
+  const [startId, setStartId] = useState<string | null>(null);
+  const [askOpen, setAskOpen] = useState(false);
+  const [us, setUs] = useState<Place | null>(null);
+  useEffect(() => { api.place("nation:US").then(setUs).catch(() => setUs(null)); }, []);
   const [playing, setPlaying] = useState(false);
   const [pwForm, setPwForm] = useState(false);
   // Floating panels sit just below the top bar and controls; track their height
@@ -277,6 +287,18 @@ function Main({ email }: { email: string | null }) {
 
   const emptyBins = useMemo(() => new Map<string, number>(), []);
 
+  function pickStart(v: StartView) {
+    setStartId(v.id);
+    setMetricId(v.metric);
+    setMode(v.mode);
+    if (v.years != null) setYears(v.years);
+    setWin(null);
+    setPeriod(null);
+    setGeo(v.geo);
+    setTab("map");
+  }
+  useEffect(() => { if (startId && START_IDS[startId] !== metricId) setStartId(null); }, [metricId, startId]);
+
   function selectPlace(geoId: string) {
     setSelected(geoId);
   }
@@ -312,6 +334,35 @@ function Main({ email }: { email: string | null }) {
     return { name: hover.name, value: v != null ? fmtValue(v, metric.unit) : "No data", r };
   })();
 
+  // What the Ask box sends: the layer, window, where you are, the ranked list, and the selected place's latest values vs the US
+  const askLabel = [metric?.name, place?.name ?? (level ? LEVEL_NAMES[level].toLowerCase() : null), growthMode && window_ ? `${fmtPeriod(window_[0], metric?.frequency ?? "annual")} to ${fmtPeriod(window_[1], metric?.frequency ?? "annual")}` : period_ ? fmtPeriod(period_, metric?.frequency ?? "annual") : null].filter(Boolean).join(" · ");
+  const askSuggestions = place
+    ? [`How does ${place.name.split(",")[0]} compare with the US on this layer?`, `What changed most in ${place.name.split(",")[0]} recently?`, "What does this layer measure, exactly?"]
+    : ["Which places lead and lag on this layer?", "What does this layer measure, exactly?", "How fresh is this data?"];
+  const askContext = () => {
+    const latest = (p: Place | null) => p && metrics ? Object.fromEntries(metrics.flatMap((m) => {
+      const pts = p.series[m.metric_id];
+      if (!pts?.length) return [];
+      const l = pts[pts.length - 1];
+      const prev = pts.length > 1 ? pts[pts.length - 2] : null;
+      return [[m.name, { latest: l[1], as_of: l[0], previous: prev ? prev[1] : null, previous_as_of: prev ? prev[0] : null, unit: m.unit, source: m.source }]];
+    })) : null;
+    const ranked = (rows ?? []).slice().sort((a, b) => a.rank - b.rank);
+    const brief = (r: GrowthRow | FlowRow) => "annual_rate_pct" in r
+      ? { place: r.name, rank: r.rank, of: r.places_ranked, annual_rate_pct: +r.annual_rate_pct.toFixed(2), start: r.start_value, end: r.end_value }
+      : { place: r.name, rank: r.rank, of: r.places_ranked, total: r.total, per_1k: r.per_1k };
+    return {
+      layer: metric && { name: metric.name, description: metric.description, unit: metric.unit, source: metric.source, frequency: metric.frequency,
+        view: growthMode ? (metric.growth === "none" ? "total over window" : "annual growth rate over window, ranked") : "level in one period",
+        geography: level ? LEVEL_NAMES[level] : null, window: growthMode ? window_ : null, period: growthMode ? null : period_,
+        latest_period_available: last, overlay_exclusive: isExclusive(metric.metric_id) },
+      ranking: ranked.length ? { top: ranked.slice(0, 15).map(brief), bottom: ranked.slice(-10).map(brief), places_ranked: ranked.length } : null,
+      selected_place: place ? { name: place.name, level: place.level, rank_on_this_layer: selRank, latest_values: latest(place) } : null,
+      united_states: latest(us),
+      all_layers: (metrics ?? []).map((m) => m.name),
+    };
+  };
+
   if (err && !metrics) return <div className="login"><div className="error">Couldn't load data: {err}</div></div>;
 
   return (
@@ -341,6 +392,9 @@ function Main({ email }: { email: string | null }) {
                 </ul>
               )}
             </div>
+            <button className={"askbtn" + (askOpen ? " on" : "")} onClick={() => setAskOpen((x) => !x)} title="Ask a question about the data on screen">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l1.6 4.1 4.4.4-3.4 2.8 1.1 4.3L8 10.8 4.3 13.1l1.1-4.3L2 6l4.4-.4z" /></svg>Ask
+            </button>
             <div className="account">
               <button className="avatar" onClick={() => setMenu((x) => !x)} aria-label="Account">{(email ?? "?").slice(0, 1).toUpperCase()}</button>
               {menu && (
@@ -366,6 +420,7 @@ function Main({ email }: { email: string | null }) {
 
         <section className={"bar layercard" + (tab === "ideas" || tab === "data" || tab === "distress" || tab === "how" ? " hidden" : "")}>
           <div className="layer-head">
+            {metric && <div className="eyebrow layer-eyebrow">{groupOf(metric)}{isExclusive(metric.metric_id) && <span className="excl">Overlay exclusive</span>}</div>}
             <div className="title-select-wrap">
               <span className="title-text">{metric?.name ?? "Choose a layer"}</span>
               <select className="title-select" value={metric?.metric_id ?? ""} onChange={(e) => setMetricId(e.target.value)} aria-label="Layer">
@@ -385,7 +440,7 @@ function Main({ email }: { email: string | null }) {
                 {growthMode
                   ? metric.growth === "none" ? `Total over the window, ${perCapLabel(metric).toLowerCase()}` : metric.growth === "diff" ? "Change over the window, ranked" : "Annual growth, ranked by percentile"
                   : "Level in the selected period"}
-                {" · "}{metric.source}
+                <div className="layer-src"><b>{metric.source}</b>{last ? <> · through {fmtPeriod(last, metric.frequency)}</> : null}{level ? <> · {LEVEL_NAMES[level].toLowerCase()}</> : null}</div>
               </div>
             )}
           </div>
@@ -432,6 +487,9 @@ function Main({ email }: { email: string | null }) {
             ) : null}
           </div>
         </section>
+        {tab === "map" && !selected && metrics && (
+          <StartHere metrics={mapMetrics} active={startId} open={startOpen} onToggle={() => setStartOpen((x) => !x)} onPick={pickStart} />
+        )}
       </div>
       <main className="stage">
         <div className="map-wrap">
@@ -528,9 +586,10 @@ function Main({ email }: { email: string | null }) {
         {tab === "how" && <HowItWorks api={api} />}
         {tab === "data" && <Directory api={api} onShow={(id) => { setMetricId(id); setTab("map"); }} />}
         </div>}
-        {(selected) && metrics && (
+        <Ask open={askOpen} onClose={() => setAskOpen(false)} contextLabel={askLabel} getContext={askContext} suggestions={askSuggestions} />
+        {(selected) && metrics && !askOpen && (
           <PlacePanel place={place} loading={placeLoading} metrics={metrics} current={metric?.metric_id ?? ""}
-            window={window_} rank={selRank} onClose={() => setSelected(null)} flows={flowsOn ? flows : null}
+            window={window_} rank={selRank} onClose={() => setSelected(null)} flows={flowsOn ? flows : null} us={us}
             onPickMetric={(id) => { setMetricId(id); setTab("map"); }} onOpenPlace={(g) => setSelected(g)} />
         )}
       </main>

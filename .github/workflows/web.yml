@@ -21,6 +21,8 @@ jobs:
       VITE_SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      # Server-side only (the Ask box). Copied into Cloudflare Pages secrets below; never put in browser code.
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -107,4 +109,8 @@ jobs:
           export CLOUDFLARE_API_TOKEN="$tok"
           export CLOUDFLARE_ACCOUNT_ID="$(printf %s "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')"
           npx --yes wrangler@4 pages project create macro-map --production-branch main 2>/dev/null || true
+          # Secrets for the Ask box function. Set before deploying so the new deployment picks them up.
+          put() { printf %s "$2" | tr -d '[:space:]' | npx --yes wrangler@4 pages secret put "$1" --project-name macro-map >/dev/null && echo "Set Pages secret $1"; }
+          if [ -n "$VITE_SUPABASE_KEY" ]; then put SUPABASE_PUBLISHABLE_KEY "$VITE_SUPABASE_KEY" || echo "::warning::Could not set SUPABASE_PUBLISHABLE_KEY"; fi
+          if [ -n "$ANTHROPIC_API_KEY" ]; then put ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY" || echo "::warning::Could not set ANTHROPIC_API_KEY"; else echo "::notice::ANTHROPIC_API_KEY not set; the Ask box will say it isn't switched on."; fi
           npx --yes wrangler@4 pages deploy dist --project-name macro-map --branch main --commit-dirty=true

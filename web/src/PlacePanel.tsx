@@ -1,5 +1,5 @@
 import Chart from "./Chart";
-import { fmtGrowth, fmtPeriod, fmtValue, LEVEL_SINGULAR, ordinal } from "./format";
+import { fmtGrowth, fmtPeriod, fmtValue, isExclusive, LEVEL_SINGULAR, ordinal } from "./format";
 import type { FlowsInfo, Metric, Place } from "./types";
 
 interface Props {
@@ -13,6 +13,8 @@ interface Props {
   onPickMetric: (id: string) => void;
   onOpenPlace: (geoId: string) => void;
   flows?: FlowsInfo | null;
+  /** The nation, for "vs US" comparisons */
+  us?: Place | null;
 }
 
 function nearest(points: [string, number][], date: string) {
@@ -58,12 +60,21 @@ function Spark({ pts }: { pts: [string, number][] }) {
 const ROLE_TITLES: Record<string, string> = { outcome: "Housing", driver: "Drivers", context: "Context" };
 const sideClass = (s: number) => (s > 0 ? "up" : s < 0 ? "down" : "");
 
-export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows }: Props) {
+export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows, us }: Props) {
   if (!place && !loading) return null;
   const cur = metrics.find((m) => m.metric_id === current);
   const curPts = cur && place ? place.series[cur.metric_id] : undefined;
   const curLast = curPts?.[curPts.length - 1];
   const curCh = cur && curPts ? windowChange(curPts, cur, window) : null;
+  const isUS = place?.level === "nation";
+  const usOf = (m: Metric) => {
+    if (isUS || !us) return null;
+    const pts = us.series[m.metric_id];
+    if (!pts?.length) return null;
+    const ch = windowChange(pts, m, window);
+    return { last: pts[pts.length - 1], ch };
+  };
+  const curUs = cur ? usOf(cur) : null;
   const groups = ["outcome", "driver", "context"].map((r) => ({
     role: r,
     items: metrics.filter((m) => m.role === r && m.metric_id !== current && (place?.series[m.metric_id]?.length ?? 0) > 0),
@@ -90,11 +101,13 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
 
       {place && cur && curPts && curLast && (
         <div className="hero">
-          <div className="hero-label">{cur.name} · {fmtPeriod(curLast[0], cur.frequency)}</div>
+          <div className="hero-label">{cur.name}{isExclusive(cur.metric_id) && <> <span className="excl">Overlay exclusive</span></>}</div>
+          <div className="hero-src">{cur.source} · {fmtPeriod(curLast[0], cur.frequency)}</div>
           <div className="hero-value">{fmtValue(curLast[1], cur.unit)}</div>
           <div className="hero-meta">
             {curCh && <span className={"pill " + sideClass(curCh[1])}>{curCh[1] > 0 ? "▲" : curCh[1] < 0 ? "▼" : ""} {curCh[0]}</span>}
             {rank && <span className="pill">{ordinal(rank.rank)} of {rank.of} · {Math.round(rank.percentile)}th pct</span>}
+            {curUs && <span className="pill quiet">US {curUs.ch ? curUs.ch[0] : fmtValue(curUs.last[1], cur.unit, true)}</span>}
           </div>
           <Chart points={curPts} metric={cur} window={window} />
         </div>
@@ -136,17 +149,19 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
               const pts = place.series[m.metric_id];
               const last = pts[pts.length - 1];
               const ch = windowChange(pts, m, window);
+              const u = usOf(m);
               return (
                 <li key={m.metric_id}>
                   <button className="watch-row" onClick={() => onPickMetric(m.metric_id)} title="Show on the map">
                     <div>
-                      <div className="watch-name">{m.name}</div>
-                      <div className="watch-sub">{fmtPeriod(last[0], m.frequency)}</div>
+                      <div className="watch-name">{m.name}{isExclusive(m.metric_id) && <> <span className="excl">Overlay exclusive</span></>}</div>
+                      <div className="watch-sub">{m.source} · {fmtPeriod(last[0], m.frequency)}</div>
                     </div>
                     <Spark pts={pts} />
                     <div>
                       <div className="watch-val">{fmtValue(last[1], m.unit, true)}</div>
                       {ch && <div className={"watch-ch " + sideClass(ch[1])}>{ch[0]}</div>}
+                      {u && <div className="watch-us">US {u.ch ? u.ch[0] : fmtValue(u.last[1], m.unit, true)}</div>}
                     </div>
                   </button>
                 </li>

@@ -7,3 +7,7 @@ compatibility_date = "2026-11-01"
 [[r2_buckets]]
 binding = "TILES"
 bucket_name = "macro-map-raw"
+
+# Used by functions/api/ask.ts to check the signed-in user. Keys (ANTHROPIC_API_KEY, SUPABASE_PUBLISHABLE_KEY) are Pages secrets set by web.yml.
+[vars]
+SUPABASE_URL = "https://hodcpdbyzhwyzyrqtows.supabase.co"
