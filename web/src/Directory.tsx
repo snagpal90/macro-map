@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Api, DirEntry, Level, Metric, Release } from "./types";
-import { fmtPeriod, groupOf, LEVEL_NAMES } from "./format";
+import { CALC, CALC_TIP, fmtPeriod, groupOf, isOverlayCalc, LEVEL_NAMES } from "./format";
 import WhatsNew from "./WhatsNew";
 
 const GROUPS = ["Momentum (monthly & weekly)", "Credit & distress", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"];
@@ -76,7 +76,7 @@ export default function Directory({ api, onShow }: { api: Api; onShow: (metricId
                     <article key={r.metric_id} className="dir-card">
                       <div className="dir-head">
                         <div>
-                          <div className="dir-name">{r.name}{r.check_needed && <span className="tag failed check" title={`Newest data is older than expected (${r.stale_after_days} days). The source may have moved its files; the nightly job flags this.`}>Check needed</span>}</div>
+                          <div className="dir-name">{r.name}{isOverlayCalc(r.metric_id) && <span className="excl" title={CALC_TIP}>Overlay Calc</span>}{r.check_needed && <span className="tag failed check" title={`Newest data is older than expected (${r.stale_after_days} days). The source may have moved its files; the nightly job flags this.`}>Check needed</span>}</div>
                           <div className="dir-src">
                             {r.source_url ? <a href={r.source_url} target="_blank" rel="noreferrer">{r.source} ↗</a> : r.source}
                             {r.agency && r.agency !== r.source ? <span className="muted"> · {r.agency}</span> : null}
@@ -85,6 +85,7 @@ export default function Directory({ api, onShow }: { api: Api; onShow: (metricId
                         {levels.length > 0 && <button className="btn small-btn" onClick={() => onShow(r.metric_id)}>Show on map</button>}
                       </div>
                       {r.description && <p className="dir-desc">{r.description}</p>}
+                      {CALC[r.metric_id] && <p className="dir-desc dir-calc"><b>How it's calculated:</b> {CALC[r.metric_id]}</p>}
                       <dl className="dir-facts">
                         <div><dt>Geography</dt><dd>{levels.length ? levels.map((l) => LEVEL_NAMES[l]).join(", ") : "Not loaded yet"}
                           {finest && cov[finest] ? <span className="muted"> ({cov[finest]!.places.toLocaleString()} {LEVEL_NAMES[finest].toLowerCase()})</span> : null}</dd></div>

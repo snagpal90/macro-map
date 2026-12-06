@@ -598,3 +598,7 @@ tbody tr:hover, .watch-row:hover { background: var(--fill); }
   .starthere { display: none; }
   .title-text, .title-select { font-size: 20px; }
 }
+.layer-calc { margin-top: 6px; font-size: 12px; line-height: 1.45; color: var(--ink-2); max-width: 640px; }
+.layer-calc b, .dir-calc b { color: var(--ink); font-weight: 600; }
+.dir-name .excl { margin-left: 8px; }
+.excl { cursor: help; }

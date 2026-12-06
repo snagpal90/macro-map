@@ -84,3 +84,25 @@ export function groupOf(m: Metric): string {
   if (/^nri_/.test(m.metric_id)) return "Climate & hazard risk";
   return m.role === "driver" ? "Drivers" : m.role === "outcome" ? "Housing outcomes" : "Context";
 }
+
+/** How each layer Overlay calculates itself is built, in plain English: inputs, their sources and the formula. */
+export const CALC: Record<string, string> = {
+  residents_per_permit_5y: "Population change over 5 years to July (Census population estimates) ÷ housing units permitted over the 5 calendar years ending that year (Census building permits). Places with under 50 permits are left blank.",
+  jobs_per_permit_5y: "Change in jobs over 5 years, annual average (BLS QCEW) ÷ housing units permitted over the same 5 years (Census building permits). Places with under 50 permits are left blank.",
+  rent_to_income_pct: "Median gross rent × 12 ÷ median household income, both from the same Census ACS 5-year estimate, as a percent.",
+  value_to_income: "Median home value ÷ median household income, both from the same Census ACS 5-year estimate.",
+  zhvi_to_income: "Zillow Home Value Index (ZHVI) ÷ median household income (Census ACS 5-year) for the same year.",
+  grid_hv_sub_km: "Straight-line distance from each county's center to the nearest 230 kV+ substation. Substations = points where 230 kV+ transmission lines end (HIFLD, Dec 2021), merged within ~500 m, plus ORNL's substation list.",
+  grid_ehv_sub_km: "Same as distance to a 230 kV+ substation, counting only 345 kV+ lines and substations (HIFLD, Dec 2021).",
+  grid_hv_subs: "Count of 230 kV+ substation points (line end points from HIFLD Dec 2021, merged within ~500 m, plus ORNL's list) inside each county; metros and states add up their counties.",
+  bk_business_12m: "Business bankruptcy cases filed in the 12 months to each quarter, read from the US Courts F-5A tables (by the debtor's county); metros and states add up their counties.",
+  bk_ch11_12m: "Chapter 11 cases filed in the 12 months to each quarter, read from the US Courts F-5A tables (by the debtor's county); metros and states add up their counties.",
+  bk_consumer_12m: "Non-business bankruptcy cases filed in the 12 months to each quarter, read from the US Courts F-5A tables (by the debtor's county); metros and states add up their counties.",
+  cmbs_balance_usd: "Sum of current loan balances from public CMBS loan-level filings (SEC Form ABS-EE, newest report per deal), placed by property address; a multi-property loan's balance is split evenly across its properties.",
+  cmbs_dq_pct: "Balance of loans 30+ days delinquent or past maturity and not paying off (CREFC status 1, 2, 3, 5, 6) ÷ total CMBS balance in the area, from SEC Form ABS-EE loan-level filings. Blank with fewer than 3 loans.",
+  cmbs_late_pct: "Balance of loans delinquent, in grace, under 30 days late, or matured and still paying (CREFC status 1-6, A, B) ÷ total CMBS balance in the area (SEC Form ABS-EE). Blank with fewer than 3 loans.",
+  cmbs_maturing_12m_pct: "Balance of loans with a maturity date in the next 12 months ÷ total CMBS balance in the area (SEC Form ABS-EE). Blank with fewer than 3 loans.",
+  cmbs_dscr: "Balance-weighted average of each loan's most recently reported NOI debt service coverage (SEC Form ABS-EE). Blank with fewer than 3 loans.",
+};
+export const isOverlayCalc = (metricId: string) => metricId in CALC;
+export const CALC_TIP = "Calculated by Overlay from public sources";

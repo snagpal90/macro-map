@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -19,6 +20,19 @@ from pipeline import geo  # noqa: E402
 from pipeline.loaders.base import USER_AGENT  # noqa: E402
 
 MINZOOM = {"state": 0, "cbsa": 2, "county": 3, "tract": 8}   # tracts only from metro-and-closer zoom
+
+
+def get_zip(http: requests.Session, url: str, tries: int = 5) -> bytes | None:
+    """Census sometimes answers with an HTML page instead of the zip when hit quickly; wait and retry."""
+    for i in range(tries):
+        try:
+            data = geo._download(http, url)
+        except requests.RequestException:
+            data = None
+        if data and data[:2] == b"PK":
+            return data
+        time.sleep(3 * (i + 1))
+    return None
 
 
 def main() -> None:
@@ -38,8 +52,11 @@ def main() -> None:
         with open(out / f"{level}.geojsonl", "w") as f:
             for fname in names:
                 url = geo.BASE.format(y=year) + fname
-                data = geo._download(http, url)
+                data = get_zip(http, url)
                 if data is None:
+                    if level == "tract":   # a missing state's tracts shouldn't block the whole map
+                        print(f"::warning::Could not download {url}; those tracts won't draw")
+                        continue
                     raise SystemExit(f"Could not download {url}")
                 rows = geo.to_rows(level, geo.read_zip(data), year)
                 for code, name, g in zip(rows["code"], rows["name"], rows.geometry):
