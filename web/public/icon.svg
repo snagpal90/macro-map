@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#0e3d7e"/>
-  <!-- three stacked map layers -->
-  <path d="M256 330 L416 362 L256 426 L96 362 Z" fill="#338ced" opacity="0.55"/>
-  <path d="M256 238 L416 286 L256 350 L96 286 Z" fill="#6aabf1" opacity="0.8"/>
-  <path d="M256 110 L416 190 L256 270 L96 190 Z" fill="#ffffff"/>
+  <rect width="512" height="512" rx="112" fill="#0f1a24"/>
+  <circle cx="206" cy="218" r="112" fill="#1f9e89" style="mix-blend-mode:screen"/>
+  <circle cx="306" cy="218" r="112" fill="#2f6fd0" style="mix-blend-mode:screen"/>
+  <circle cx="256" cy="304" r="112" fill="#c9862a" style="mix-blend-mode:screen"/>
 </svg>
