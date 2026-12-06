@@ -61,6 +61,9 @@ class CourtListenerCh11Loader(Loader):
     standalone = True   # writes cases, not map values
 
     def fetch(self) -> list[RawFile]:
+        if not self.api_key:
+            print("::warning::courtlistener: COURTLISTENER_TOKEN secret not set (the search API needs it); scanner skipped")
+            return []
         since = date.today() - timedelta(days=LOOKBACK_DAYS)
         params = {"type": "d", "q": f"chapter:11 AND dateFiled:[{since.isoformat()} TO *]", "order_by": "dateFiled desc"}
         headers = {"Authorization": f"Token {self.api_key}"} if self.api_key else {}

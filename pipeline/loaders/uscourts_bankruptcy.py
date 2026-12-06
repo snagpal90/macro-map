@@ -18,7 +18,8 @@ import pandas as pd
 from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 
-URLS = ["https://www.uscourts.gov/sites/default/files/document/bf_f5a_{md}.{y}{sfx}.pdf"]
+BASE = "https://www.uscourts.gov/sites/default/files/"
+FOLDERS = ["document/", "data_tables/"]   # plus upload-month folders like 2025-01/, tried per quarter
 SUFFIXES = ["", "_0", "_1"]
 QUARTER_ENDS = ["0331", "0630", "0930", "1231"]
 FIRST_YEAR = 2019
@@ -63,8 +64,10 @@ class UsCourtsBankruptcyLoader(Loader):
         out = []
         for q in want:
             md = f"{q.month:02d}{31 if q.month in (3, 12) else 30}"
-            for sfx in SUFFIXES:
-                url = URLS[0].format(md=md, y=q.year, sfx=sfx)
+            months = [date(q.year + (q.month + k > 12), (q.month + k - 1) % 12 + 1, 1) for k in (1, 2, 3)]
+            urls = [f"{BASE}{folder}bf_f5a_{md}.{q.year}{sfx}.pdf" for folder in FOLDERS + [f"{m:%Y-%m}/" for m in months]
+                    for sfx in SUFFIXES]
+            for url in urls:
                 try:
                     r = self.http.get(url, timeout=120, headers=BROWSER)
                 except Exception as e:  # noqa: BLE001
