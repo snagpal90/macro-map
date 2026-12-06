@@ -117,6 +117,16 @@ export interface FlowsInfo {
   total_out: number;
 }
 
+export interface TradeItem { code?: string; name: string; value: number; container?: number | null; air?: number | null }
+export interface TradeInfo {
+  geo_id: string;
+  period: string | null;
+  total: number;
+  ports: TradeItem[];
+  countries: TradeItem[];
+  products: TradeItem[];
+}
+
 export interface Api {
   demo: boolean;
   metrics(): Promise<Metric[]>;
@@ -131,6 +141,7 @@ export interface Api {
   deleteIdea(id: number): Promise<void>;
   directory(): Promise<DirEntry[]>;
   flows(geoId: string, year?: number): Promise<FlowsInfo>;
+  trade(geoId: string): Promise<TradeInfo>;
   bankruptcies(days: number, all: boolean): Promise<BankruptcyList>;
 }
 

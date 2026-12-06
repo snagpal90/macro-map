@@ -131,6 +131,13 @@ export const demoApi: Api = {
     return delay({ geo_id: g, year: 2023, years: [2021, 2022, 2023], from: top(1), to: top(-1), net,
       total_in: 52000, total_out: 47000 });
   },
+  trade: (g) => delay({
+    geo_id: g, period: "2026-09-01", total: 3.1e11,
+    ports: [{ name: "Los Angeles, CA", value: 1.6e11, container: 1.4e11, air: 0 }, { name: "Long Beach, CA", value: 1.1e11, container: 1.0e11, air: 0 },
+            { name: "Los Angeles International Airport, CA", value: 4.0e10, container: 0, air: 4.0e10 }],
+    countries: [["China", 1.1e11], ["Vietnam", 3.4e10], ["Japan", 2.9e10], ["South Korea", 2.4e10], ["Taiwan", 2.0e10]].map(([name, value]) => ({ name: name as string, value: value as number })),
+    products: [["Electrical machinery", 7.5e10], ["Machinery", 5.9e10], ["Vehicles", 2.8e10], ["Furniture", 1.5e10], ["Toys and games", 1.3e10]].map(([name, value]) => ({ name: name as string, value: value as number })),
+  }),
   bankruptcies: (days, all) => {
     const today = new Date();
     const d = (n: number) => new Date(today.getTime() - n * 864e5).toISOString().slice(0, 10);

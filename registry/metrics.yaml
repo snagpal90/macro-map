@@ -452,6 +452,43 @@ metrics:
     growth: diff
     status: live
 
+  trade_imports_12m_usd:
+    name: Imports through local ports (12 months)
+    description: "Value of goods imported through the ports of entry in this area over the last 12 months (seaports, airports, border crossings and inland customs ports), Census international trade data. Credited where goods clear customs, which is not always where they end up."
+    unit: usd
+    source: census_trade
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa]
+    status: live
+  trade_container_12m_usd:
+    name: Container imports through local ports (12 months)
+    description: "Value of goods that arrived by containerized vessel through this area's ports over the last 12 months (Census international trade data)."
+    unit: usd
+    source: census_trade
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa]
+    status: live
+  trade_air_12m_usd:
+    name: Air cargo imports through local ports (12 months)
+    description: "Value of goods that arrived by air through this area's ports over the last 12 months (Census international trade data)."
+    unit: usd
+    source: census_trade
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa]
+    status: live
+  trade_vessel_tons_12m:
+    name: Seaborne import tonnage (12 months)
+    description: "Shipping weight, in metric tons, of goods that arrived by vessel through this area's ports over the last 12 months (Census international trade data)."
+    unit: tons
+    source: census_trade
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa]
+    status: live
+
   # ---- People & households (Census ACS 5-year) ----
   acs_pop:
     name: Population (ACS)

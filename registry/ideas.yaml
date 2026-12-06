@@ -149,14 +149,14 @@ ideas:
       occupation mix for counties, metros and states (2012+), plus census tracts (2022+, map only, from zoom 8).
   freight_infrastructure:
     title: Ports, airports, intermodal ramps and rail lines
-    status: scoping
+    status: live
     category: Freight & logistics
     notes: >-
       Queued 1st in freight. Federal transportation atlas (BTS NTAD) as a map layer, plus Overlay Calc county
       layers: distance to the nearest intermodal ramp, container port and cargo airport. No signup needed.
   freight_imports:
     title: Imports by port, country and product (monthly)
-    status: scoping
+    status: in_progress
     category: Freight & logistics
     notes: >-
       Queued 2nd. Census international trade data by port of entry, origin country and product, monthly. Uses the

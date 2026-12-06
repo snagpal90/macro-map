@@ -143,6 +143,14 @@ sources:
     schedule: weekly
     lag: "Updated by BTS a few times a year; ports and airports layers lag a year or more"
     stale_after_days: 730
+  census_trade:
+    name: Census international trade, imports by port of entry
+    agency: U.S. Census Bureau (Foreign Trade Division)
+    homepage: https://www.census.gov/foreign-trade/data/index.html
+    schedule: daily
+    lag: "Monthly, about 5 to 6 weeks after the month ends"
+    stale_after_days: 120
+    secret: CENSUS_API_KEY
   hifld_grid:
     name: HIFLD transmission lines and substations (public mirrors)
     agency: DHS Homeland Infrastructure Foundation-Level Data, hosted by Oak Ridge National Laboratory

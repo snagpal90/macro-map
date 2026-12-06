@@ -1,6 +1,6 @@
 import Chart from "./Chart";
 import { CALC_TIP, fmtGrowth, fmtPeriod, fmtValue, isOverlayCalc, LEVEL_SINGULAR, ordinal } from "./format";
-import type { FlowsInfo, Metric, Place } from "./types";
+import type { FlowsInfo, Metric, Place, TradeInfo, TradeItem } from "./types";
 
 interface Props {
   place: Place | null;
@@ -13,6 +13,7 @@ interface Props {
   onPickMetric: (id: string) => void;
   onOpenPlace: (geoId: string) => void;
   flows?: FlowsInfo | null;
+  trade?: TradeInfo | null;
   /** The nation, for "vs US" comparisons */
   us?: Place | null;
 }
@@ -60,7 +61,7 @@ function Spark({ pts }: { pts: [string, number][] }) {
 const ROLE_TITLES: Record<string, string> = { outcome: "Housing", driver: "Drivers", context: "Context" };
 const sideClass = (s: number) => (s > 0 ? "up" : s < 0 ? "down" : "");
 
-export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows, us }: Props) {
+export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows, trade, us }: Props) {
   if (!place && !loading) return null;
   const cur = metrics.find((m) => m.metric_id === current);
   const curPts = cur && place ? place.series[cur.metric_id] : undefined;
@@ -141,6 +142,27 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
         </section>
       )}
 
+      {trade && trade.total > 0 && (
+        <section className="flows trade">
+          <h3>Where imports come from{trade.period ? ` (12 months to ${fmtPeriod(trade.period, "monthly")})` : ""}</h3>
+          <div className="flow-cols">
+            {([["By country", trade.countries], ["By product", trade.products]] as const).map(([title, list]) => (
+              <div key={title}>
+                <div className="flow-title">{title}</div>
+                <TradeList list={list} />
+              </div>
+            ))}
+          </div>
+          {trade.ports.length > 0 && (
+            <>
+              <div className="flow-title">Ports of entry</div>
+              <TradeList list={trade.ports} />
+            </>
+          )}
+          <div className="muted small flow-note">Census imports by port of entry, where goods clear customs (not always where they're used). Product groups are HS chapters.</div>
+        </section>
+      )}
+
       {place && groups.map(({ role, items }) => items.length > 0 && (
         <section key={role}>
           <h3>{ROLE_TITLES[role]}</h3>
@@ -173,4 +195,28 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
       {place && !curPts && groups.every((g) => g.items.length === 0) && <div className="muted pad">No data for this place yet.</div>}
     </aside>
   );
+}
+
+function TradeList({ list }: { list: TradeItem[] }) {
+  const max = list[0]?.value || 1;
+  return (
+    <ol className="flow-list">
+      {list.slice(0, 6).map((t) => (
+        <li key={(t.code ?? "") + t.name}>
+          <span className="trow" title={t.name}>
+            <span className="fname">{tidy(t.name)}</span>
+            <span className="fnum">{fmtValue(t.value, "usd", true)}</span>
+            <i className="fbar up" style={{ width: `${(100 * t.value) / max}%` }} />
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Census labels come in capitals ("ELECTRICAL MACHINERY"); show them in sentence case. */
+function tidy(s: string): string {
+  if (!s || s !== s.toUpperCase()) return s;
+  const t = s.toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }

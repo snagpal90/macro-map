@@ -4,6 +4,7 @@ from .bls_laus import BlsLausLoader
 from .bls_qcew import BlsQcewLoader
 from .census_acs import CensusAcsLoader
 from .ntad_freight import NtadFreightLoader
+from .census_trade import CensusTradeLoader
 from .census_bps import CensusBpsLoader
 from .census_cbp import CensusCbpLoader
 from .eia_860m import Eia860mLoader
@@ -42,6 +43,7 @@ LOADERS = {
     "lbnl_queues": LbnlQueuesLoader,
     "census_acs5": CensusAcsLoader,
     "ntad_freight": NtadFreightLoader,
+    "census_trade": CensusTradeLoader,
     "irs_migration": IrsMigrationLoader,
     "fema_nri": FemaNriLoader,
     "hifld_grid": HifldGridLoader,

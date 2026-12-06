@@ -24,6 +24,8 @@ export function fmtValue(v: number | null | undefined, unit: string, short = fal
       return `${v.toFixed(Math.abs(v) < 10 ? 1 : 0)} km`;
     case "mw":
       return `${short || Math.abs(v) >= 1e5 ? compact.format(v) : whole.format(v)} MW`;
+    case "tons":
+      return `${short || Math.abs(v) >= 1e6 ? compact.format(v) : whole.format(v)} t`;
     default:
       return short || Math.abs(v) >= 1e6 ? compact.format(v) : big ? whole.format(v) : v.toLocaleString("en-US", { maximumFractionDigits: 1 });
   }
@@ -78,7 +80,7 @@ export function groupOf(m: Metric): string {
   if (/^(cmbs_|bk_)/.test(m.metric_id)) return "Credit & distress";
   if (/^(defense_|dod_)/.test(m.metric_id)) return "Defense industrial";
   if (/^(power_|dc_|ix_|isoq_|grid_)/.test(m.metric_id)) return "Power & data centers";
-  if (/^freight_/.test(m.metric_id)) return "Freight & logistics";
+  if (/^(freight|trade)_/.test(m.metric_id)) return "Freight & logistics";
   if (/(_to_income|^acs_median_(hh_income|gross_rent|home_value)|_per_permit_)/.test(m.metric_id)) return "Affordability & supply";
   if (/^acs_/.test(m.metric_id)) return "People & households";
   if (/^irs_|^pop_net/.test(m.metric_id)) return "Migration";

@@ -14,7 +14,7 @@ import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
 import { binOf, DARK_THEME, DEFAULT_THEME, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
 import { CALC, CALC_TIP, isOverlayCalc, fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
-import type { BBox, FlowRow, FlowsInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
+import type { BBox, FlowRow, FlowsInfo, TradeInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
 
 const api = DEMO ? demoApi : liveApi;
 const boundaries = DEMO ? demoBoundaries : liveBoundaries;
@@ -229,6 +229,15 @@ function Main({ email }: { email: string | null }) {
     api.flows(selected).then((f) => live && setFlows(f)).catch((e) => live && setErr(String(e.message ?? e)));
     return () => { live = false; };
   }, [flowsOn, selected]);
+  // Imports: with a port-of-entry layer and a metro or state selected, list its ports and where the goods come from
+  const tradeOn = !!metric && metric.metric_id.startsWith("trade_") && !!selected && /^(cbsa|state|nation):/.test(selected);
+  const [trade, setTrade] = useState<TradeInfo | null>(null);
+  useEffect(() => {
+    if (!tradeOn || !selected) { setTrade(null); return; }
+    let live = true;
+    api.trade(selected).then((t) => live && setTrade(t)).catch(() => live && setTrade(null));
+    return () => { live = false; };
+  }, [tradeOn, selected]);
   const flowScale = useMemo(() => {
     if (!flowsOn || !flows) return null;
     const vals = Object.values(flows.net).map(Math.abs).sort((a, b) => a - b);
@@ -614,7 +623,7 @@ function Main({ email }: { email: string | null }) {
         <Ask open={askOpen} onClose={() => setAskOpen(false)} contextLabel={askLabel} getContext={askContext} suggestions={askSuggestions} />
         {(selected) && metrics && !askOpen && (
           <PlacePanel place={place} loading={placeLoading} metrics={metrics} current={metric?.metric_id ?? ""}
-            window={window_} rank={selRank} onClose={() => setSelected(null)} flows={flowsOn ? flows : null} us={us}
+            window={window_} rank={selRank} onClose={() => setSelected(null)} flows={flowsOn ? flows : null} trade={tradeOn ? trade : null} us={us}
             onPickMetric={(id) => { setMetricId(id); setTab("map"); }} onOpenPlace={(g) => setSelected(g)} />
         )}
       </main>

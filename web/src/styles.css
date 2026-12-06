@@ -604,3 +604,9 @@ tbody tr:hover, .watch-row:hover { background: var(--fill); }
 .excl { cursor: help; }
 .freightkey i.dt { width: 9px; height: 9px; border-radius: 50%; }
 .freightkey i.ln { width: 14px; height: 2px; }
+
+/* Imports panel: same rows as migration flows, but not clickable */
+.flow-list .trow { position: relative; width: 100%; padding: 5px 6px; display: flex; justify-content: space-between; gap: 6px; font-size: 12px; overflow: hidden; }
+.flow-list .trow .fnum { position: relative; z-index: 1; font-variant-numeric: tabular-nums; }
+.trade .flow-title { margin-top: 6px; }
+.trade .fbar.up { background: var(--accent, var(--up)); }
