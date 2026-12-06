@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import re
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 
@@ -16,6 +17,7 @@ from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 
 INDEX = "https://www.ahrq.gov/chsp/data-resources/compendium.html"
+MANUAL = Path(__file__).resolve().parents[2] / "data" / "manual"
 BASE = "https://www.ahrq.gov"
 
 
@@ -57,6 +59,14 @@ class AhrqSystemsLoader(Loader):
     standalone = True   # runs without map layers of its own
 
     def fetch(self) -> list[RawFile]:
+        # AHRQ's site answers automated requests with a bot check (HTTP 202), so a copy downloaded by hand and
+        # committed to data/manual/ (any file with "linkage" and a year in its name) is used first
+        manual = sorted(p for p in MANUAL.glob("*") if "linkage" in p.name.lower() and re.search(r"20\d\d", p.name)
+                        and p.suffix.lower() in (".csv", ".xlsx", ".xls"))
+        if manual:
+            f = max(manual, key=lambda p: re.search(r"(20\d\d)", p.name).group(1))
+            y = re.search(r"(20\d\d)", f.name).group(1)
+            return [RawFile(dataset=f"linkage-{y}", data=f.read_bytes(), ext=f.suffix.lstrip("."), url=f.name)]
         # the data files sit on one page per edition (compendium-2023.html); look at the newest few
         try:
             html = self.get(INDEX).text

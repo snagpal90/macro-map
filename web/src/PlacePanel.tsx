@@ -147,8 +147,12 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
         <section className="flows trade">
           <h3>Health systems here</h3>
           <div className="muted small">{health.hospitals.toLocaleString()} acute care hospitals, {health.beds.toLocaleString()} beds</div>
-          <div className="flow-title">Largest systems by beds</div>
-          <TradeList list={health.systems.map((s) => ({ name: `${s.name} (${s.hospitals})`, value: s.beds }))} unit="beds" />
+          {health.systems.length > 0 && (
+            <>
+              <div className="flow-title">Largest systems by beds</div>
+              <TradeList list={health.systems.map((s) => ({ name: `${s.name} (${s.hospitals})`, value: s.beds }))} unit="beds" />
+            </>
+          )}
           {health.largest.length > 0 && (
             <>
               <div className="flow-title">Largest hospitals</div>
