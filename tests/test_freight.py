@@ -25,3 +25,27 @@ def test_freight_parse_filters():
     assert p.notes["ports_1m_foreign_tons"] == 1
     assert p.notes["class_i_airports"] == 1
     assert p.notes["period"] == "2024-12-01"
+
+
+def test_faf_flows_pairs_and_arcs():
+    import sys
+    from pathlib import Path
+
+    import pandas as pd
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web" / "scripts"))
+    from faf_flows import flows, tidy
+
+    zs = {111: {"name": "A", "lon": -87.6, "lat": 41.9, "land": 1}, 481: {"name": "B", "lon": -96.8, "lat": 32.8, "land": 1},
+          62: {"name": "C", "lon": -118.2, "lat": 34.0, "land": 1}}
+    df = pd.DataFrame([
+        (111, 481, 1, 34, 10.0, 500.0), (111, 481, 2, 36, 5.0, 300.0),   # A->B: truck machinery + rail vehicles
+        (481, 111, 1, 2, 50.0, 100.0),
+        (62, 111, 6, 16, 900.0, 9000.0),                                  # pipeline: dropped
+        (62, 62, 1, 43, 99.0, 9999.0),                                    # within one region: dropped
+    ], columns=["dms_orig", "dms_dest", "dms_mode", "sctg2", "tons", "value"])
+    out = flows(df, zs, 2024)
+    assert [(f["properties"]["from"], f["properties"]["to"]) for f in out] == [("A", "B"), ("B", "A")]
+    p = out[0]["properties"]
+    assert p["value_m"] == 800.0 and p["mode"] == "truck" and p["goods"].startswith("Machinery")
+    assert len(out[0]["geometry"]["coordinates"]) == 25
+    assert tidy("Chicago-Naperville, IL-IN-WI CFS Area (IL Part)") == "Chicago-Naperville, IL-IN-WI (IL part)"

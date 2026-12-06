@@ -163,7 +163,7 @@ ideas:
       existing Census key.
   freight_flows:
     title: Domestic freight flows between regions
-    status: scoping
+    status: live
     category: Freight & logistics
     notes: >-
       Queued 3rd. FAF5 freight flows between FAF regions by mode and commodity, including its forecasts, shown as

@@ -28,11 +28,12 @@ ls -la "$ROOT/web/tiles-build"
 # Freight overlay: Class I rail, intermodal ramps, principal ports, Part 139 airports (BTS NTAD; skipped if unreachable)
 FR="$(mktemp -d)"
 python "$ROOT/web/scripts/freight_geojson.py" "$FR" || true
+python "$ROOT/web/scripts/faf_flows.py" "$FR" || true
 LAYERS=()
-for l in rail ramps ports airports; do [ -s "$FR/$l.geojsonl" ] && LAYERS+=(-L "$l:$FR/$l.geojsonl"); done
+for l in rail ramps ports airports flows; do [ -s "$FR/$l.geojsonl" ] && LAYERS+=(-L "$l:$FR/$l.geojsonl"); done
 if [ ${#LAYERS[@]} -gt 0 ]; then
   tippecanoe -o "$ROOT/web/tiles-build/freight.pmtiles" --force -Z3 -z11 \
     --drop-densest-as-needed --extend-zooms-if-still-dropping "${LAYERS[@]}" \
-    --attribution='Freight: BTS National Transportation Atlas Database'
+    --attribution='Freight: BTS National Transportation Atlas Database; flows: BTS/FHWA Freight Analysis Framework'
 fi
 ls -la "$ROOT/web/tiles-build"
