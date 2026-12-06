@@ -162,6 +162,7 @@ class CensusAcsLoader(Loader):
                     break   # that year isn't published yet
                 payload[lv] = t
             if payload:
+                payload["_layers"] = sorted(self.metrics)   # new layers change the file's hash, so it is parsed again
                 out.append(RawFile(dataset=str(y), data=json.dumps(payload).encode(), ext="json", url=URL.format(y=y)))
         for y in self.tract_years():
             labels = self._labels(y)
@@ -175,13 +176,15 @@ class CensusAcsLoader(Loader):
                 rows = rows or [t[0]]
                 rows += t[1:]
             if rows:
-                payload = {"labels": {k: v for k, v in labels.items() if k in cols}, "tract": rows}
+                payload = {"labels": {k: v for k, v in labels.items() if k in cols}, "tract": rows,
+                           "_layers": sorted(self.metrics)}
                 out.append(RawFile(dataset=f"tract-{y}", data=json.dumps(payload).encode(), ext="json", url=URL.format(y=y)))
         return out
 
     def parse(self, raw: RawFile) -> Parsed:
         payload = json.loads(raw.data)
         labels = payload.pop("labels", {})
+        payload.pop("_layers", None)
         shares, notes = resolve(labels, self.metrics)
         period = date(int(raw.dataset.removeprefix("tract-")), 1, 1)
         frames = []
