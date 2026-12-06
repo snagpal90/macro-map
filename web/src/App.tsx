@@ -5,6 +5,7 @@ import Rankings from "./Rankings";
 import PlacePanel from "./PlacePanel";
 import Ideas from "./Ideas";
 import Directory from "./Directory";
+import Distress from "./Distress";
 import Login, { ChangePassword } from "./Login";
 import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
@@ -17,7 +18,7 @@ const boundaries = DEMO ? demoBoundaries : liveBoundaries;
 
 type GeoChoice = "auto" | Level;
 type Mode = "level" | "growth";
-type Tab = "map" | "rankings" | "ideas" | "data";
+type Tab = "map" | "rankings" | "distress" | "ideas" | "data";
 
 const PREFS: Record<Level, Level[]> = {
   nation: ["state"],
@@ -320,9 +321,9 @@ function Main({ email }: { email: string | null }) {
           <header className="bar brandbar">
             <div className="brand"><img src="/icon.svg" alt="" width={26} height={26} /><span>Overlay</span>{api.demo && <span className="tag held">Demo</span>}</div>
             <nav className="tabs">
-              {(["map", "rankings", "ideas", "data"] as Tab[]).map((t) => (
+              {(["map", "rankings", "distress", "ideas", "data"] as Tab[]).map((t) => (
                 <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-                  {t === "map" ? "Map" : t === "rankings" ? "Rankings" : t === "ideas" ? "Ideas" : "Data"}
+                  {t === "map" ? "Map" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "ideas" ? "Ideas" : "Data"}
                 </button>
               ))}
             </nav>
@@ -362,7 +363,7 @@ function Main({ email }: { email: string | null }) {
           </div>
         </div>
 
-        <section className={"bar layercard" + (tab === "ideas" || tab === "data" ? " hidden" : "")}>
+        <section className={"bar layercard" + (tab === "ideas" || tab === "data" || tab === "distress" ? " hidden" : "")}>
           <div className="layer-head">
             <div className="title-select-wrap">
               <span className="title-text">{metric?.name ?? "Choose a layer"}</span>
@@ -521,6 +522,7 @@ function Main({ email }: { email: string | null }) {
           <Rankings metric={metric} level={level} window={window_} rows={rows} error={rowsErr} selected={selected}
             onSelect={(g) => selectPlace(g)} colorOf={(c) => { const b = scale?.bins.get(c); return b == null ? undefined : scale!.colors[b]; }} />
         )}
+        {tab === "distress" && <Distress api={api} onShowLayer={(id) => { setMetricId(id); setTab("map"); }} />}
         {tab === "ideas" && <Ideas api={api} />}
         {tab === "data" && <Directory api={api} onShow={(id) => { setMetricId(id); setTab("map"); }} />}
         </div>}

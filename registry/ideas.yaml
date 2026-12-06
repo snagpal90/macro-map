@@ -123,7 +123,7 @@ ideas:
       ERCOT, MISO and PJM publish their queues monthly or faster, versus the annual national file we use now.
   bankruptcy_scan:
     title: Bankruptcy scanner (distress and tenant credit)
-    status: idea
+    status: live
     category: New layer
     notes: >-
       His idea (Dec 2026). Two parts. (1) A map layer of business bankruptcy filings by federal court district, from
@@ -132,3 +132,11 @@ ideas:
       hotel, healthcare operators), from CourtListener's free RECAP docket API (only cases someone has pulled, so
       partial), with PACER (10 cents a page, first $30 a quarter free) to fill gaps. Matching tenants to markets would
       need a property/tenant list.
+  cmbs_loans:
+    title: CMBS loan performance (SEC loan-level filings)
+    status: in_progress
+    category: New layer
+    notes: >-
+      Monthly loan-level data every public CMBS deal files with the SEC (Form ABS-EE), rolled up by county, metro and
+      property type: delinquency, special servicing, balance maturing in 12 and 24 months, DSCR. Misses private 144A
+      deals and pre-2016 deals. Approved Dec 6, 2026.

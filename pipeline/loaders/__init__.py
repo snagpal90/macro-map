@@ -13,6 +13,8 @@ from .bls_ces import BlsCesLoader
 from .fhfa_hpi import FhfaHpiLoader
 from .indeed import IndeedLoader
 from .iso_queues import IsoQueuesLoader
+from .uscourts_bankruptcy import UsCourtsBankruptcyLoader
+from .courtlistener_ch11 import CourtListenerCh11Loader
 from .realtor import RealtorLoader
 from .hifld_grid import HifldGridLoader
 from .lbnl_queues import LbnlQueuesLoader
@@ -44,4 +46,6 @@ LOADERS = {
     "realtor": RealtorLoader,
     "indeed": IndeedLoader,
     "iso_queues": IsoQueuesLoader,
+    "uscourts_bankruptcy": UsCourtsBankruptcyLoader,
+    "courtlistener": CourtListenerCh11Loader,
 }

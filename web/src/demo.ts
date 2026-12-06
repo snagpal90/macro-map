@@ -131,6 +131,24 @@ export const demoApi: Api = {
     return delay({ geo_id: g, year: 2023, years: [2021, 2022, 2023], from: top(1), to: top(-1), net,
       total_in: 52000, total_out: 47000 });
   },
+  bankruptcies: (days, all) => {
+    const today = new Date();
+    const d = (n: number) => new Date(today.getTime() - n * 864e5).toISOString().slice(0, 10);
+    const rows = [
+      ["Riverside Plaza Owner LLC", "nysb", "Real estate owner", "plaza", 2],
+      ["Harborview Hotel Partners LP", "flsb", "Hotel", "hotel", 5],
+      ["Northline Stores, Inc.", "deb", "Retail", "stores", 9],
+      ["Crestwood Senior Living LLC", "txnb", "Senior living & healthcare", "senior living", 14],
+      ["Elm Street Apartments LP", "ilnb", "Multifamily", "apartments", 21],
+      ["Midtown Office Tower LLC", "njb", "Office & coworking", "office", 33],
+      ["J. Doe", "cacb", "Other", null, 3],
+    ] as const;
+    const cases = rows.filter((r) => all || r[2] !== "Other").filter((r) => r[4] <= days).map((r, i) => ({
+      docket_id: i + 1, case_name: r[0], court_id: r[1], state: r[1].slice(0, 2).toUpperCase(), date_filed: d(r[4]),
+      chapter: "11", category: r[2], matched: r[3], docket_number: `26-1${i}00${i}`, url: null, first_seen: today.toISOString(),
+    }));
+    return delay({ cases, checked_at: today.toISOString(), total_other: all ? 0 : 1 });
+  },
   directory: () => delay(METRICS.map((m) => ({
     metric_id: m.metric_id, name: m.name, description: m.description ?? null, unit: m.unit, role: m.role,
     frequency: m.frequency, growth: m.growth, is_flow: m.is_flow ?? false, source: m.source, agency: "Demo",

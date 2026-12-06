@@ -64,6 +64,8 @@ def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> 
                 item["result"] = status
                 if parsed.crosswalk is not None and checks["ok"]:
                     item["crosswalk_rows"] = db.replace_crosswalk(conn, parsed.crosswalk, "membership")
+                if getattr(parsed, "write", None) is not None and checks["ok"]:
+                    item["side_rows"] = parsed.write(conn)
                 if getattr(parsed, "flows", None) is not None and checks["ok"]:
                     from .loaders.irs_migration import PAIR_YEARS
                     item["flow_rows"] = db.replace_flows(conn, parsed.flows, PAIR_YEARS)
@@ -161,7 +163,7 @@ def main(argv=None) -> int:
             print(json.dumps(geo_mod.load(conn, args.year, args.levels.split(","), storage.Archive())))
         return 0
 
-    sources = args.source or [s for s in LOADERS if reg.metrics_for(s)]
+    sources = args.source or [s for s in LOADERS if reg.metrics_for(s) or getattr(LOADERS[s], "standalone", False)]
     archive = storage.Archive()
     failures = 0
     for s in sources:

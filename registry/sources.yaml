@@ -172,3 +172,18 @@ sources:
     schedule: daily
     lag: "Monthly snapshot; operators update daily to monthly. PJM needs a free PJM API key. Southeast and most of the West aren't covered (see Queued Up)"
     stale_after_days: 70
+  uscourts_bankruptcy:
+    name: US Courts bankruptcy filings by county (table F-5A)
+    agency: Administrative Office of the U.S. Courts
+    homepage: https://www.uscourts.gov/data-table-numbers/f-5a
+    schedule: daily
+    lag: "Quarterly, about 4-6 weeks after quarter-end; each release covers the prior 12 months"
+    stale_after_days: 200
+  courtlistener:
+    name: CourtListener RECAP bankruptcy dockets (Chapter 11 scanner)
+    agency: Free Law Project
+    homepage: https://www.courtlistener.com/recap/
+    secret: COURTLISTENER_TOKEN
+    schedule: daily
+    lag: "Daily; only cases someone has pulled from PACER, so big cases show up and small ones may not"
+    stale_after_days: 100000

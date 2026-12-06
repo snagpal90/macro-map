@@ -8,3 +8,4 @@ geopandas>=1.0,<2
 pyogrio>=0.9,<1
 openpyxl>=3.1,<4
 gridstatus>=0.37,<1
+pdfplumber>=0.11,<1

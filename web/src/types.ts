@@ -131,7 +131,23 @@ export interface Api {
   deleteIdea(id: number): Promise<void>;
   directory(): Promise<DirEntry[]>;
   flows(geoId: string, year?: number): Promise<FlowsInfo>;
+  bankruptcies(days: number, all: boolean): Promise<BankruptcyList>;
 }
+
+export interface BankruptcyCase {
+  docket_id: number;
+  case_name: string;
+  court_id: string;
+  state: string | null;
+  date_filed: string | null;
+  chapter: string | null;
+  category: string;
+  matched: string | null;
+  docket_number: string | null;
+  url: string | null;
+  first_seen: string;
+}
+export interface BankruptcyList { cases: BankruptcyCase[]; checked_at: string | null; total_other: number }
 
 /** Where map shapes come from: one PMTiles archive with a layer per level, or (demo) GeoJSON files. */
 export type Boundaries =

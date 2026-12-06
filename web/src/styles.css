@@ -387,3 +387,16 @@ button.idea-card:hover { box-shadow: var(--shadow); transform: translateY(-1px);
 .gridkey i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 .gridkey .muted { color: var(--ink-3, var(--ink-2)); }
 @media (max-width: 700px) { .gridkey { right: 8px; left: 8px; bottom: 120px; flex-wrap: wrap; gap: 6px 10px; } }
+
+/* Distress tab */
+.distress .chips { padding: 12px 20px 4px; }
+.chip-btn { border: 0; background: var(--fill); color: var(--ink-2); font-weight: 600; font-size: 12.5px; padding: 6px 11px; border-radius: 99px; cursor: pointer; }
+.chip-btn:hover { color: var(--ink); }
+.chip-btn.on { background: var(--ink); color: var(--page); }
+.distress .toggle { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+.linkish { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.distress-table td.name { white-space: normal; font-weight: 550; min-width: 260px; }
+.distress-table td.name a { color: inherit; text-decoration: none; }
+.distress-table td.name a:hover { color: var(--accent); }
+.distress-table th { cursor: default; }
+.distress .pad.small { padding: 10px 20px; }

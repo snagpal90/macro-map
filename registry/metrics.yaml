@@ -750,3 +750,33 @@ metrics:
     levels: [nation, state, cbsa, county]
     status: live
     config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  bk_business_12m:
+    name: "Business bankruptcy filings (12 months)"
+    description: "Business bankruptcy cases filed in the 12 months to each quarter, all chapters, by the debtor's county (US Courts F-5A)."
+    unit: count
+    source: uscourts_bankruptcy
+    role: driver
+    frequency: quarterly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  bk_ch11_12m:
+    name: "Chapter 11 filings (12 months)"
+    description: "Chapter 11 (reorganization) cases filed in the 12 months to each quarter, business and personal, by the debtor's county. Real estate owners and operators usually file Chapter 11."
+    unit: count
+    source: uscourts_bankruptcy
+    role: driver
+    frequency: quarterly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  bk_consumer_12m:
+    name: "Consumer bankruptcy filings (12 months)"
+    description: "Non-business (personal) bankruptcy cases filed in the 12 months to each quarter, by county. A read on household stress."
+    unit: count
+    source: uscourts_bankruptcy
+    role: driver
+    frequency: quarterly
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
