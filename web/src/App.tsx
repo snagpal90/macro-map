@@ -487,7 +487,7 @@ function Main({ email }: { email: string | null }) {
             ) : null}
           </div>
         </section>
-        {tab === "map" && !selected && metrics && (
+        {tab === "map" && !selected && !askOpen && metrics && (
           <StartHere metrics={mapMetrics} active={startId} open={startOpen} onToggle={() => setStartOpen((x) => !x)} onPick={pickStart} />
         )}
       </div>
