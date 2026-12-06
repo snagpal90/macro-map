@@ -400,3 +400,34 @@ button.idea-card:hover { box-shadow: var(--shadow); transform: translateY(-1px);
 .distress-table td.name a:hover { color: var(--accent); }
 .distress-table th { cursor: default; }
 .distress .pad.small { padding: 10px 20px; }
+
+/* How it works */
+.how-stats { display: flex; gap: 18px; }
+.how-stats div { display: flex; flex-direction: column; align-items: flex-end; }
+.how-stats b { font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.how-stats b.warn { color: var(--bad); }
+.how-stats span { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
+.how-body { overflow: auto; flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px; }
+.flow-col { position: relative; display: flex; flex-direction: column; gap: 12px; }
+.flow-label { font-size: 11px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: .08em; }
+.flow-box { --c: #64748b; background: var(--surface); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow-sm); border-top: 3px solid var(--c); }
+.flow-box.src { --c: #7a5af5; } .flow-box.gh { --c: #24292f; } .flow-box.sb { --c: #3ecf8e; } .flow-box.cf { --c: #f38020; }
+.app.dark .flow-box.gh { --c: #c9d1d9; }
+.fb-title { font-weight: 650; font-size: 15px; }
+.fb-sub { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
+.flow-box ul { margin: 10px 0 0; padding-left: 16px; font-size: 12.5px; line-height: 1.55; color: var(--ink-2); }
+.flow-box a { display: inline-block; margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--accent); text-decoration: none; }
+.flow-arrow { position: absolute; right: -27px; top: 50%; width: 20px; height: 2px; background: var(--ink-3); opacity: .5; }
+.flow-arrow::after { content: ""; position: absolute; right: -1px; top: -4px; border: 5px solid transparent; border-left: 7px solid var(--ink-3); border-right: 0; }
+.how-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.how-card { background: var(--surface); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow-sm); }
+.how-card h3 { margin: 0 0 10px; font-size: 14px; }
+.steps { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px; }
+.steps b, .plain b { color: var(--ink); }
+.plain { margin: 0; padding-left: 16px; font-size: 13px; line-height: 1.55; color: var(--ink-2); display: flex; flex-direction: column; gap: 6px; }
+.cost td { white-space: normal; vertical-align: top; padding: 8px 0; }
+.cost td.price { text-align: right; font-weight: 650; white-space: nowrap; padding-left: 12px; }
+.app.dark .flow-box, .app.dark .how-card { background: rgba(255,255,255,.04); }
+@media (max-width: 1100px) { .flow { grid-template-columns: 1fr 1fr; } .flow-arrow { display: none; } .how-grid { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .flow { grid-template-columns: 1fr; } .how-stats { gap: 12px; } .how-stats div { align-items: flex-start; } }
