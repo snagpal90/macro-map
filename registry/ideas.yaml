@@ -140,3 +140,63 @@ ideas:
       Monthly loan-level data every public CMBS deal files with the SEC (Form ABS-EE), rolled up by county, metro and
       property type: delinquency, special servicing, balance maturing in 12 and 24 months, DSCR. Misses private 144A
       deals and pre-2016 deals. Approved Dec 6, 2026.
+  acs_demographics:
+    title: People & households (ACS), down to census tracts
+    status: in_progress
+    category: New layer
+    notes: >-
+      Age mix, income bands, degree holders, renters, household size, work from home, hour-plus commutes and
+      occupation mix for counties, metros and states (2012+), plus census tracts (2022+, map only, from zoom 8).
+  freight_infrastructure:
+    title: Ports, airports, intermodal ramps and rail lines
+    status: scoping
+    category: Freight & logistics
+    notes: >-
+      Queued 1st in freight. Federal transportation atlas (BTS NTAD) as a map layer, plus Overlay Calc county
+      layers: distance to the nearest intermodal ramp, container port and cargo airport. No signup needed.
+  freight_imports:
+    title: Imports by port, country and product (monthly)
+    status: scoping
+    category: Freight & logistics
+    notes: >-
+      Queued 2nd. Census international trade data by port of entry, origin country and product, monthly. Uses the
+      existing Census key.
+  freight_flows:
+    title: Domestic freight flows between regions
+    status: scoping
+    category: Freight & logistics
+    notes: >-
+      Queued 3rd. FAF5 freight flows between FAF regions by mode and commodity, including its forecasts, shown as
+      arcs like the migration panel.
+  freight_volumes:
+    title: Freight volumes (port TEUs, air cargo, waterways)
+    status: scoping
+    category: Freight & logistics
+    notes: >-
+      Queued 4th. Monthly container counts from port authorities, FAA air cargo landed weight, Army Corps waterway
+      tonnage.
+  healthcare_mob:
+    title: Healthcare systems for medical office (MOB)
+    status: idea
+    category: Healthcare & senior housing
+    notes: >-
+      Queued after freight. CMS Provider of Services (hospitals, surgery centers, beds), AHRQ Compendium of US
+      Health Systems (which system owns what), CMS hospital cost reports (HCRIS) for operating margins, NPPES
+      physician counts by specialty and ZIP, HRSA shortage areas. All free downloads, no signup.
+  senior_housing:
+    title: Senior housing demand and supply
+    status: idea
+    category: Healthcare & senior housing
+    notes: >-
+      Queued after healthcare. ACS 75+ and 80+ population and income (to tracts), health insurance coverage by
+      type (to tracts), CMS Medicare Advantage enrollment by county (monthly), CMS nursing home data (beds,
+      occupancy, ratings, ownership). No free inventory of assisted or independent living exists; that would need a
+      paid source (e.g. NIC MAP). Census population projections are national only; state projections come from each
+      state's own demographer.
+  retail_spending:
+    title: Retail spending
+    status: parked
+    category: New layer
+    notes: >-
+      Deferred until a paid source is chosen (card-spend data). Free proxies exist but are thin: Census monthly
+      retail sales are national, and state sales-tax data varies by state.
