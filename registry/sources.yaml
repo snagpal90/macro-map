@@ -163,6 +163,13 @@ sources:
     schedule: weekly
     lag: "Refreshed monthly"
     stale_after_days: 120
+  cms_ma:
+    name: CMS Medicare Advantage State/County Penetration
+    agency: Centers for Medicare & Medicaid Services
+    homepage: https://www.cms.gov/data-research/statistics-trends-and-reports/medicare-advantagepart-d-contract-and-enrollment-data/ma-state/county-penetration
+    schedule: weekly
+    lag: "Monthly, posted early in the month it describes"
+    stale_after_days: 90
   faa_cargo:
     name: FAA all-cargo landed weight by airport
     agency: Federal Aviation Administration

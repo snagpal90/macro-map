@@ -82,3 +82,25 @@ def test_nursing_home_columns_and_period():
     p = CmsNursingHomesLoader(registry.load().metrics_for("cms_nursing_homes")).parse(
         RawFile("provider-info", json.dumps(rows).encode(), "json"))
     assert p.notes == {"homes": 1, "placed": 0, "beds": 100, "period": "2026-11-01"}
+
+
+def test_ma_penetration_zip_and_shares():
+    import io
+    import zipfile
+    from datetime import date
+
+    from pipeline import registry
+    from pipeline.loaders.base import RawFile
+    from pipeline.loaders.cms_ma import CmsMaLoader, months_wanted, read_penetration
+    csv = "State Name,County Name,SSA,FIPS,Eligibles,Enrolled,Penetration\nAlabama,Autauga,01000,1001,\"12,000\",\"6,000\",50.0%\n" \
+          "Alabama,Baldwin,01010,1003,40000,16000,40.0%\nPending,Pending,,,10,5,50%\n"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("State_County_Penetration_MA_2026_11.csv", csv)
+    c = read_penetration(buf.getvalue())
+    assert list(c["geo_id"]) == ["county:01001", "county:01003"] and c["eligibles"].iloc[0] == 12000
+    p = CmsMaLoader(registry.load().metrics_for("cms_ma")).parse(RawFile("2026-11", buf.getvalue(), "zip"))
+    o = p.obs.set_index(["metric_id", "geo_id"])["value"]
+    assert o[("ma_penetration_pct", "state:01")] == 42.3 and o[("ma_enrolled", "nation:US")] == 22000
+    w = months_wanted(date(2026, 12, 6))
+    assert date(2019, 1, 1) in w and date(2026, 12, 1) in w and date(2024, 12, 1) not in w and len(w) == 24 + 6

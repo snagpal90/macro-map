@@ -565,6 +565,35 @@ metrics:
     status: live
     config: {compute: nh_occupancy_pct}
 
+  ma_penetration_pct:
+    name: Medicare Advantage share
+    description: "Share of Medicare beneficiaries eligible for Medicare Advantage who are enrolled in an MA plan (CMS monthly State/County Penetration file). Metro, state and US shares come from summed counts."
+    unit: percent
+    growth: diff
+    source: cms_ma
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+  ma_enrolled:
+    name: Medicare Advantage enrollees
+    description: "Medicare beneficiaries enrolled in a Medicare Advantage plan (CMS monthly State/County Penetration file)."
+    unit: people
+    source: cms_ma
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+  medicare_eligibles:
+    name: Medicare beneficiaries (MA-eligible)
+    description: "Medicare beneficiaries eligible to enroll in Medicare Advantage, a close count of the Medicare population (CMS monthly State/County Penetration file)."
+    unit: people
+    source: cms_ma
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    status: live
+
   # ---- People & households (Census ACS 5-year) ----
   acs_pop:
     name: Population (ACS)
