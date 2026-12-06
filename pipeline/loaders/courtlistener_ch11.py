@@ -13,6 +13,7 @@ import time
 from datetime import date, timedelta
 
 import pandas as pd
+import requests
 
 from ..validate import Expectations
 from .base import Loader, Parsed, RawFile
@@ -69,7 +70,11 @@ class CourtListenerCh11Loader(Loader):
         headers = {"Authorization": f"Token {self.api_key}"} if self.api_key else {}
         results, url, pages = [], API, 0
         while url and pages < MAX_PAGES:
-            r = self.http.get(url, params=params if pages == 0 else None, headers=headers, timeout=60)
+            try:
+                r = self.http.get(url, params=params if pages == 0 else None, headers=headers, timeout=120)
+            except requests.RequestException as e:   # their search is often slow; keep what we have
+                print(f"::warning::CourtListener didn't answer ({type(e).__name__}); keeping {len(results)} dockets")
+                break
             if r.status_code == 429:
                 print("::warning::CourtListener rate limit reached; scanner resumes tomorrow")
                 break

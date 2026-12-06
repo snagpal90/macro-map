@@ -594,6 +594,17 @@ metrics:
     levels: [nation, state, cbsa, county]
     status: live
 
+  hc_operating_margin_pct:
+    name: Hospital operating margin
+    description: "Acute care and critical access hospitals' net patient revenue minus total operating expense, as a percent of net patient revenue, summed over the area's hospitals, by the year their fiscal year ends (Medicare cost reports, HCRIS). The newest year fills in as late reports arrive."
+    unit: percent
+    source: cms_hcris
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+
   # ---- People & households (Census ACS 5-year) ----
   acs_pop:
     name: Population (ACS)

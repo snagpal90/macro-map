@@ -104,3 +104,14 @@ def test_ma_penetration_zip_and_shares():
     assert o[("ma_penetration_pct", "state:01")] == 42.3 and o[("ma_enrolled", "nation:US")] == 22000
     w = months_wanted(date(2026, 12, 6))
     assert date(2019, 1, 1) in w and date(2026, 12, 1) in w and date(2024, 12, 1) not in w and len(w) == 24 + 6
+
+
+def test_hcris_margin_columns():
+    from pipeline.loaders.cms_hcris import margins, pick_files
+    df = pd.DataFrame({"Provider CCN": ["50625", "10001"], "Fiscal Year End Date": ["12/31/2023", "06/30/2024"],
+                       "Net Patient Revenue": ["1,000,000", "500"], "Less Total Operating Expense": ["-900000", "600"]})
+    m = margins(df)
+    assert list(m["ccn"]) == ["050625", "010001"] and list(m["year"]) == [2023, 2024] and m["opex"].iloc[0] == 900000
+    cat = {"dataset": [{"title": "Hospital Provider Cost Report : 2023-07-17", "distribution": [
+        {"downloadURL": "https://x/CostReport_2022_Final.csv", "title": "Hospital Provider Cost Report : 2022"}]}]}
+    assert pick_files(cat) == {2022: "https://x/CostReport_2022_Final.csv"}

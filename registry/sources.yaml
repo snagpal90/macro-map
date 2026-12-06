@@ -170,6 +170,13 @@ sources:
     schedule: weekly
     lag: "Monthly, posted early in the month it describes"
     stale_after_days: 90
+  cms_hcris:
+    name: CMS Hospital Provider Cost Report (HCRIS)
+    agency: Centers for Medicare & Medicaid Services
+    homepage: https://data.cms.gov/provider-compliance/cost-report/hospital-provider-cost-report
+    schedule: weekly
+    lag: "Yearly file; hospitals file cost reports about 5 months after their fiscal year ends"
+    stale_after_days: 900
   faa_cargo:
     name: FAA all-cargo landed weight by airport
     agency: Federal Aviation Administration
