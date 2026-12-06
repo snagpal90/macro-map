@@ -17,7 +17,7 @@ from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 
 INDEX = "https://www.ahrq.gov/chsp/data-resources/compendium.html"
-MANUAL = Path(__file__).resolve().parents[2] / "data" / "manual"
+MANUAL = Path(__file__).resolve().parents[2] / "manual"
 BASE = "https://www.ahrq.gov"
 
 
@@ -49,7 +49,7 @@ def read_links(data: bytes, url: str) -> pd.DataFrame:
     if not ccn or not sname:
         raise ValueError(f"unexpected columns: {list(df.columns)[:15]}")
     out = pd.DataFrame({"ccn": df[ccn].astype(str).str.strip().str.zfill(6),
-                        "system_id": df[sid] if sid else None, "system_name": df[sname].astype(str).str.strip()})
+                        "system_id": df[sid] if sid else None, "system_name": df[sname].fillna("").astype(str).str.strip()})
     out = out[out["system_name"].ne("") & out["system_name"].ne("nan") & out["ccn"].str.fullmatch(r"[0-9A-Z]{6}")]
     return out.drop_duplicates("ccn")
 
@@ -60,7 +60,7 @@ class AhrqSystemsLoader(Loader):
 
     def fetch(self) -> list[RawFile]:
         # AHRQ's site answers automated requests with a bot check (HTTP 202), so a copy downloaded by hand and
-        # committed to data/manual/ (any file with "linkage" and a year in its name) is used first
+        # committed to manual/ (any file with "linkage" and a year in its name) is used first
         manual = sorted(p for p in MANUAL.glob("*") if "linkage" in p.name.lower() and re.search(r"20\d\d", p.name)
                         and p.suffix.lower() in (".csv", ".xlsx", ".xls"))
         if manual:
@@ -89,9 +89,9 @@ class AhrqSystemsLoader(Loader):
                     links = linkage_links(r.text)
             except Exception as e:  # noqa: BLE001
                 tried.append(f"{y}:{type(e).__name__}")
-        if not links:   # expected while AHRQ blocks automated downloads: wait for a copy in data/manual/
+        if not links:   # expected while AHRQ blocks automated downloads: wait for a copy in manual/
             print(f"::warning::AHRQ hospital linkage file not reachable ({', '.join(tried)}); "
-                  "add a hand-downloaded copy to data/manual/ to show health-system names")
+                  "add a hand-downloaded copy to manual/ to show health-system names")
             return []
         y = max(links)
         r = self.get(links[y])
