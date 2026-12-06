@@ -105,7 +105,15 @@ function Main({ email }: { email: string | null }) {
   }, []);
 
   useEffect(() => {
-    api.metrics().then(setMetrics).catch((e) => setErr(String(e.message ?? e)));
+    // Retry a few times: a slow moment (e.g. the nightly update finishing) shouldn't leave a blank page
+    let live = true;
+    const load = (tries: number) => api.metrics().then((m) => live && setMetrics(m)).catch((e) => {
+      if (!live) return;
+      if (tries > 0) setTimeout(() => load(tries - 1), 4000);
+      else setErr(String(e.message ?? e));
+    });
+    load(3);
+    return () => { live = false; };
   }, []);
 
   const mapMetrics = useMemo(
@@ -363,7 +371,8 @@ function Main({ email }: { email: string | null }) {
     };
   };
 
-  if (err && !metrics) return <div className="login"><div className="error">Couldn't load data: {err}</div></div>;
+  if (err && !metrics) return <div className="login"><div className="login-card"><div className="error" style={{ padding: 0 }}>Couldn't load data: {err}</div>
+    <button className="btn primary" onClick={() => location.reload()}>Try again</button></div></div>;
 
   return (
     <div className={"app" + (selected ? " has-panel" : "") + (view.dark ? " dark" : "")} style={{ ["--chrome-h" as string]: `${chromeH}px`, ["--up" as string]: theme.diverging[6], ["--down" as string]: theme.diverging[0],
