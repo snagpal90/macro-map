@@ -45,3 +45,13 @@ def test_vintages_and_rankings(conn):
         ranks = cur.fetchall()
     assert [r[0] for r in ranks] == ["state:02", "state:01", "state:03"]
     assert ranks[0][2] == 100.0 and ranks[-1][2] == 0.0
+
+
+def test_big_loads_go_in_slices(conn, monkeypatch):
+    monkeypatch.setattr(db, "CHUNK_ROWS", 2)
+    y0, y5 = date(2020, 7, 1), date(2025, 7, 1)
+    rows = [("pop_total", f"state:0{i}", y, float(i)) for i in range(1, 4) for y in (y0, y5)]
+    _, n = _load(conn, rows, "c" * 64)
+    assert n == 6
+    _, n2 = _load(conn, rows, "d" * 64)
+    assert n2 == 0

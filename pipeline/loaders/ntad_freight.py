@@ -37,11 +37,14 @@ class NtadFreightLoader(Loader):
     source_id = "ntad_freight"
 
     def _points(self, url: str, where: str, fields: str) -> list[dict]:
-        out, off = [], 0
+        out, off, centroid = [], 0, "true"
         while True:
-            r = self.get(url + "/query", where=where, outFields=fields, returnGeometry="true", returnCentroid="true",
+            r = self.get(url + "/query", where=where, outFields=fields, returnGeometry="true", returnCentroid=centroid,
                          outSR=4326, resultOffset=off, resultRecordCount=1000, f="json")
             js = r.json()
+            if "error" in js and centroid == "true" and "centroid" in json.dumps(js["error"]).lower():
+                centroid = "false"   # point layers reject the centroid option; ask again without it
+                continue
             if "error" in js:
                 raise RuntimeError(f"NTAD {url}: {js['error']}")
             feats = js.get("features", [])

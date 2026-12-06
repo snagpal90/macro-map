@@ -128,11 +128,33 @@ def record_release(conn, *, source_id, dataset, digest, file_key, row_count, sta
         return cur.fetchone()[0]
 
 
+CHUNK_ROWS = 250_000
+
+
 def load_observations(conn, release_id: int, obs: pd.DataFrame) -> int:
-    """Insert only values that are new or differ from the latest vintage. Returns rows inserted."""
+    """Insert only values that are new or differ from the latest vintage. Returns rows inserted.
+
+    Big loads (tract layers) go in one metric-and-period slice at a time, with no statement time limit, so a single
+    statement never runs long enough to be cancelled and the database writes its log in smaller pieces."""
+    if len(obs) <= CHUNK_ROWS:
+        return _load_chunk(conn, release_id, obs)
+    total, part = 0, []
+    for _, g in obs.groupby(["metric_id", "period"], sort=False):
+        part.append(g)
+        if sum(len(x) for x in part) >= CHUNK_ROWS:
+            total += _load_chunk(conn, release_id, pd.concat(part))
+            part = []
+    if part:
+        total += _load_chunk(conn, release_id, pd.concat(part))
+    return total
+
+
+def _load_chunk(conn, release_id: int, obs: pd.DataFrame) -> int:
     with conn.cursor() as cur:
+        cur.execute("set local statement_timeout = 0")
+        cur.execute("drop table if exists pg_temp._incoming")
         cur.execute("""create temp table _incoming (metric_id text, geo_id text, period date,
-                       value double precision, moe real) on commit drop""")
+                       value double precision, moe real)""")
         with cur.copy("copy _incoming (metric_id, geo_id, period, value, moe) from stdin") as cp:
             for r in obs[OBS_COLUMNS].itertuples(index=False):
                 cp.write_row(tuple(None if pd.isna(v) else v for v in r))
@@ -161,7 +183,9 @@ def load_observations(conn, release_id: int, obs: pd.DataFrame) -> int:
                   or l.moe is distinct from inc.moe""",
             (release_id,),
         )
-        return cur.rowcount
+        n = cur.rowcount
+        cur.execute("drop table pg_temp._incoming")
+        return n
 
 
 def known_geo_ids(conn, ids: list[str]) -> set[str]:
