@@ -28,6 +28,7 @@ jobs:
       BEA_API_KEY: ${{ secrets.BEA_API_KEY }}
       PJM_API_KEY: ${{ secrets.PJM_API_KEY }}
       COURTLISTENER_TOKEN: ${{ secrets.COURTLISTENER_TOKEN }}
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

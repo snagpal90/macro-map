@@ -3,7 +3,7 @@ import type { Api, DirEntry, Level, Metric, Release } from "./types";
 import { fmtPeriod, groupOf, LEVEL_NAMES } from "./format";
 import WhatsNew from "./WhatsNew";
 
-const GROUPS = ["Momentum (monthly & weekly)", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"];
+const GROUPS = ["Momentum (monthly & weekly)", "Credit & distress", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"];
 const LEVEL_ORDER: Level[] = ["nation", "state", "cbsa", "county", "tract"];
 const FREQ: Record<string, string> = { annual: "Yearly", quarterly: "Quarterly", monthly: "Monthly", weekly: "Weekly", daily: "Daily" };
 const UNIT: Record<string, string> = {

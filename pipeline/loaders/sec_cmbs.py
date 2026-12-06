@@ -1,0 +1,308 @@
+"""CMBS loan performance from SEC Form ABS-EE (free, monthly, every public CMBS deal since late 2016).
+
+Each public CMBS trust files an ABS-EE every month with an XML "asset data file" (exhibit EX-102): one record per
+loan with its properties (name, city, state, county, ZIP, property type), current balance, maturity date, payment
+status, DSCR, occupancy and NOI. Private 144A deals (most single-borrower deals, all CRE CLOs) and deals issued before
+2016 are not included.
+
+How this loader works:
+  1. read EDGAR's daily form indexes since the last run and pick ABS-EE filings by CMBS-looking trust names
+  2. download each filing's EX-102 XML, keep each trust's newest report in core.cmbs_loan (one row per property)
+  3. roll the current book up by county, metro, state and nation, by the first day of the run month:
+       cmbs_balance_usd        outstanding balance
+       cmbs_dq_pct             share of balance 30+ days delinquent or in non-performing maturity default
+       cmbs_late_pct           ... including loans late but under 30 days and matured balloons still performing
+       cmbs_maturing_12m_pct   share of balance maturing in the next 12 months (the refinancing wall)
+       cmbs_dscr               balance-weighted DSCR (NOI basis), loans reporting one between 0 and 10
+SEC asks automated clients to identify themselves with a contact email: set the SEC_USER_AGENT secret, e.g.
+"Overlay research you@example.com". Without it the loader does nothing.
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import time
+import xml.etree.ElementTree as ET
+from datetime import date, timedelta
+
+import pandas as pd
+
+from ..validate import Expectations
+from .base import Loader, Parsed, RawFile, empty_geos
+from .defense import STATE_FIPS
+from .lbnl_queues import norm
+
+DAILY_INDEX = "https://www.sec.gov/Archives/edgar/daily-index/{y}/QTR{q}/form.{d:%Y%m%d}.idx"
+FILING_INDEX = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/index.json"
+DOC = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{name}"
+CMBS_NAME = re.compile(r"(commercial mortgage|mortgage trust|mortgage securities trust|capital i trust|"
+                       r"^bank5? 20\d\d|^benchmark 20\d\d|^comm 20\d\d|^bbcms|^cd 20\d\d|^csail|^ubs commercial|"
+                       r"^msbam|^citigroup commercial|^jpmbb|^jpmcc|^jpmdb|^gs mortgage|^wfrbs|^bmo 20\d\d|^3650r)", re.I)
+NOT_CMBS = re.compile(r"(auto|card|lease|equipment|student|receivables|residential|rmbs|home equity)", re.I)
+FIRST_LOOKBACK_DAYS = 45      # first run: last ~6 weeks gets every trust's latest monthly report
+MAX_FILINGS_PER_RUN = 600
+PAUSE = 0.15                  # SEC allows 10 requests a second; stay well under
+DQ_CODES = {"1", "2", "3", "5", "6"}        # 30-59, 60-89, 90-119, non-performing matured balloon, 120+
+LATE_CODES = DQ_CODES | {"A", "B", "4"}     # plus in grace, under 30 days late, performing matured balloon
+PTYPE = {"MF": "Multifamily", "RT": "Retail", "OF": "Office", "IN": "Industrial", "LO": "Lodging",
+         "MU": "Mixed use", "HC": "Healthcare", "SS": "Self storage", "WH": "Warehouse", "MH": "Manufactured housing",
+         "CH": "Cooperative housing", "OT": "Other", "SE": "Securities", "ZZ": "Missing"}
+
+
+def local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def parse_assets(xml: bytes) -> list[dict]:
+    """One dict per loan; properties as a list of dicts. Tag names kept as in the file (lower-cased)."""
+    loans = []
+    for _, el in ET.iterparse(io.BytesIO(xml), events=("end",)):
+        if local(el.tag).lower() not in ("assets", "asset"):
+            continue
+        loan, props = {}, []
+        for ch in el:
+            t = local(ch.tag).lower()
+            if t == "property":
+                props.append({local(p.tag).lower(): (p.text or "").strip() for p in ch})
+            elif len(ch) == 0:
+                loan[t] = (ch.text or "").strip()
+        loan["_props"] = props
+        loans.append(loan)
+        el.clear()
+    return loans
+
+
+def num(v) -> float | None:
+    try:
+        return float(str(v).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def to_date(v) -> date | None:
+    try:
+        return date.fromisoformat(str(v)[:10])
+    except ValueError:
+        try:
+            return pd.to_datetime(v).date()
+        except Exception:  # noqa: BLE001
+            return None
+
+
+def property_rows(loans: list[dict], trust_cik: str) -> pd.DataFrame:
+    rows = []
+    for ln in loans:
+        bal = num(ln.get("reportperiodendactualbalanceamount")) or num(ln.get("reportperiodendscheduledloanbalanceamount"))
+        if not bal or bal <= 0:
+            continue
+        props = ln["_props"] or [{}]
+        share = bal / len(props)
+        dscr = num(ln.get("mostrecentdebtservicecoveragenetoperatingincomepercentage"))
+        for p in props:
+            rows.append({
+                "trust_cik": trust_cik, "asset_number": ln.get("assetnumber"),
+                "report_end": to_date(ln.get("reportingperiodenddate")),
+                "property_name": (p.get("propertyname") or "")[:200], "city": p.get("propertycity"),
+                "state": (p.get("propertystate") or "").upper()[:2], "zip": (p.get("propertyzip") or "")[:5],
+                "county": p.get("propertycounty"), "ptype": p.get("propertytypecode") or "ZZ",
+                "balance": round(share, 2), "maturity": to_date(ln.get("maturitydate")),
+                "status": (ln.get("paymentstatusloancode") or "").strip().upper(),
+                "dscr": dscr if dscr is not None and 0 < dscr < 10 else None,
+                "occupancy": num(p.get("mostrecentphysicaloccupancypercentage") or ln.get("mostrecentphysicaloccupancypercentage")),
+                "modified": (ln.get("modifiedindicator") or "").lower() == "true",
+            })
+    return pd.DataFrame(rows)
+
+
+def rollup(props: pd.DataFrame, period: date, today: date, members: dict[str, list[str]]) -> pd.DataFrame:
+    """props needs geo_id (county) plus balance/status/maturity/dscr. members: county geo_id -> [cbsa, state, nation]."""
+    p = props.dropna(subset=["geo_id"]).copy()
+    p["dq"] = p["status"].isin(DQ_CODES)
+    p["late"] = p["status"].isin(LATE_CODES)
+    horizon = today + timedelta(days=365)
+    p["mat12"] = p["maturity"].map(lambda d: d is not None and d <= horizon)
+    long = []
+    for gid, sub in p.groupby("geo_id"):
+        for g in [gid] + members.get(gid, []):
+            long.append(sub.assign(agg=g))
+    if not long:
+        return pd.DataFrame(columns=["metric_id", "geo_id", "period", "value", "moe"])
+    x = pd.concat(long, ignore_index=True)
+    x["bal_dq"] = x["balance"] * x["dq"]
+    x["bal_late"] = x["balance"] * x["late"]
+    x["bal_mat"] = x["balance"] * x["mat12"]
+    x["dscr_w"] = x["balance"] * x["dscr"]
+    x["bal_dscr"] = x["balance"] * x["dscr"].notna()
+    g = x.groupby("agg").agg(bal=("balance", "sum"), dq=("bal_dq", "sum"), late=("bal_late", "sum"),
+                             mat=("bal_mat", "sum"), dw=("dscr_w", "sum"), bd=("bal_dscr", "sum"),
+                             loans=("asset_number", "nunique"))
+    out = {
+        "cmbs_balance_usd": g["bal"].round(0),
+        "cmbs_dq_pct": (100 * g["dq"] / g["bal"]).round(2),
+        "cmbs_late_pct": (100 * g["late"] / g["bal"]).round(2),
+        "cmbs_maturing_12m_pct": (100 * g["mat"] / g["bal"]).round(2),
+        "cmbs_dscr": (g["dw"] / g["bd"]).where(g["bd"] > 0).round(2),
+    }
+    frames = []
+    for mid, s in out.items():
+        s = s[g["loans"] >= (1 if mid == "cmbs_balance_usd" else 3)].dropna()   # ratios need 3+ loans
+        frames.append(pd.DataFrame({"metric_id": mid, "geo_id": s.index, "period": period, "value": s.values, "moe": None}))
+    return pd.concat(frames, ignore_index=True)
+
+
+class SecCmbsLoader(Loader):
+    source_id = "sec_cmbs"
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        ua = os.environ.get("SEC_USER_AGENT", "").strip()
+        self.ua = {"User-Agent": ua, "Accept-Encoding": "gzip, deflate"} if "@" in ua else None
+
+    def sec(self, url: str):
+        time.sleep(PAUSE)
+        for attempt in range(3):
+            r = self.http.get(url, headers=self.ua, timeout=120)
+            if r.status_code in (429, 503):
+                time.sleep(5 * (attempt + 1))
+                continue
+            return r
+        return r
+
+    def seen(self) -> set[str]:
+        if not self.ctx:
+            return set()
+        with self.ctx.conn.cursor() as cur:
+            cur.execute("select accession from core.cmbs_filing")
+            return {a for (a,) in cur.fetchall()}
+
+    def candidates(self) -> list[tuple[str, str, str, str]]:
+        """(cik, accession, company, filed) for CMBS-looking ABS-EE filings in recent daily indexes."""
+        if self.ctx:
+            with self.ctx.conn.cursor() as cur:
+                cur.execute("select max(filed) from core.cmbs_filing")
+                last = cur.fetchone()[0]
+        else:
+            last = None
+        start = (last - timedelta(days=3)) if last else date.today() - timedelta(days=FIRST_LOOKBACK_DAYS)
+        out, d = [], start
+        while d <= date.today():
+            if d.weekday() < 5:
+                r = self.sec(DAILY_INDEX.format(y=d.year, q=(d.month - 1) // 3 + 1, d=d))
+                if r.ok:
+                    for line in r.text.splitlines():
+                        if not line.startswith("ABS-EE"):
+                            continue
+                        m = re.match(r"^(ABS-EE(?:/A)?)\s+(.+?)\s{2,}(\d+)\s+(\d{8})\s+(\S+)", line)
+                        if not m:
+                            continue
+                        company, cik, filed, path = m.group(2).strip(), m.group(3), m.group(4), m.group(5)
+                        if CMBS_NAME.search(company) and not NOT_CMBS.search(company):
+                            acc = path.rsplit("/", 1)[-1].replace(".txt", "")
+                            out.append((cik, acc, company, f"{filed[:4]}-{filed[4:6]}-{filed[6:]}"))
+            d += timedelta(days=1)
+        return out
+
+    def fetch(self) -> list[RawFile]:
+        if not self.ua:
+            print("::warning::sec_cmbs: SEC_USER_AGENT secret not set (SEC requires a contact email); skipped")
+            return []
+        seen = self.seen()
+        todo = [c for c in self.candidates() if c[1] not in seen][:MAX_FILINGS_PER_RUN]
+        print(f"  sec_cmbs: {len(todo)} new CMBS ABS-EE filings to read")
+        bundle = []
+        for cik, acc, company, filed in todo:
+            try:
+                idx = self.sec(FILING_INDEX.format(cik=int(cik), acc=acc.replace("-", "")))
+                if not idx.ok:
+                    continue
+                items = idx.json().get("directory", {}).get("item", [])
+                ex = next((i["name"] for i in items if re.search(r"ex-?102.*\.xml$", i["name"], re.I)), None)
+                if not ex:
+                    continue
+                x = self.sec(DOC.format(cik=int(cik), acc=acc.replace("-", ""), name=ex))
+                if not x.ok:
+                    continue
+                props = property_rows(parse_assets(x.content), cik)
+                if props.empty:
+                    continue
+                props["accession"], props["company"], props["filed"] = acc, company, filed
+                bundle.append(props)
+            except Exception as e:  # noqa: BLE001
+                print(f"::warning::sec_cmbs: {company} {acc}: {type(e).__name__}: {str(e)[:150]}")
+        if not bundle and not todo and self.ctx:
+            # nothing new: still re-roll the book this month if this month's values don't exist yet
+            have = self.ctx.existing_periods(["cmbs_balance_usd"])
+            if date.today().replace(day=1) in have:
+                return []
+        df = pd.concat(bundle, ignore_index=True) if bundle else pd.DataFrame()
+        data = df.to_csv(index=False).encode() if len(df) else b""
+        return [RawFile(dataset=f"{date.today():%Y-%m-%d}", data=data or b"empty", ext="csv",
+                        url=f"EDGAR ABS-EE, {len(bundle)} filings")]
+
+    def county_lookup(self) -> dict[tuple[str, str], str]:
+        with self.ctx.conn.cursor() as cur:
+            cur.execute("select geo_id, name, state_fips from core.geography where level = 'county'")
+            return {(st, norm(str(n).split(",")[0])): gid for gid, n, st in cur.fetchall()}
+
+    def members(self) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        with self.ctx.conn.cursor() as cur:
+            cur.execute("""select from_geo, to_geo from core.geo_crosswalk
+                           where method = 'membership' and from_geo like 'county:%' and to_geo like 'cbsa:%'""")
+            for f, t in cur.fetchall():
+                out.setdefault(f, []).append(t)
+            cur.execute("select geo_id, state_fips from core.geography where level = 'county'")
+            for gid, st in cur.fetchall():
+                out.setdefault(gid, []).extend([f"state:{st}", "nation:US"])
+        return out
+
+    def parse(self, raw: RawFile) -> Parsed:
+        new = pd.read_csv(io.BytesIO(raw.data), dtype=str) if raw.data != b"empty" else pd.DataFrame()
+        today = date.today()
+        period = today.replace(day=1)
+        obs = pd.DataFrame(columns=["metric_id", "geo_id", "period", "value", "moe"])
+        notes = {"new_property_rows": int(len(new)), "new_filings": int(new["accession"].nunique()) if len(new) else 0}
+        if self.ctx:
+            book = self.store_and_read(new)
+            lookup = self.county_lookup()
+            book["geo_id"] = [lookup.get((STATE_FIPS.get(s or ""), norm(c or ""))) for s, c in zip(book["state"], book["county"])]
+            notes["trusts"] = int(book["trust_cik"].nunique())
+            notes["placed_in_county_share"] = round(float(book["geo_id"].notna().mean()), 4) if len(book) else 0
+            notes["by_status"] = book["status"].value_counts().head(12).to_dict()
+            obs = rollup(book, period, today, self.members())
+            obs = self.keep_declared_levels(obs) if len(obs) else obs
+        p = Parsed(obs=obs, geos=empty_geos(),
+                   expectations=Expectations(min_rows=50, min_places={"state": 30}, max_null_share=0.0,
+                                             revision_tolerance=1.0, max_big_revision_share=1.0))
+        p.notes = notes
+        return p
+
+    def store_and_read(self, new: pd.DataFrame) -> pd.DataFrame:
+        """Replace each trust's rows with its newest report, then return the whole current book."""
+        cols = ["trust_cik", "asset_number", "report_end", "property_name", "city", "state", "zip", "county", "ptype",
+                "balance", "maturity", "status", "dscr", "occupancy", "modified"]
+        with self.ctx.conn.cursor() as cur:
+            if len(new):
+                for acc, sub in new.groupby("accession"):
+                    cik = sub["trust_cik"].iloc[0]
+                    rep = sub["report_end"].dropna().max()
+                    cur.execute("select max(report_end) from core.cmbs_loan where trust_cik = %s", (cik,))
+                    have = cur.fetchone()[0]
+                    if have is None or (rep and str(rep) >= str(have)):
+                        cur.execute("delete from core.cmbs_loan where trust_cik = %s", (cik,))
+                        with cur.copy(f"copy core.cmbs_loan ({', '.join(cols)}) from stdin") as cp:
+                            for r in sub[cols].itertuples(index=False):
+                                cp.write_row([None if (v is None or (isinstance(v, float) and pd.isna(v)) or v == "") else v
+                                              for v in r])
+                    cur.execute("""insert into core.cmbs_filing (accession, trust_cik, company, filed, report_end, rows)
+                                   values (%s, %s, %s, %s, %s, %s) on conflict (accession) do nothing""",
+                                (acc, cik, sub["company"].iloc[0], sub["filed"].iloc[0], rep or None, len(sub)))
+            cur.execute(f"select {', '.join(cols)} from core.cmbs_loan")
+            book = pd.DataFrame(cur.fetchall(), columns=cols)
+        book["balance"] = pd.to_numeric(book["balance"], errors="coerce").fillna(0)
+        book["dscr"] = pd.to_numeric(book["dscr"], errors="coerce")
+        book["maturity"] = book["maturity"].map(lambda v: v if isinstance(v, date) else to_date(v) if v else None)
+        book["status"] = book["status"].fillna("").astype(str)
+        return book

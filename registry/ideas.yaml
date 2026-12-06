@@ -111,7 +111,7 @@ ideas:
       market, price cuts), Indeed job postings (weekly), plus 3-month and 6-month windows on the map.
   momentum_county:
     title: Realtor.com listings by county
-    status: idea
+    status: live
     category: New layer
     notes: >-
       Same listings data for about 3,000 counties. Adds roughly 50-100 MB, so it waits on the Supabase Pro decision.

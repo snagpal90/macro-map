@@ -187,3 +187,10 @@ sources:
     schedule: daily
     lag: "Daily; only cases someone has pulled from PACER, so big cases show up and small ones may not"
     stale_after_days: 100000
+  sec_cmbs:
+    name: SEC Form ABS-EE CMBS loan data (public deals)
+    agency: U.S. Securities and Exchange Commission (EDGAR)
+    homepage: https://www.sec.gov/edgar/search/#/forms=ABS-EE
+    schedule: daily
+    lag: "Monthly; each trust files about 2-4 weeks after its reporting period. Public deals since late 2016 only (no 144A, no CRE CLOs)"
+    stale_after_days: 70

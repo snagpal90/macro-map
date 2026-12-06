@@ -15,6 +15,7 @@ from .indeed import IndeedLoader
 from .iso_queues import IsoQueuesLoader
 from .uscourts_bankruptcy import UsCourtsBankruptcyLoader
 from .courtlistener_ch11 import CourtListenerCh11Loader
+from .sec_cmbs import SecCmbsLoader
 from .realtor import RealtorLoader
 from .hifld_grid import HifldGridLoader
 from .lbnl_queues import LbnlQueuesLoader
@@ -48,4 +49,5 @@ LOADERS = {
     "iso_queues": IsoQueuesLoader,
     "uscourts_bankruptcy": UsCourtsBankruptcyLoader,
     "courtlistener": CourtListenerCh11Loader,
+    "sec_cmbs": SecCmbsLoader,
 }
