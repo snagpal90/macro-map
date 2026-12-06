@@ -51,6 +51,10 @@ interface Props {
   grid: boolean;
   /** PMTiles with layers "lines" and "subs"; no URL means no grid overlay */
   gridUrl?: string;
+  /** Show rail, intermodal ramps, ports and airports */
+  freight?: boolean;
+  /** PMTiles with layers "rail", "ramps", "ports", "airports" */
+  freightUrl?: string;
   selected: string | null; // geo_id
   fitTo: { bbox: BBox; key: number } | null;
   onHover: (h: HoverInfo | null) => void;
@@ -141,6 +145,27 @@ export default function MapView(p: Props) {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, ["match", ["get", "kv"], 765, 3, 500, 2.6, 345, 2, 1.6],
             10, ["match", ["get", "kv"], 765, 7, 500, 6, 345, 5, 4]] } });
     }
+    // Freight overlay: Class I rail, intermodal ramps, ports (sized by tonnage), commercial airports
+    const fu = props.current.freightUrl;
+    if (fu) {
+      const url = fu.startsWith("http") ? fu : location.origin + fu;
+      if (!m.getSource("freight"))
+        m.addSource("freight", { type: "vector", url: `pmtiles://${url}`, attribution: "Freight: BTS NTAD" });
+      const vis = props.current.freight ? "visible" : "none";
+      const ring = dark ? "#0b0e13" : "#fffdf8";
+      m.addLayer({ id: "freight-rail", type: "line", source: "freight", "source-layer": "rail", layout: { visibility: vis, "line-cap": "round" },
+        paint: { "line-color": dark ? "#c9cdd6" : "#3d3a35", "line-opacity": 0.65,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.5, 8, 1.2, 11, 2] } });
+      m.addLayer({ id: "freight-ports", type: "circle", source: "freight", "source-layer": "ports", layout: { visibility: vis },
+        paint: { "circle-color": "#2f6fd0", "circle-opacity": 0.85, "circle-stroke-color": ring, "circle-stroke-width": 1.2,
+          "circle-radius": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "tons"], 0]], 0, 3, 5000, 7, 16000, 14] } });
+      m.addLayer({ id: "freight-airports", type: "circle", source: "freight", "source-layer": "airports", layout: { visibility: vis },
+        paint: { "circle-color": "#7c3aed", "circle-stroke-color": ring, "circle-stroke-width": 1,
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2.5, 10, 5] } });
+      m.addLayer({ id: "freight-ramps", type: "circle", source: "freight", "source-layer": "ramps", layout: { visibility: vis },
+        paint: { "circle-color": "#d4380d", "circle-stroke-color": ring, "circle-stroke-width": 1,
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 2.5, 10, 6] } });
+    }
     prevBins.current = null;
     selectedRef.current = null;
     ready.current = true;
@@ -206,6 +231,20 @@ export default function MapView(p: Props) {
       popup.setLngLat(e.lngLat).setHTML(`<b>${name}</b><br>${pr.volt} kV substation${pr.lines ? ` · ${pr.lines} lines` : ""}`).addTo(m);
     });
     m.on("mouseleave", "grid-subs", () => popup.remove());
+    const esc = (v: unknown) => String(v ?? "").replace(/[<>&]/g, "");
+    const tons = (v: unknown) => (typeof v === "number" && v > 0 ? `${(v / 1e6).toFixed(1)}M tons` : "");
+    const FREIGHT_TIP: Record<string, (p: Record<string, unknown>) => string> = {
+      "freight-ramps": (p) => `<b>${esc(p.name) || "Intermodal terminal"}</b><br>Rail intermodal ramp · ${esc(p.rail)}<br>${esc(p.city)}`,
+      "freight-ports": (p) => `<b>${esc(p.name)}</b><br>Port · ${tons(p.tons)} total${p.foreign ? `, ${tons(p.foreign)} foreign` : ""}<br><span style="opacity:.7">USACE principal ports</span>`,
+      "freight-airports": (p) => `<b>${esc(p.name)} (${esc(p.code)})</b><br>Part 139 airport · ${esc(p.city)}`,
+    };
+    for (const id of Object.keys(FREIGHT_TIP)) {
+      m.on("mousemove", id, (e) => {
+        const pr = (e.features?.[0]?.properties ?? {}) as Record<string, unknown>;
+        popup.setLngLat(e.lngLat).setHTML(FREIGHT_TIP[id](pr)).addTo(m);
+      });
+      m.on("mouseleave", id, () => popup.remove());
+    }
     m.on("zoomend", () => props.current.onZoom(m.getZoom()));
     m.once("load", () => props.current.onZoom(m.getZoom()));
     return () => m.remove();
@@ -281,6 +320,12 @@ export default function MapView(p: Props) {
     for (const id of ["grid-lines", "grid-subs"])
       if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", p.grid ? "visible" : "none");
   }, [p.grid]);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready.current) return;
+    for (const id of ["freight-rail", "freight-ports", "freight-airports", "freight-ramps"])
+      if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", p.freight ? "visible" : "none");
+  }, [p.freight]);
 
   // Tilt for 3D
   useEffect(() => {

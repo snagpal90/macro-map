@@ -78,12 +78,12 @@ function Main({ email }: { email: string | null }) {
   const [menu, setMenu] = useState(false);
   const [themeId, setThemeId] = useState(() => localStorage.getItem("overlay.theme.v2") ?? DEFAULT_THEME);
   useEffect(() => localStorage.setItem("overlay.theme.v2", themeId), [themeId]);
-  const [view, setView] = useState<{ threeD: boolean; dark: boolean; smooth: boolean; grid: boolean }>(() => {
-    try { return { threeD: false, dark: false, smooth: false, grid: false, ...JSON.parse(localStorage.getItem("overlay.view") ?? "{}") }; }
-    catch { return { threeD: false, dark: false, smooth: false }; }
+  const [view, setView] = useState<{ threeD: boolean; dark: boolean; smooth: boolean; grid: boolean; freight: boolean }>(() => {
+    try { return { threeD: false, dark: false, smooth: false, grid: false, freight: false, ...JSON.parse(localStorage.getItem("overlay.view") ?? "{}") }; }
+    catch { return { threeD: false, dark: false, smooth: false, grid: false, freight: false }; }
   });
   useEffect(() => localStorage.setItem("overlay.view", JSON.stringify(view)), [view]);
-  const toggle = (k: "threeD" | "dark" | "smooth" | "grid") => setView((v) => ({ ...v, [k]: !v[k] }));
+  const toggle = (k: "threeD" | "dark" | "smooth" | "grid" | "freight") => setView((v) => ({ ...v, [k]: !v[k] }));
   const theme = view.dark ? DARK_THEME : themeOf(themeId);
   const [startOpen, setStartOpen] = useState(() => localStorage.getItem("overlay.start") !== "closed");
   useEffect(() => localStorage.setItem("overlay.start", startOpen ? "open" : "closed"), [startOpen]);
@@ -434,7 +434,7 @@ function Main({ email }: { email: string | null }) {
             <div className="title-select-wrap">
               <span className="title-text">{metric?.name ?? "Choose a layer"}</span>
               <select className="title-select" value={metric?.metric_id ?? ""} onChange={(e) => setMetricId(e.target.value)} aria-label="Layer">
-                {["Momentum (monthly & weekly)", "Credit & distress", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "People & households", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"].map((grp) => {
+                {["Momentum (monthly & weekly)", "Credit & distress", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "People & households", "Freight & logistics", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"].map((grp) => {
                   const ms = mapMetrics.filter((m) => groupOf(m) === grp);
                   return ms.length ? (
                     <optgroup key={grp} label={grp}>
@@ -506,6 +506,7 @@ function Main({ email }: { email: string | null }) {
         <div className="map-wrap">
           <MapView boundaries={boundaries} level={level ?? "state"} bins={flowScale?.bins ?? scale?.bins ?? emptyBins} tvals={flowScale?.tvals ?? tvals} colors={flowScale?.colors ?? scale?.colors ?? SEQUENTIAL}
             smooth={view.smooth} threeD={view.threeD} dark={view.dark} grid={view.grid} gridUrl={DEMO ? undefined : "/tiles/grid.pmtiles"}
+            freight={view.freight} freightUrl={DEMO ? undefined : "/tiles/freight.pmtiles"}
             selected={selected} fitTo={fitTo} onHover={setHover} onSelect={(g) => selectPlace(g)} onZoom={setZoom} blankBasemap={api.demo} />
           {metric && flowScale && flows && (
             <div className="legend">
@@ -564,6 +565,7 @@ function Main({ email }: { email: string | null }) {
             <button className={"vb" + (view.threeD ? " on" : "")} onClick={() => toggle("threeD")} title="Raise each place by its value">3D</button>
             <button className={"vb" + (view.smooth ? " on" : "")} onClick={() => toggle("smooth")} title="Continuous color instead of 7 steps">Smooth</button>
             {!DEMO && <button className={"vb" + (view.grid ? " on" : "")} onClick={() => toggle("grid")} title="High-voltage transmission lines (230 kV+) and substations. HIFLD data, frozen around 2022-23">Grid</button>}
+            {!DEMO && <button className={"vb" + (view.freight ? " on" : "")} onClick={() => toggle("freight")} title="Class I rail lines, rail intermodal ramps, principal ports and commercial airports (BTS National Transportation Atlas)">Freight</button>}
             <button className={"vb" + (view.dark ? " on" : "")} onClick={() => toggle("dark")} title="Dark map">
               <svg viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z" /></svg>
             </button>
@@ -573,6 +575,15 @@ function Main({ email }: { email: string | null }) {
               {[["765", "#d4380d"], ["500", "#fa8c16"], ["345", "#7c3aed"], ["230", "#475569"]].map(([k, c]) => (
                 <span key={k}><i style={{ background: c }} />{k}</span>))}
               <span className="muted">kV · dots are substations · HIFLD, ~2022</span>
+            </div>
+          )}
+          {view.freight && !DEMO && (
+            <div className="gridkey freightkey" aria-label="Freight key" style={view.grid ? { bottom: 116 } : undefined}>
+              <span><i className="ln" style={{ background: view.dark ? "#c9cdd6" : "#3d3a35" }} />Class I rail</span>
+              <span><i className="dt" style={{ background: "#d4380d" }} />Intermodal ramp</span>
+              <span><i className="dt" style={{ background: "#2f6fd0" }} />Port (size = tons)</span>
+              <span><i className="dt" style={{ background: "#7c3aed" }} />Airport</span>
+              <span className="muted">BTS NTAD</span>
             </div>
           )}
           {hover && hoverText && (

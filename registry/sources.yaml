@@ -136,6 +136,13 @@ sources:
     schedule: weekly
     lag: "Republished every year or two; each version is stored separately"
     stale_after_days: 1100
+  ntad_freight:
+    name: BTS National Transportation Atlas Database (freight facilities)
+    agency: U.S. DOT Bureau of Transportation Statistics
+    homepage: https://www.bts.gov/ntad
+    schedule: weekly
+    lag: "Updated by BTS a few times a year; ports and airports layers lag a year or more"
+    stale_after_days: 730
   hifld_grid:
     name: HIFLD transmission lines and substations (public mirrors)
     agency: DHS Homeland Infrastructure Foundation-Level Data, hosted by Oak Ridge National Laboratory

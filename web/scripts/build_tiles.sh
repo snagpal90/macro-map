@@ -24,3 +24,15 @@ if [ -s "$GRID/lines.geojsonl" ] && [ -s "$GRID/subs.geojsonl" ]; then
     --attribution='Grid: HIFLD (DHS), via ORNL and NASA NCCS'
 fi
 ls -la "$ROOT/web/tiles-build"
+
+# Freight overlay: Class I rail, intermodal ramps, principal ports, Part 139 airports (BTS NTAD; skipped if unreachable)
+FR="$(mktemp -d)"
+python "$ROOT/web/scripts/freight_geojson.py" "$FR" || true
+LAYERS=()
+for l in rail ramps ports airports; do [ -s "$FR/$l.geojsonl" ] && LAYERS+=(-L "$l:$FR/$l.geojsonl"); done
+if [ ${#LAYERS[@]} -gt 0 ]; then
+  tippecanoe -o "$ROOT/web/tiles-build/freight.pmtiles" --force -Z3 -z11 \
+    --drop-densest-as-needed --extend-zooms-if-still-dropping "${LAYERS[@]}" \
+    --attribution='Freight: BTS National Transportation Atlas Database'
+fi
+ls -la "$ROOT/web/tiles-build"

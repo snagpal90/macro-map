@@ -78,6 +78,7 @@ export function groupOf(m: Metric): string {
   if (/^(cmbs_|bk_)/.test(m.metric_id)) return "Credit & distress";
   if (/^(defense_|dod_)/.test(m.metric_id)) return "Defense industrial";
   if (/^(power_|dc_|ix_|isoq_|grid_)/.test(m.metric_id)) return "Power & data centers";
+  if (/^freight_/.test(m.metric_id)) return "Freight & logistics";
   if (/(_to_income|^acs_median_(hh_income|gross_rent|home_value)|_per_permit_)/.test(m.metric_id)) return "Affordability & supply";
   if (/^acs_/.test(m.metric_id)) return "People & households";
   if (/^irs_|^pop_net/.test(m.metric_id)) return "Migration";
@@ -98,6 +99,9 @@ export const CALC: Record<string, string> = {
   bk_business_12m: "Business bankruptcy cases filed in the 12 months to each quarter, read from the US Courts F-5A tables (by the debtor's county); metros and states add up their counties.",
   bk_ch11_12m: "Chapter 11 cases filed in the 12 months to each quarter, read from the US Courts F-5A tables (by the debtor's county); metros and states add up their counties.",
   bk_consumer_12m: "Non-business bankruptcy cases filed in the 12 months to each quarter, read from the US Courts F-5A tables (by the debtor's county); metros and states add up their counties.",
+  freight_ramp_km: "Straight-line distance from each county's center to the nearest rail intermodal terminal (BTS NTAD TOFC/COFC facilities).",
+  freight_port_km: "Straight-line distance from each county's center to the nearest USACE principal port with 1 million+ tons of foreign trade a year (BTS NTAD principal ports).",
+  freight_airport_km: "Straight-line distance from each county's center to the nearest FAA Part 139 Class I airport (BTS NTAD aviation facilities).",
   cmbs_balance_usd: "Sum of current loan balances from public CMBS loan-level filings (SEC Form ABS-EE, newest report per deal), placed by property address; a multi-property loan's balance is split evenly across its properties.",
   cmbs_dq_pct: "Balance of loans 30+ days delinquent or past maturity and not paying off (CREFC status 1, 2, 3, 5, 6) ÷ total CMBS balance in the area, from SEC Form ABS-EE loan-level filings. Blank with fewer than 3 loans.",
   cmbs_late_pct: "Balance of loans delinquent, in grace, under 30 days late, or matured and still paying (CREFC status 1-6, A, B) ÷ total CMBS balance in the area (SEC Form ABS-EE). Blank with fewer than 3 loans.",

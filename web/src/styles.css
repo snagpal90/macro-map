@@ -602,3 +602,5 @@ tbody tr:hover, .watch-row:hover { background: var(--fill); }
 .layer-calc b, .dir-calc b { color: var(--ink); font-weight: 600; }
 .dir-name .excl { margin-left: 8px; }
 .excl { cursor: help; }
+.freightkey i.dt { width: 9px; height: 9px; border-radius: 50%; }
+.freightkey i.ln { width: 14px; height: 2px; }

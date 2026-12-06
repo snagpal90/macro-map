@@ -420,6 +420,38 @@ metrics:
     frequency: annual
     levels: [nation, state, cbsa, county, tract]
     status: live
+  # ---- Freight & logistics ----
+  freight_ramp_km:
+    name: Distance to a rail intermodal terminal (km)
+    description: "Straight-line distance from the county's center to the nearest rail intermodal terminal, where containers and trailers move between trucks and trains (BTS NTAD, TOFC/COFC facilities). Lower is closer."
+    unit: km
+    source: ntad_freight
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live
+  freight_port_km:
+    name: Distance to a major seaport (km)
+    description: "Straight-line distance from the county's center to the nearest USACE principal port that handles 1 million+ tons of foreign trade a year (BTS NTAD). Measures port tonnage of all cargo types, not just containers."
+    unit: km
+    source: ntad_freight
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live
+  freight_airport_km:
+    name: Distance to a commercial airport (km)
+    description: "Straight-line distance from the county's center to the nearest FAA Part 139 Class I airport, certificated for scheduled large-airline service (BTS NTAD aviation facilities). Cargo-specific volumes come in a later layer."
+    unit: km
+    source: ntad_freight
+    role: context
+    frequency: annual
+    levels: [county]
+    growth: diff
+    status: live
+
   # ---- People & households (Census ACS 5-year) ----
   acs_pop:
     name: Population (ACS)
