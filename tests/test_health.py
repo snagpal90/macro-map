@@ -28,3 +28,42 @@ def test_tally_counts_active_acute_and_asc():
     assert notes == {"hospitals": 2, "beds": 325, "asc": 2}
     assert g.loc["county:06037", "hc_hospitals"] == 2 and g.loc["county:06037", "hc_hospital_beds"] == 325
     assert g.loc["county:48201", "hc_asc_count"] == 1
+
+
+def test_hospitals_systems_and_mm_health(conn):
+    import io
+
+    from pipeline.loaders.ahrq_systems import AhrqSystemsLoader, linkage_links
+    from pipeline.loaders.base import Context, RawFile
+    from pipeline.loaders.cms_pos import CmsPosLoader
+    from pipeline import registry
+
+    html = ('<a href="/sites/default/files/wysiwyg/chsp/compendium/chsp-hospital-linkage-2023.csv">x</a>'
+            '<a href="/sites/default/files/wysiwyg/chsp/compendium/2023-hospital-linkage-techdoc.pdf">y</a>'
+            '<a href="/sites/default/files/wysiwyg/chsp/compendium/chsp-hospital-linkage-2022.xlsx">z</a>')
+    assert linkage_links(html) == {2023: "https://www.ahrq.gov/sites/default/files/wysiwyg/chsp/compendium/chsp-hospital-linkage-2023.csv",
+                                   2022: "https://www.ahrq.gov/sites/default/files/wysiwyg/chsp/compendium/chsp-hospital-linkage-2022.xlsx"}
+    with conn.cursor() as cur:
+        cur.execute("""insert into core.geography (geo_id, level, code, name, state_fips) values
+                       ('county:06037', 'county', '06037', 'Los Angeles County', '06'),
+                       ('cbsa:31080', 'cbsa', '31080', 'Los Angeles-Long Beach-Anaheim, CA', null)""")
+        cur.execute("""insert into core.geo_crosswalk (from_geo, to_geo, weight, method)
+                       values ('county:06037', 'cbsa:31080', 1, 'membership')""")
+    pos = pd.DataFrame({"PRVDR_CTGRY_CD": ["01", "01"], "PRVDR_CTGRY_SBTYP_CD": ["01", "01"], "PGM_TRMNTN_CD": ["00", "00"],
+                        "BED_CNT": ["886", "120"], "FIPS_STATE_CD": ["06", "06"], "FIPS_CNTY_CD": ["037", "037"],
+                        "PRVDR_NUM": ["050625", "050999"], "FAC_NAME": ["CEDARS-SINAI MEDICAL CENTER", "SMALL HOSPITAL"]})
+    buf = io.BytesIO()
+    pos.to_csv(buf, index=False)
+    ld = CmsPosLoader(registry.load().metrics_for("cms_pos"), context=Context(conn))
+    p = ld.parse(RawFile("2025-06", buf.getvalue(), "csv"))
+    assert p.write(conn) == 1
+    links = pd.DataFrame({"health_sys_id": ["HSI1"] * 1000, "health_sys_name": ["Cedars-Sinai Health System"] * 1000,
+                          "ccn": ["050625"] + [f"{i:06d}" for i in range(1, 1000)]})
+    a = AhrqSystemsLoader([], context=Context(conn)).parse(RawFile("linkage-2023", links.to_csv(index=False).encode(), "csv"))
+    assert a.write(conn) == 1
+    with conn.cursor() as cur:
+        cur.execute("select public.mm_health('cbsa:31080')")
+        h = cur.fetchone()[0]
+    assert h["hospitals"] == 2 and h["beds"] == 1006
+    assert h["systems"][0]["name"] == "Cedars-Sinai Health System" and h["systems"][1]["independent"] is True
+    assert h["largest"][0]["name"] == "Cedars-Sinai Medical Center"

@@ -7,6 +7,7 @@ from .ntad_freight import NtadFreightLoader
 from .census_trade import CensusTradeLoader
 from .faa_cargo import FaaCargoLoader
 from .cms_pos import CmsPosLoader
+from .ahrq_systems import AhrqSystemsLoader
 from .census_bps import CensusBpsLoader
 from .census_cbp import CensusCbpLoader
 from .eia_860m import Eia860mLoader
@@ -48,6 +49,7 @@ LOADERS = {
     "census_trade": CensusTradeLoader,
     "faa_cargo": FaaCargoLoader,
     "cms_pos": CmsPosLoader,
+    "ahrq_systems": AhrqSystemsLoader,
     "irs_migration": IrsMigrationLoader,
     "fema_nri": FemaNriLoader,
     "hifld_grid": HifldGridLoader,

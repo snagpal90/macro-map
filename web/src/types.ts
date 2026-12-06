@@ -127,6 +127,17 @@ export interface TradeInfo {
   products: TradeItem[];
 }
 
+export interface HealthSystem { name: string; hospitals: number; beds: number; independent: boolean }
+export interface HealthInfo {
+  geo_id: string;
+  period: string | null;
+  systems_year: number | null;
+  hospitals: number;
+  beds: number;
+  systems: HealthSystem[];
+  largest: { name: string; beds: number; system: string }[];
+}
+
 export interface Api {
   demo: boolean;
   metrics(): Promise<Metric[]>;
@@ -142,6 +153,7 @@ export interface Api {
   directory(): Promise<DirEntry[]>;
   flows(geoId: string, year?: number): Promise<FlowsInfo>;
   trade(geoId: string): Promise<TradeInfo>;
+  health(geoId: string): Promise<HealthInfo>;
   bankruptcies(days: number, all: boolean): Promise<BankruptcyList>;
 }
 

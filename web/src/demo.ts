@@ -131,6 +131,13 @@ export const demoApi: Api = {
     return delay({ geo_id: g, year: 2023, years: [2021, 2022, 2023], from: top(1), to: top(-1), net,
       total_in: 52000, total_out: 47000 });
   },
+  health: (g) => delay({
+    geo_id: g, period: "2025-06-01", systems_year: 2023, hospitals: 62, beds: 21400,
+    systems: [{ name: "Cedars-Sinai Health System", hospitals: 3, beds: 1300, independent: false },
+              { name: "Kaiser Foundation Hospitals", hospitals: 12, beds: 3900, independent: false },
+              { name: "Independent / not in a system", hospitals: 14, beds: 2100, independent: true }].sort((a, b) => b.beds - a.beds),
+    largest: [{ name: "Cedars-Sinai Medical Center", beds: 886, system: "Cedars-Sinai Health System" }],
+  }),
   trade: (g) => delay({
     geo_id: g, period: "2026-09-01", total: 3.1e11,
     ports: [{ name: "Los Angeles, CA", value: 1.6e11, container: 1.4e11, air: 0 }, { name: "Long Beach, CA", value: 1.1e11, container: 1.0e11, air: 0 },

@@ -43,6 +43,7 @@ export const liveApi: Api = {
   deleteIdea: (id) => rpc("mm_idea_delete", { p_id: id }),
   directory: () => cached("directory", () => rpc("mm_directory")),
   bankruptcies: (d, all) => rpc("mm_bankruptcies", { p_days: d, p_all: all }),
+  health: (g) => cached(`health|${g}`, () => rpc("mm_health", { p_geo_id: g })),
   trade: (g) => cached(`trade|${g}`, () => rpc("mm_trade", { p_geo_id: g })),
   flows: (g, y) => cached(`flows|${g}|${y ?? ""}`, () => rpc("mm_flows", { p_geo_id: g, p_year: y ?? null })),
 };

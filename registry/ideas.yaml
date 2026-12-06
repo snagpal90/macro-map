@@ -178,7 +178,7 @@ ideas:
       so port-by-port container counts would need each port authority's own reports (not built).
   healthcare_mob:
     title: Healthcare systems for medical office (MOB)
-    status: idea
+    status: in_progress
     category: Healthcare & senior housing
     notes: >-
       Queued after freight. CMS Provider of Services (hospitals, surgery centers, beds), AHRQ Compendium of US

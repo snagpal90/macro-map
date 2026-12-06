@@ -150,6 +150,12 @@ sources:
     schedule: weekly
     lag: "Quarterly snapshots, posted one to two quarters after the quarter ends"
     stale_after_days: 400
+  ahrq_systems:
+    name: AHRQ Compendium of U.S. Health Systems (hospital linkage)
+    agency: Agency for Healthcare Research and Quality
+    homepage: https://www.ahrq.gov/chsp/data-resources/compendium.html
+    schedule: weekly
+    lag: "Yearly; each edition describes systems about two years earlier"
   faa_cargo:
     name: FAA all-cargo landed weight by airport
     agency: Federal Aviation Administration

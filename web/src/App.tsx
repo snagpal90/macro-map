@@ -14,7 +14,7 @@ import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
 import { binOf, DARK_THEME, DEFAULT_THEME, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
 import { CALC, CALC_TIP, isOverlayCalc, fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
-import type { BBox, FlowRow, FlowsInfo, TradeInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
+import type { BBox, FlowRow, FlowsInfo, HealthInfo, TradeInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
 
 const api = DEMO ? demoApi : liveApi;
 const boundaries = DEMO ? demoBoundaries : liveBoundaries;
@@ -238,6 +238,15 @@ function Main({ email }: { email: string | null }) {
     api.trade(selected).then((t) => live && setTrade(t)).catch(() => live && setTrade(null));
     return () => { live = false; };
   }, [tradeOn, selected]);
+  // Healthcare: with a hospital layer and a place selected, list the health systems there
+  const healthOn = !!metric && metric.metric_id.startsWith("hc_") && !!selected && /^(county|cbsa|state):/.test(selected);
+  const [health, setHealth] = useState<HealthInfo | null>(null);
+  useEffect(() => {
+    if (!healthOn || !selected) { setHealth(null); return; }
+    let live = true;
+    api.health(selected).then((h) => live && setHealth(h)).catch(() => live && setHealth(null));
+    return () => { live = false; };
+  }, [healthOn, selected]);
   const flowScale = useMemo(() => {
     if (!flowsOn || !flows) return null;
     const vals = Object.values(flows.net).map(Math.abs).sort((a, b) => a - b);
@@ -631,7 +640,7 @@ function Main({ email }: { email: string | null }) {
         <Ask open={askOpen} onClose={() => setAskOpen(false)} contextLabel={askLabel} getContext={askContext} suggestions={askSuggestions} />
         {(selected) && metrics && !askOpen && (
           <PlacePanel place={place} loading={placeLoading} metrics={metrics} current={metric?.metric_id ?? ""}
-            window={window_} rank={selRank} onClose={() => setSelected(null)} flows={flowsOn ? flows : null} trade={tradeOn ? trade : null} us={us}
+            window={window_} rank={selRank} onClose={() => setSelected(null)} flows={flowsOn ? flows : null} trade={tradeOn ? trade : null} health={healthOn ? health : null} us={us}
             onPickMetric={(id) => { setMetricId(id); setTab("map"); }} onOpenPlace={(g) => setSelected(g)} />
         )}
       </main>

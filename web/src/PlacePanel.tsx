@@ -1,6 +1,6 @@
 import Chart from "./Chart";
 import { CALC_TIP, fmtGrowth, fmtPeriod, fmtValue, isOverlayCalc, LEVEL_SINGULAR, ordinal } from "./format";
-import type { FlowsInfo, Metric, Place, TradeInfo, TradeItem } from "./types";
+import type { FlowsInfo, HealthInfo, Metric, Place, TradeInfo, TradeItem } from "./types";
 
 interface Props {
   place: Place | null;
@@ -14,6 +14,7 @@ interface Props {
   onOpenPlace: (geoId: string) => void;
   flows?: FlowsInfo | null;
   trade?: TradeInfo | null;
+  health?: HealthInfo | null;
   /** The nation, for "vs US" comparisons */
   us?: Place | null;
 }
@@ -61,7 +62,7 @@ function Spark({ pts }: { pts: [string, number][] }) {
 const ROLE_TITLES: Record<string, string> = { outcome: "Housing", driver: "Drivers", context: "Context" };
 const sideClass = (s: number) => (s > 0 ? "up" : s < 0 ? "down" : "");
 
-export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows, trade, us }: Props) {
+export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows, trade, health, us }: Props) {
   if (!place && !loading) return null;
   const cur = metrics.find((m) => m.metric_id === current);
   const curPts = cur && place ? place.series[cur.metric_id] : undefined;
@@ -142,6 +143,22 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
         </section>
       )}
 
+      {health && health.hospitals > 0 && (
+        <section className="flows trade">
+          <h3>Health systems here</h3>
+          <div className="muted small">{health.hospitals.toLocaleString()} acute care hospitals, {health.beds.toLocaleString()} beds</div>
+          <div className="flow-title">Largest systems by beds</div>
+          <TradeList list={health.systems.map((s) => ({ name: `${s.name} (${s.hospitals})`, value: s.beds }))} unit="beds" />
+          {health.largest.length > 0 && (
+            <>
+              <div className="flow-title">Largest hospitals</div>
+              <TradeList list={health.largest.map((h) => ({ name: h.name, value: h.beds }))} unit="beds" />
+            </>
+          )}
+          <div className="muted small flow-note">CMS Provider of Services{health.period ? ` (${fmtPeriod(health.period, "quarterly")})` : ""}; system ownership from AHRQ's Compendium of U.S. Health Systems{health.systems_year ? ` (${health.systems_year})` : ""}. Count of hospitals in brackets.</div>
+        </section>
+      )}
+
       {trade && trade.total > 0 && (
         <section className="flows trade">
           <h3>Where imports come from{trade.period ? ` (12 months to ${fmtPeriod(trade.period, "monthly")})` : ""}</h3>
@@ -197,7 +214,7 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
   );
 }
 
-function TradeList({ list }: { list: TradeItem[] }) {
+function TradeList({ list, unit = "usd" }: { list: TradeItem[]; unit?: "usd" | "beds" }) {
   const max = list[0]?.value || 1;
   return (
     <ol className="flow-list">
@@ -205,7 +222,7 @@ function TradeList({ list }: { list: TradeItem[] }) {
         <li key={(t.code ?? "") + t.name}>
           <span className="trow" title={t.name}>
             <span className="fname">{tidy(t.name)}</span>
-            <span className="fnum">{fmtValue(t.value, "usd", true)}</span>
+            <span className="fnum">{unit === "beds" ? t.value.toLocaleString() : fmtValue(t.value, "usd", true)}</span>
             <i className="fbar up" style={{ width: `${(100 * t.value) / max}%` }} />
           </span>
         </li>
