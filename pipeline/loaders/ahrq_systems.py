@@ -89,8 +89,10 @@ class AhrqSystemsLoader(Loader):
                     links = linkage_links(r.text)
             except Exception as e:  # noqa: BLE001
                 tried.append(f"{y}:{type(e).__name__}")
-        if not links:
-            raise RuntimeError(f"no hospital linkage file found on the AHRQ Compendium pages ({', '.join(tried)})")
+        if not links:   # expected while AHRQ blocks automated downloads: wait for a copy in data/manual/
+            print(f"::warning::AHRQ hospital linkage file not reachable ({', '.join(tried)}); "
+                  "add a hand-downloaded copy to data/manual/ to show health-system names")
+            return []
         y = max(links)
         r = self.get(links[y])
         return [RawFile(dataset=f"linkage-{y}", data=r.content, ext=links[y].rsplit(".", 1)[-1], url=links[y])]
