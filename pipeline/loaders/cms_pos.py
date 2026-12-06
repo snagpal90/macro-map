@@ -37,9 +37,17 @@ def snapshot_date(dist: dict) -> date | None:
 
 def pick_files(catalog: dict, first_year: int = FIRST_YEAR) -> dict[date, str]:
     """Snapshot month -> CSV URL: the newest file of each year, plus the newest overall."""
-    ds = next(d for d in catalog.get("dataset", []) if str(d.get("title", "")).strip().startswith(TITLE))
+    key = lambda t: re.sub(r"[^a-z]", "", str(t).lower().replace("&amp;", "&"))  # noqa: E731
+    want = key(TITLE)
+    found = [d for d in catalog.get("dataset", []) if key(d.get("title", "")).startswith(want)]
+    if not found:   # looser: any POS dataset about hospitals
+        found = [d for d in catalog.get("dataset", [])
+                 if "providerofservices" in key(d.get("title", "")) and "hospital" in key(d.get("title", ""))]
+    if not found:
+        titles = [d.get("title") for d in catalog.get("dataset", []) if "provider" in str(d.get("title", "")).lower()]
+        raise RuntimeError(f"POS dataset not in the CMS catalog; provider titles seen: {titles[:10]}")
     files: dict[date, str] = {}
-    for dist in ds.get("distribution", []):
+    for dist in [x for d in found for x in d.get("distribution", [])]:
         url = dist.get("downloadURL") or ""
         if not url.lower().endswith(".csv"):
             continue
