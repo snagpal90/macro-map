@@ -33,7 +33,7 @@ const PREFS: Record<Level, Level[]> = {
   tract: ["tract", "county", "cbsa", "state"],
 };
 // Auto zoom bands: states, then metros, then counties, then tracts
-const autoTarget = (z: number): Level => (z < 4.3 ? "state" : z < 5.6 ? "cbsa" : z < 9.5 ? "county" : "tract");
+const autoTarget = (z: number): Level => (z < 4.3 ? "state" : z < 5.6 ? "cbsa" : z < 8 ? "county" : "tract");
 
 function readHash(): Record<string, string> {
   return Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
@@ -128,7 +128,8 @@ function Main({ email }: { email: string | null }) {
   const target: Level = geo === "auto" ? autoTarget(zoom) : geo;
   const level: Level | undefined = PREFS[target].find((l) => available.includes(l)) ?? available[0];
   const periods = useMemo(() => (metric && level ? metric.levels[level] ?? [] : []), [metric, level]);
-  const growthMode = mode === "growth";
+  // Tracts (85k places) show levels only; growth maps and rankings start at counties
+  const growthMode = mode === "growth" && level !== "tract";
 
   // Keep the window and period valid for the current metric and level
   const last = periods[periods.length - 1];
@@ -153,7 +154,7 @@ function Main({ email }: { email: string | null }) {
   }, [metric, level, period_, growthMode, window_]);
 
   // Growth / flow rankings (growth map and rankings tab)
-  const needRows = growthMode || tab === "rankings";
+  const needRows = growthMode || (tab === "rankings" && level !== "tract");
   useEffect(() => {
     if (!metric || !level || !window_ || !needRows) return;
     let live = true;
@@ -581,13 +582,16 @@ function Main({ email }: { email: string | null }) {
               {hoverText.r && "per_1k" in hoverText.r && <div>{fmtValue(hoverText.r.total, metric!.unit)} total{hoverText.r.per_1k != null ? `, ${fmtPerCap(hoverText.r.per_1k, metric!)}` : ""} · {ordinal(hoverText.r.rank)} of {hoverText.r.places_ranked}</div>}
             </div>
           )}
-          {level && geo === "auto" && target !== level && (
+          {level === "tract" && mode === "growth" && (
+            <div className="note">Census tracts show the latest level. Growth and rankings start at counties.</div>
+          )}
+          {level && level !== "tract" && geo === "auto" && target !== level && (
             <div className="note">{metric?.name} isn't published for {LEVEL_NAMES[target].toLowerCase()}; showing {LEVEL_NAMES[level].toLowerCase()}.</div>
           )}
         </div>
         {tab !== "map" && <div className="sheet">
         {tab === "rankings" && metric && level && window_ && (
-          <Rankings metric={metric} level={level} window={window_} rows={rows} error={rowsErr} selected={selected}
+          <Rankings metric={metric} level={level} window={window_} rows={level === "tract" ? [] : rows} error={level === "tract" ? "Rankings start at counties. Zoom out or pick County in the geography menu." : rowsErr} selected={selected}
             onSelect={(g) => selectPlace(g)} colorOf={(c) => { const b = scale?.bins.get(c); return b == null ? undefined : scale!.colors[b]; }} />
         )}
         {tab === "distress" && <Distress api={api} onShowLayer={(id) => { setMetricId(id); setTab("map"); }} />}

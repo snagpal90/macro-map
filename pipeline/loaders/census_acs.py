@@ -23,6 +23,12 @@ from .base import Loader, Parsed, RawFile, empty_geos
 URL = "https://api.census.gov/data/{y}/acs/acs5"
 GROUPS = "https://api.census.gov/data/{y}/acs/acs5/groups/{t}.json"
 FIRST_YEAR = 2012
+# Tracts: from the 2022 5-year estimate, the first on 2020 tract lines (the boundaries the map draws). Map only;
+# no growth or rankings at this level.
+TRACT_FIRST_YEAR = 2022
+STATES = ["01", "02", "04", "05", "06", "08", "09", "10", "11", "12", "13", "15", "16", "17", "18", "19", "20", "21",
+          "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39",
+          "40", "41", "42", "44", "45", "46", "47", "48", "49", "50", "51", "53", "54", "55", "56", "72"]
 CHUNK = 45   # the API takes at most 50 variables per call
 VARS = {
     "acs_median_hh_income": "B19013_001", "acs_median_gross_rent": "B25064_001", "acs_median_home_value": "B25077_001",
@@ -90,51 +96,92 @@ class CensusAcsLoader(Loader):
             have = got if have is None else have & got
         return [y for y in years if y not in (have or set())]
 
+    def tract_years(self, today: date | None = None) -> list[int]:
+        if not any("tract" in m.levels for m in self.metrics.values()):
+            return []
+        today = today or date.today()
+        years = list(range(TRACT_FIRST_YEAR, today.year))
+        if not self.ctx:
+            return []
+        with self.ctx.conn.cursor() as cur:
+            cur.execute("""select distinct o.period from core.observation o join core.metric m using (metric_key)
+                           join core.geography g using (geo_key)
+                           where m.metric_id = 'acs_median_hh_income' and g.level = 'tract'""")
+            have = {r[0].year for r in cur.fetchall()}
+        return [y for y in years if y not in have]
+
+    def _labels(self, y: int) -> dict[str, str]:
+        labels: dict[str, str] = {}
+        for t in sorted({SHARES[m][0] for m in self.metrics if m in SHARES}):
+            r = self.http.get(GROUPS.format(y=y, t=t), timeout=120)
+            if r.ok and r.text.strip().startswith("{"):
+                labels.update({k: v.get("label", "") for k, v in r.json().get("variables", {}).items()})
+        return labels
+
+    def _columns(self, labels: dict[str, str]) -> list[str]:
+        shares, _ = resolve(labels, self.metrics)
+        cols = [VARS[m] + s for m in VARS if m in self.metrics for s in ("E", "M")]
+        return cols + sorted({v for num, den in shares.values() for v in [*num, den]})
+
+    def _table(self, y: int, geo: dict, cols: list[str]) -> list[list] | None:
+        """One geography's table, all columns (the API takes ~50 per call). None if the year isn't published."""
+        parts = []
+        for i in range(0, len(cols), CHUNK):
+            params = {"get": ",".join(["NAME"] + cols[i:i + CHUNK]), **geo}
+            if self.api_key:
+                params["key"] = self.api_key
+            r = self.http.get(URL.format(y=y), params=params, timeout=180)
+            if r.status_code in (204, 400, 404) or not r.text.strip().startswith("["):
+                return None
+            r.raise_for_status()
+            parts.append(r.json())
+        head, rows = list(parts[0][0]), [list(r) for r in parts[0][1:]]
+        key = [c for c in head if c not in cols and c != "NAME"]          # geography columns
+        for p in parts[1:]:   # join on the geography columns, not row order
+            ph = p[0]
+            new = [c for c in ph if c not in head]
+            by = {tuple(r[ph.index(k)] for k in key): r for r in p[1:]}
+            head += new
+            for row in rows:
+                other = by.get(tuple(row[head.index(k)] for k in key))
+                row += [other[ph.index(c)] if other else None for c in new]
+        return [head] + rows
+
     def fetch(self) -> list[RawFile]:
         out = []
-        tables = sorted({SHARES[m][0] for m in self.metrics if m in SHARES})
         for y in self.wanted_years():
-            labels: dict[str, str] = {}
-            for t in tables:
-                r = self.http.get(GROUPS.format(y=y, t=t), timeout=120)
-                if r.ok and r.text.strip().startswith("{"):
-                    labels.update({k: v.get("label", "") for k, v in r.json().get("variables", {}).items()})
-            shares, _ = resolve(labels, self.metrics)
-            cols = [VARS[m] + s for m in VARS if m in self.metrics for s in ("E", "M")]
-            cols += sorted({v for num, den in shares.values() for v in [*num, den]})
+            labels = self._labels(y)
+            cols = self._columns(labels)
             payload: dict = {"labels": {k: v for k, v in labels.items() if k in cols}}
             for lv, geo in GEOS.items():
-                parts = []
-                for i in range(0, len(cols), CHUNK):
-                    params = {"get": ",".join(["NAME"] + cols[i:i + CHUNK]), **geo}
-                    if self.api_key:
-                        params["key"] = self.api_key
-                    r = self.http.get(URL.format(y=y), params=params, timeout=180)
-                    if r.status_code in (204, 400, 404) or not r.text.strip().startswith("["):
-                        parts = []
-                        break   # that year isn't published yet
-                    r.raise_for_status()
-                    parts.append(r.json())
-                if not parts:
+                t = self._table(y, geo, cols)
+                if t is None:
                     payload = {}
-                    break
-                head, rows = list(parts[0][0]), [list(r) for r in parts[0][1:]]
-                for p in parts[1:]:   # same places, same order; append the new columns
-                    new = [c for c in p[0] if c not in head]
-                    idx = [p[0].index(c) for c in new]
-                    head += new
-                    for row, extra in zip(rows, p[1:]):
-                        row += [extra[i] for i in idx]
-                payload[lv] = [head] + rows
+                    break   # that year isn't published yet
+                payload[lv] = t
             if payload:
                 out.append(RawFile(dataset=str(y), data=json.dumps(payload).encode(), ext="json", url=URL.format(y=y)))
+        for y in self.tract_years():
+            labels = self._labels(y)
+            cols = self._columns(labels)
+            rows: list = []
+            for st in STATES:
+                t = self._table(y, {"for": "tract:*", "in": f"state:{st}"}, cols)
+                if t is None:
+                    rows = []
+                    break
+                rows = rows or [t[0]]
+                rows += t[1:]
+            if rows:
+                payload = {"labels": {k: v for k, v in labels.items() if k in cols}, "tract": rows}
+                out.append(RawFile(dataset=f"tract-{y}", data=json.dumps(payload).encode(), ext="json", url=URL.format(y=y)))
         return out
 
     def parse(self, raw: RawFile) -> Parsed:
         payload = json.loads(raw.data)
         labels = payload.pop("labels", {})
         shares, notes = resolve(labels, self.metrics)
-        period = date(int(raw.dataset), 1, 1)
+        period = date(int(raw.dataset.removeprefix("tract-")), 1, 1)
         frames = []
         for lv, table in payload.items():
             df = pd.DataFrame(table[1:], columns=table[0])
@@ -142,6 +189,8 @@ class CensusAcsLoader(Loader):
                 gid = pd.Series(["nation:US"] * len(df))
             elif lv == "state":
                 gid = "state:" + df["state"].str.zfill(2)
+            elif lv == "tract":
+                gid = "tract:" + df["state"].str.zfill(2) + df["county"].str.zfill(3) + df["tract"].str.zfill(6)
             elif lv == "county":
                 gid = "county:" + df["state"].str.zfill(2) + df["county"].str.zfill(3)
             else:
@@ -166,8 +215,8 @@ class CensusAcsLoader(Loader):
                                             "value": (100 * n / d).round(2).values, "moe": None}))
         obs = pd.concat(frames, ignore_index=True).dropna(subset=["value"])
         obs = self.keep_declared_levels(obs)
-        p = Parsed(obs=obs, geos=empty_geos(),
-                   expectations=Expectations(min_rows=3000, min_places={"state": 50, "county": 3000, "cbsa": 800},
-                                             max_null_share=0.0))
+        exp = (Expectations(min_rows=500000, min_places={"tract": 70000}, max_null_share=0.0) if "tract" in payload
+               else Expectations(min_rows=3000, min_places={"state": 50, "county": 3000, "cbsa": 800}, max_null_share=0.0))
+        p = Parsed(obs=obs, geos=empty_geos(), expectations=exp)
         p.notes = {"layers": sorted(obs["metric_id"].unique().tolist()), "skipped": notes}
         return p

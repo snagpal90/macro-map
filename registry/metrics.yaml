@@ -400,7 +400,7 @@ metrics:
     source: census_acs5
     role: driver
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     status: live
   acs_median_gross_rent:
     name: Median gross rent (ACS)
@@ -409,7 +409,7 @@ metrics:
     source: census_acs5
     role: outcome
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     status: live
   acs_median_home_value:
     name: Median home value (ACS)
@@ -418,7 +418,7 @@ metrics:
     source: census_acs5
     role: outcome
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     status: live
   # ---- People & households (Census ACS 5-year) ----
   acs_pop:
@@ -428,7 +428,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     status: live
   acs_median_age:
     name: Median age
@@ -437,7 +437,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_avg_hh_size:
@@ -447,7 +447,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_renter_share:
@@ -457,7 +457,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_under18_pct:
@@ -467,7 +467,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_age_25_44_pct:
@@ -477,7 +477,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_age_65plus_pct:
@@ -487,7 +487,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_hh_income_under35k_pct:
@@ -497,7 +497,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_hh_income_100k_plus_pct:
@@ -507,7 +507,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_hh_income_200k_plus_pct:
@@ -517,7 +517,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_bachelors_plus_pct:
@@ -527,7 +527,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_wfh_pct:
@@ -537,7 +537,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_commute_60plus_pct:
@@ -547,7 +547,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_occ_mgmt_prof_pct:
@@ -557,7 +557,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_occ_service_pct:
@@ -567,7 +567,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
   acs_occ_production_pct:
@@ -577,7 +577,7 @@ metrics:
     source: census_acs5
     role: context
     frequency: annual
-    levels: [nation, state, cbsa, county]
+    levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
 

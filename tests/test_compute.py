@@ -71,3 +71,38 @@ def test_acs_shares_by_label():
     assert ("acs_renter_share", "county:48301") not in v.index           # zero households: no share
     assert ("acs_hh_income_200k_plus_pct", "county:48301") not in v.index
     assert "acs_bachelors_plus_pct" not in set(p.obs.metric_id)           # table not requested: nothing invented
+
+
+def test_acs_tract_ids():
+    payload = {"labels": {"B25003_001E": "Estimate!!Total:", "B25003_003E": "Estimate!!Total:!!Renter occupied"},
+               "tract": [["NAME", "B19013_001E", "B19013_001M", "B25003_001E", "B25003_003E", "state", "county", "tract"],
+                         ["Tract 1", "81000", "5000", "800", "200", "48", "453", "000101"]]}
+    ld = CensusAcsLoader(registry.load().metrics_for("census_acs5"))
+    p = ld.parse(RawFile("tract-2024", json.dumps(payload).encode(), "json"))
+    v = p.obs.set_index(["metric_id", "geo_id"])["value"]
+    assert v[("acs_median_hh_income", "tract:48453000101")] == 81000
+    assert v[("acs_renter_share", "tract:48453000101")] == 25.0
+    assert str(p.obs.period.iloc[0]) == "2024-01-01"
+    assert p.expectations.min_places == {"tract": 70000}
+
+
+def test_acs_table_joins_chunks_by_place(monkeypatch):
+    import pipeline.loaders.census_acs as acs
+    monkeypatch.setattr(acs, "CHUNK", 1)
+
+    class R:
+        def __init__(self, data): self.data, self.status_code, self.ok, self.text = data, 200, True, json.dumps(data)
+        def json(self): return self.data
+        def raise_for_status(self): pass
+
+    class S:
+        headers: dict = {}
+        def get(self, url, params=None, timeout=None):
+            col = params["get"].split(",")[1]
+            rows = [["01", "001", "1"], ["01", "003", "2"]] if col == "A" else [["01", "003", "20"], ["01", "001", "10"]]
+            return R([["NAME", col, "state", "county"]] + [[f"n{c}", v, s, c] for s, c, v in rows])
+
+    ld = acs.CensusAcsLoader([], session=S())
+    t = ld._table(2024, {"for": "county:*"}, ["A", "B"])
+    got = {r[t[0].index("county")]: (r[t[0].index("A")], r[t[0].index("B")]) for r in t[1:]}
+    assert got == {"001": ("1", "10"), "003": ("2", "20")}

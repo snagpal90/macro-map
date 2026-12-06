@@ -104,7 +104,7 @@ export default function MapView(p: Props) {
       m.addLayer({ id: `fill-${l}`, type: "fill", ...base, layout: { visibility: "none" },
         paint: { "fill-color": "#000", "fill-opacity": 0 } }, firstSymbol);
       m.addLayer({ id: `line-${l}`, type: "line", ...base, layout: { visibility: "none" },
-        paint: { "line-color": line, "line-width": l === "county" ? 0.3 : 0.6, "line-opacity": dark ? 0.7 : 0.9 } }, firstSymbol);
+        paint: { "line-color": line, "line-width": l === "county" || l === "tract" ? 0.3 : 0.6, "line-opacity": dark ? 0.7 : 0.9 } }, firstSymbol);
     }
     if (b.levels.includes("state")) {
       m.addLayer({ id: "state-borders", type: "line", source: srcId(b, "state"),

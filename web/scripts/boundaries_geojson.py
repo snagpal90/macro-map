@@ -18,7 +18,7 @@ import requests  # noqa: E402
 from pipeline import geo  # noqa: E402
 from pipeline.loaders.base import USER_AGENT  # noqa: E402
 
-MINZOOM = {"state": 0, "cbsa": 2, "county": 3}
+MINZOOM = {"state": 0, "cbsa": 2, "county": 3, "tract": 8}   # tracts only from metro-and-closer zoom
 
 
 def main() -> None:
@@ -31,19 +31,22 @@ def main() -> None:
     http = requests.Session()
     http.headers["User-Agent"] = USER_AGENT
     year = a.year or geo.newest_year(http)
-    for level, fname in geo.NATIONAL.items():
-        url = geo.BASE.format(y=year) + fname.format(y=year)
-        data = geo._download(http, url)
-        if data is None:
-            raise SystemExit(f"Could not download {url}")
-        rows = geo.to_rows(level, geo.read_zip(data), year)
+    files = {level: [fname.format(y=year)] for level, fname in geo.NATIONAL.items()}
+    files["tract"] = [geo.TRACT.format(y=year, st=st) for st in geo.STATE_FIPS]   # one file per state
+    for level, names in files.items():
         n = 0
         with open(out / f"{level}.geojsonl", "w") as f:
-            for code, name, g in zip(rows["code"], rows["name"], rows.geometry):
-                f.write(json.dumps({"type": "Feature", "properties": {"GEOID": code, "NAME": name},
-                                    "tippecanoe": {"minzoom": MINZOOM[level]},
-                                    "geometry": g.__geo_interface__}) + "\n")
-                n += 1
+            for fname in names:
+                url = geo.BASE.format(y=year) + fname
+                data = geo._download(http, url)
+                if data is None:
+                    raise SystemExit(f"Could not download {url}")
+                rows = geo.to_rows(level, geo.read_zip(data), year)
+                for code, name, g in zip(rows["code"], rows["name"], rows.geometry):
+                    f.write(json.dumps({"type": "Feature", "properties": {"GEOID": code, "NAME": name},
+                                        "tippecanoe": {"minzoom": MINZOOM[level]},
+                                        "geometry": g.__geo_interface__}) + "\n")
+                    n += 1
         print(f"{level}: {n} shapes ({year})")
     (out / "YEAR").write_text(str(year))
 

@@ -49,5 +49,5 @@ export const liveApi: Api = {
 export const liveBoundaries: Boundaries = {
   kind: "pmtiles",
   url: "/tiles/boundaries.pmtiles",
-  levels: ["state", "cbsa", "county"],
+  levels: ["state", "cbsa", "county", "tract"],
 };
