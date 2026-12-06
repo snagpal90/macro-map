@@ -49,3 +49,26 @@ def test_faf_flows_pairs_and_arcs():
     assert p["value_m"] == 800.0 and p["mode"] == "truck" and p["goods"].startswith("Machinery")
     assert len(out[0]["geometry"]["coordinates"]) == 25
     assert tidy("Chicago-Naperville, IL-IN-WI CFS Area (IL Part)") == "Chicago-Naperville, IL-IN-WI (IL part)"
+
+
+def test_faa_cargo_links_and_sheet():
+    import io
+
+    import pandas as pd
+
+    from pipeline.loaders.faa_cargo import cargo_links, read_cargo
+    html = ('<a href="/airports/x/ARP-CY2025-all-cargo-airports.xlsx">a</a>'
+            '<a href="/airports/x/arp-CY2025-all-cargo-airports-preliminary.xlsx">b</a>'
+            '<a href="https://www.faa.gov/files/cy23_cargo_airports.xlsx">c</a>'
+            '<a href="/airports/x/arp-cy2025-all-enplanements.xlsx">d</a>')
+    links = cargo_links(html)
+    assert set(links) == {2025, 2023} and links[2025].endswith("ARP-CY2025-all-cargo-airports.xlsx")
+    rows = [["All-Cargo Airports", None, None, None, None, None],
+            ["Rank", "RO", "ST", "Locid", "Airport Name", "CY 25 Landed Weight", "CY 24 Landed Weight"][:6] + [],
+            [1, "AL", "AK", "ANC", "Ted Stevens", "20,000,000,000"],
+            [2, "SO", "TN", "MEM", "Memphis", "19,000,000,000"],
+            [None, None, None, "Total", None, "39,000,000,000"]]
+    buf = io.BytesIO()
+    pd.DataFrame(rows).to_excel(buf, header=False, index=False)
+    df = read_cargo(buf.getvalue(), 2025)
+    assert list(df["locid"]) == ["ANC", "MEM"] and df["landed_lbs"].iloc[0] == 20e9

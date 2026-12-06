@@ -143,6 +143,13 @@ sources:
     schedule: weekly
     lag: "Updated by BTS a few times a year; ports and airports layers lag a year or more"
     stale_after_days: 730
+  faa_cargo:
+    name: FAA all-cargo landed weight by airport
+    agency: Federal Aviation Administration
+    homepage: https://www.faa.gov/airports/planning_capacity/passenger_allcargo_stats/passenger
+    schedule: weekly
+    lag: "Calendar-year totals; preliminary in the summer after the year, final in the fall"
+    stale_after_days: 800
   census_trade:
     name: Census international trade, imports by port of entry
     agency: U.S. Census Bureau (Foreign Trade Division)

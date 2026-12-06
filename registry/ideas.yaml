@@ -170,11 +170,12 @@ ideas:
       arcs like the migration panel.
   freight_volumes:
     title: Freight volumes (port TEUs, air cargo, waterways)
-    status: scoping
+    status: live
     category: Freight & logistics
     notes: >-
-      Queued 4th. Monthly container counts from port authorities, FAA air cargo landed weight, Army Corps waterway
-      tonnage.
+      FAA air cargo landed weight by airport (yearly) is live; port tonnage shows on the Freight map (USACE via BTS);
+      container and seaborne imports come from the Census port data. The free federal TEU series stopped in Oct 2022,
+      so port-by-port container counts would need each port authority's own reports (not built).
   healthcare_mob:
     title: Healthcare systems for medical office (MOB)
     status: idea

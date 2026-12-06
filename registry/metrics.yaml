@@ -489,6 +489,17 @@ metrics:
     levels: [nation, state, cbsa]
     status: live
 
+  air_cargo_landed_tons:
+    name: Air cargo flights (landed weight)
+    description: "Total certified landing weight of all-cargo aircraft (FedEx, UPS, Amazon Air and others) that landed at airports in this area during the year, in metric tons (FAA). Measures cargo flight capacity, not the cargo carried, and leaves out freight in the bellies of passenger planes. Only airports with 100 million lbs+ a year are listed."
+    unit: tons
+    source: faa_cargo
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+
   # ---- People & households (Census ACS 5-year) ----
   acs_pop:
     name: Population (ACS)
