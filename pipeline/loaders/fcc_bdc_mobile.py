@@ -28,7 +28,7 @@ from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 
 MANUAL = Path(__file__).resolve().parents[2] / "manual"
-NAME = re.compile(r"mobile_broadband_summary_by_geography_(?!place)(\d{8}|[a-z]+\d{4})", re.I)
+NAME = re.compile(r"mobile_broadband_summary_by_geography_(?!place)(\d{8}|[jd]\d{2}(?=_)|[a-z]+\d{4})", re.I)
 FIELDS = {"mobile_5g_area_pct": ("5g", "spd1", "st"), "mobile_5g_fast_area_pct": ("5g", "spd2", "st"),
           "mobile_4g_area_pct": ("4g", None, "st")}
 LEVELS = {"county": "county", "cbsa": "cbsa", "state": "state", "nation": "nation", "national": "nation",
@@ -43,6 +43,8 @@ def as_of(name: str) -> date | None:
     s = m.group(1).lower()
     if s.isdigit():
         return date(int(s[:4]), int(s[4:6]), 1)
+    if len(s) == 3:   # J26 = data as of June 30, 2026; D25 = December 31, 2025
+        return date(2000 + int(s[1:]), 6 if s[0] == "j" else 12, 1)
     mm = MONTHS.get(s[:3])
     return date(int(s[-4:]), mm, 1) if mm else None
 

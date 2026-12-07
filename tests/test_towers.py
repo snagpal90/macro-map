@@ -68,6 +68,8 @@ def test_tower_history(monkeypatch):
 
 def test_mobile_summary():
     assert as_of("bdc_us_mobile_broadband_summary_by_geography_20250630_r12172025.zip") == date(2025, 6, 1)
+    assert as_of("bdc_us_mobile_broadband_summary_by_geography_J26_24nov2026.zip") == date(2026, 6, 1)
+    assert as_of("bdc_us_mobile_broadband_summary_by_geography_D25_10may2026.zip") == date(2025, 12, 1)
     assert as_of("bdc_06_mobile_broadband_summary_by_geography_place_20250630.zip") is None
     csv = pd.DataFrame({
         "area_data_type": ["Total", "Urban", "Total", "Total", "Total"],
