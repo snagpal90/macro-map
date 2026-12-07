@@ -1168,3 +1168,76 @@ metrics:
     levels: [nation, state, cbsa, county]
     growth: diff
     status: live
+
+  # ---- Towers & wireless ----
+  towers_standing:
+    name: Registered towers
+    description: "Antenna structures standing at year-end that are registered with the FCC (all towers over 200 ft or near airports: most macro cell towers, plus broadcast and other masts). Shorter monopoles, rooftop sites and small cells aren't registered, so it undercounts cell sites."
+    unit: count
+    source: fcc_asr
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  towers_built:
+    name: New towers built
+    description: "FCC-registered antenna structures completed during the year (construction date in the FCC Antenna Structure Registration)."
+    unit: count
+    source: fcc_asr
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    is_flow: true
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  towers_planned:
+    name: Towers approved, not yet built
+    description: "Antenna structures the FCC registered (approved) in the 3 years to year-end that weren't built by year-end: the near-term tower pipeline. Some never get built."
+    unit: count
+    source: fcc_asr
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  towers_big3:
+    name: Towers owned by American Tower, Crown Castle, SBA
+    description: "Registered towers whose current registered owner is American Tower, Crown Castle or SBA, or a subsidiary the owner name identifies. Latest year only; towers registered under other entity names are missed."
+    unit: count
+    source: fcc_asr
+    role: driver
+    frequency: annual
+    levels: [nation, state, cbsa, county]
+    status: live
+    config: {aggregate_to: [cbsa, state, nation], aggregate_missing: zero}
+  mobile_5g_area_pct:
+    name: "5G coverage (% of land)"
+    description: "Share of the area's land with outdoor 5G at 7/1 Mbps or faster from at least one carrier (FCC National Broadband Map, carriers' modeled coverage). Twice a year."
+    unit: percent
+    source: fcc_bdc_mobile
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  mobile_5g_fast_area_pct:
+    name: "Fast 5G coverage (% of land)"
+    description: "Share of the area's land with outdoor 5G at 35/3 Mbps or faster from at least one carrier (FCC National Broadband Map). Twice a year."
+    unit: percent
+    source: fcc_bdc_mobile
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  mobile_4g_area_pct:
+    name: "4G LTE coverage (% of land)"
+    description: "Share of the area's land with outdoor 4G LTE from at least one carrier (FCC National Broadband Map). Twice a year."
+    unit: percent
+    source: fcc_bdc_mobile
+    role: driver
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live

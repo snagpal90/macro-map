@@ -28,6 +28,10 @@ function tint(m: MLMap, dark: boolean) {
 // Extrusion height for a place at the top of the scale, by level (meters; tuned so the US reads like a skyline)
 const HEIGHT: Record<string, number> = { state: 420000, cbsa: 260000, county: 160000, tract: 20000 };
 
+/** Tower owner colors (map dots and key), in a fixed order. */
+export const TOWER_KEY: [string, string][] = [["American Tower", "#257de0"], ["Crown Castle", "#f47230"], ["SBA", "#00b894"],
+  ["Vertical Bridge", "#f2a600"], ["Carrier-owned", "#ee7fac"], ["Other owners", "#8a8f98"]];
+
 export interface HoverInfo {
   level: Level;
   code: string;
@@ -56,6 +60,8 @@ interface Props {
   flows?: boolean;
   /** PMTiles with layers "rail", "ramps", "ports", "airports" */
   freightUrl?: string;
+  towers?: boolean;
+  towersUrl?: string;
   selected: string | null; // geo_id
   fitTo: { bbox: BBox; key: number } | null;
   onHover: (h: HoverInfo | null) => void;
@@ -171,6 +177,22 @@ export default function MapView(p: Props) {
         paint: { "circle-color": "#d4380d", "circle-stroke-color": ring, "circle-stroke-width": 1,
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 2.5, 10, 6] } });
     }
+    // Towers overlay: FCC-registered towers colored by owner; approved-not-built ones hollow
+    const tu = props.current.towersUrl;
+    if (tu) {
+      const url = tu.startsWith("http") ? tu : location.origin + tu;
+      if (!m.getSource("towers"))
+        m.addSource("towers", { type: "vector", url: `pmtiles://${url}`, attribution: "Towers: FCC ASR" });
+      const color: maplibregl.ExpressionSpecification = ["match", ["get", "owner_group"],
+        ...TOWER_KEY.slice(0, -1).flatMap(([k, c]) => [k, c]), TOWER_KEY[TOWER_KEY.length - 1][1]] as unknown as maplibregl.ExpressionSpecification;
+      const built = ["==", ["get", "built"], 1];
+      m.addLayer({ id: "towers-dots", type: "circle", source: "towers", "source-layer": "towers",
+        layout: { visibility: props.current.towers ? "visible" : "none" },
+        paint: { "circle-color": ["case", built, color, "rgba(0,0,0,0)"] as unknown as maplibregl.ExpressionSpecification,
+          "circle-stroke-color": ["case", built, dark ? "#0b0e13" : "#fffdf8", color] as unknown as maplibregl.ExpressionSpecification,
+          "circle-stroke-width": ["case", built, 0.6, 1.4] as unknown as maplibregl.ExpressionSpecification,
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 1.2, 7, 2.2, 11, 4.5] } });
+    }
     prevBins.current = null;
     selectedRef.current = null;
     ready.current = true;
@@ -244,6 +266,7 @@ export default function MapView(p: Props) {
       "freight-ramps": (p) => `<b>${esc(p.name) || "Intermodal terminal"}</b><br>Rail intermodal ramp · ${esc(p.rail)}<br>${esc(p.city)}`,
       "freight-ports": (p) => `<b>${esc(p.name)}</b><br>Port · ${tons(p.tons)} total${p.foreign ? `, ${tons(p.foreign)} foreign` : ""}<br><span style="opacity:.7">USACE principal ports</span>`,
       "freight-airports": (p) => `<b>${esc(p.name)} (${esc(p.code)})</b><br>Part 139 airport · ${esc(p.city)}`,
+      "towers-dots": (p) => `<b>${esc(p.owner) || "Owner not listed"}</b><br>${esc(p.type_name)}${p.height_m ? ` · ${Math.round(Number(p.height_m) * 3.281)} ft` : ""}<br>${Number(p.built) === 1 ? `Built ${esc(p.year) || "(year not listed)"}` : `Approved ${esc(p.year)}, not built yet`}<br><span style="opacity:.7">FCC ${esc(p.reg)}</span>`,
       "freight-flows": (p) => `<b>${esc(p.from)} to ${esc(p.to)}</b><br>$${money(Number(p.value_m) * 1e6)} of goods · ${kt(Number(p.tons_k))} (${esc(p.year)})`
         + `<br>Mostly ${esc(p.mode)} (${Math.round(Number(p.mode_share) * 100)}%) · ${esc(p.goods)}<br><span style="opacity:.7">FAF5 estimate, excludes pipelines</span>`,
     };
@@ -335,6 +358,10 @@ export default function MapView(p: Props) {
     for (const id of ["freight-rail", "freight-ports", "freight-airports", "freight-ramps"])
       if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", p.freight ? "visible" : "none");
   }, [p.freight]);
+  useEffect(() => {
+    const m = map.current;
+    if (m?.getLayer("towers-dots")) m.setLayoutProperty("towers-dots", "visibility", p.towers ? "visible" : "none");
+  }, [p.towers]);
   useEffect(() => {
     const m = map.current;
     if (m?.getLayer("freight-flows")) m.setLayoutProperty("freight-flows", "visibility", p.flows ? "visible" : "none");

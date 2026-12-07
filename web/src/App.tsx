@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import MapView, { type HoverInfo } from "./MapView";
+import MapView, { TOWER_KEY, type HoverInfo } from "./MapView";
 import Rankings from "./Rankings";
 import PlacePanel from "./PlacePanel";
 import Ideas from "./Ideas";
@@ -78,12 +78,12 @@ function Main({ email }: { email: string | null }) {
   const [menu, setMenu] = useState(false);
   const [themeId, setThemeId] = useState(() => localStorage.getItem("overlay.theme.v2") ?? DEFAULT_THEME);
   useEffect(() => localStorage.setItem("overlay.theme.v2", themeId), [themeId]);
-  const [view, setView] = useState<{ threeD: boolean; dark: boolean; smooth: boolean; grid: boolean; freight: boolean; flows: boolean }>(() => {
-    try { return { threeD: false, dark: false, smooth: false, grid: false, freight: false, flows: false, ...JSON.parse(localStorage.getItem("overlay.view") ?? "{}") }; }
-    catch { return { threeD: false, dark: false, smooth: false, grid: false, freight: false, flows: false }; }
+  const [view, setView] = useState<{ threeD: boolean; dark: boolean; smooth: boolean; grid: boolean; freight: boolean; flows: boolean; towers: boolean }>(() => {
+    try { return { threeD: false, dark: false, smooth: false, grid: false, freight: false, flows: false, towers: false, ...JSON.parse(localStorage.getItem("overlay.view") ?? "{}") }; }
+    catch { return { threeD: false, dark: false, smooth: false, grid: false, freight: false, flows: false, towers: false }; }
   });
   useEffect(() => localStorage.setItem("overlay.view", JSON.stringify(view)), [view]);
-  const toggle = (k: "threeD" | "dark" | "smooth" | "grid" | "freight" | "flows") => setView((v) => ({ ...v, [k]: !v[k] }));
+  const toggle = (k: "threeD" | "dark" | "smooth" | "grid" | "freight" | "flows" | "towers") => setView((v) => ({ ...v, [k]: !v[k] }));
   const theme = view.dark ? DARK_THEME : themeOf(themeId);
   const [startOpen, setStartOpen] = useState(() => localStorage.getItem("overlay.start") !== "closed");
   useEffect(() => localStorage.setItem("overlay.start", startOpen ? "open" : "closed"), [startOpen]);
@@ -452,7 +452,7 @@ function Main({ email }: { email: string | null }) {
             <div className="title-select-wrap">
               <span className="title-text">{metric?.name ?? "Choose a layer"}</span>
               <select className="title-select" value={metric?.metric_id ?? ""} onChange={(e) => setMetricId(e.target.value)} aria-label="Layer">
-                {["Momentum (monthly & weekly)", "Credit & distress", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "People & households", "Freight & logistics", "Healthcare & senior housing", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"].map((grp) => {
+                {["Momentum (monthly & weekly)", "Credit & distress", "Drivers", "Housing outcomes", "Migration", "Affordability & supply", "People & households", "Freight & logistics", "Healthcare & senior housing", "Towers & wireless", "Defense industrial", "Power & data centers", "Climate & hazard risk", "Context"].map((grp) => {
                   const ms = mapMetrics.filter((m) => groupOf(m) === grp);
                   return ms.length ? (
                     <optgroup key={grp} label={grp}>
@@ -525,6 +525,7 @@ function Main({ email }: { email: string | null }) {
           <MapView boundaries={boundaries} level={level ?? "state"} bins={flowScale?.bins ?? scale?.bins ?? emptyBins} tvals={flowScale?.tvals ?? tvals} colors={flowScale?.colors ?? scale?.colors ?? SEQUENTIAL}
             smooth={view.smooth} threeD={view.threeD} dark={view.dark} grid={view.grid} gridUrl={DEMO ? undefined : "/tiles/grid.pmtiles"}
             freight={view.freight} flows={view.flows} freightUrl={DEMO ? undefined : "/tiles/freight.pmtiles"}
+            towers={view.towers} towersUrl={DEMO ? undefined : "/tiles/towers.pmtiles"}
             selected={selected} fitTo={fitTo} onHover={setHover} onSelect={(g) => selectPlace(g)} onZoom={setZoom} blankBasemap={api.demo} />
           {metric && flowScale && flows && (
             <div className="legend">
@@ -585,6 +586,7 @@ function Main({ email }: { email: string | null }) {
             {!DEMO && <button className={"vb" + (view.grid ? " on" : "")} onClick={() => toggle("grid")} title="High-voltage transmission lines (230 kV+) and substations. HIFLD data, frozen around 2022-23">Grid</button>}
             {!DEMO && <button className={"vb" + (view.freight ? " on" : "")} onClick={() => toggle("freight")} title="Class I rail lines, rail intermodal ramps, principal ports and commercial airports (BTS National Transportation Atlas)">Freight</button>}
             {!DEMO && <button className={"vb" + (view.flows ? " on" : "")} onClick={() => toggle("flows")} title="Largest domestic freight flows between regions by value, latest year (BTS/FHWA Freight Analysis Framework)">Flows</button>}
+            {!DEMO && <button className={"vb" + (view.towers ? " on" : "")} onClick={() => toggle("towers")} title="FCC-registered towers (over 200 ft or near airports), colored by owner">Towers</button>}
             <button className={"vb" + (view.dark ? " on" : "")} onClick={() => toggle("dark")} title="Dark map">
               <svg viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z" /></svg>
             </button>
@@ -610,6 +612,13 @@ function Main({ email }: { email: string | null }) {
               style={{ bottom: 76 + (view.grid ? 40 : 0) + (view.freight ? 40 : 0) }}>
               <span><i className="ln" style={{ background: view.dark ? "#f0a43a" : "#0b5e57", height: 3 }} />Freight flow (width = value)</span>
               <span className="muted">Top 1,500 region pairs · curves bend right in the direction of travel · FAF5</span>
+            </div>
+          )}
+          {view.towers && !DEMO && (
+            <div className="gridkey freightkey" aria-label="Towers key"
+              style={{ bottom: 76 + (view.grid ? 40 : 0) + (view.freight ? 40 : 0) + (view.flows ? 40 : 0) }}>
+              {TOWER_KEY.map(([k, c]) => <span key={k}><i className="dt" style={{ background: c }} />{k}</span>)}
+              <span className="muted">FCC towers 200 ft+ · hollow = approved, not built</span>
             </div>
           )}
           {hover && hoverText && (

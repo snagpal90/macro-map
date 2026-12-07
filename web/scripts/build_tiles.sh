@@ -37,3 +37,13 @@ if [ ${#LAYERS[@]} -gt 0 ]; then
     --attribution='Freight: BTS National Transportation Atlas Database; flows: BTS/FHWA Freight Analysis Framework'
 fi
 ls -la "$ROOT/web/tiles-build"
+
+# Towers overlay: FCC-registered towers by owner (skipped if the FCC file is unreachable)
+TW="$(mktemp -d)"
+python "$ROOT/web/scripts/towers_geojson.py" "$TW" || true
+if [ -s "$TW/towers.geojsonl" ]; then
+  tippecanoe -o "$ROOT/web/tiles-build/towers.pmtiles" --force -Z3 -z12 \
+    --drop-densest-as-needed --extend-zooms-if-still-dropping -L towers:"$TW/towers.geojsonl" \
+    --attribution='Towers: FCC Antenna Structure Registration'
+fi
+ls -la "$ROOT/web/tiles-build"

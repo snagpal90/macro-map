@@ -156,6 +156,20 @@ sources:
     homepage: https://www.ahrq.gov/chsp/data-resources/compendium.html
     schedule: weekly
     lag: "Yearly; each edition describes systems about two years earlier"
+  fcc_asr:
+    name: FCC Antenna Structure Registration (towers)
+    agency: Federal Communications Commission
+    homepage: https://www.fcc.gov/uls/transactions/daily-weekly
+    schedule: weekly
+    lag: "Full database refreshed weekly; towers over 200 ft or near airports only"
+    stale_after_days: 30
+  fcc_bdc_mobile:
+    name: FCC National Broadband Map, mobile broadband summary by geography
+    agency: Federal Communications Commission (Broadband Data Collection)
+    homepage: https://broadbandmap.fcc.gov/data-download
+    schedule: weekly
+    lag: "Twice a year (as of June 30 and Dec 31), published about 6 months later; downloaded by hand"
+    stale_after_days: 400
   cms_nursing_homes:
     name: CMS Care Compare nursing home provider information
     agency: Centers for Medicare & Medicaid Services
