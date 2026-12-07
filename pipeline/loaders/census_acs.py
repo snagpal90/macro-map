@@ -35,8 +35,10 @@ VARS = {
     "acs_pop": "B01003_001", "acs_median_age": "B01002_001", "acs_avg_hh_size": "B25010_001",
 }
 SEX = r"(Male|Female)"
-# metric -> (table, numerator label pattern, how many variables it must match). Denominator is the table's "Total".
-SHARES: dict[str, tuple[str, str, int]] = {
+# metric -> (table, numerator label pattern, how many variables it must match). Denominator is the table's "Total",
+# or, when given, (denominator label pattern, how many variables it must match) summed.
+AGE65 = r"(65 to 74 years|75 years and over)"
+SHARES: dict[str, tuple] = {
     "acs_under18_pct": ("B01001", rf"Total!!{SEX}!!(Under 5 years|5 to 9 years|10 to 14 years|15 to 17 years)", 8),
     "acs_age_25_44_pct": ("B01001", rf"Total!!{SEX}!!(25 to 29|30 to 34|35 to 39|40 to 44) years", 8),
     "acs_age_65plus_pct": ("B01001", rf"Total!!{SEX}!!(65 and 66 years|67 to 69 years|70 to 74 years|75 to 79 years|80 to 84 years|85 years and over)", 12),
@@ -51,6 +53,15 @@ SHARES: dict[str, tuple[str, str, int]] = {
     "acs_commute_60plus_pct": ("B08303", r"Total!!(60 to 89 minutes|90 or more minutes)", 2),
     "acs_occ_mgmt_prof_pct": ("C24010", rf"Total!!{SEX}!!Management, business, science, and arts occupations", 2),
     "acs_occ_service_pct": ("C24010", rf"Total!!{SEX}!!Service occupations", 2),
+    # Health insurance (civilian residents outside institutions). People can hold several types, so shares overlap.
+    "acs_uninsured_pct": ("B27001", rf"Total!!{SEX}!![^!]+!!No health insurance coverage", 18),
+    "acs_private_ins_pct": ("B27002", rf"Total!!{SEX}!![^!]+!!With private health insurance", 18),
+    "acs_medicare_pct": ("C27006", rf"Total!!{SEX}!![^!]+!!With Medicare coverage", 6),
+    "acs_medicaid_pct": ("C27007", rf"Total!!{SEX}!![^!]+!!With Medicaid/means-tested public coverage", 6),
+    "acs_65plus_private_ins_pct": ("B27002", rf"Total!!{SEX}!!{AGE65}!!With private health insurance", 4,
+                                   rf"Total!!{SEX}!!{AGE65}", 4),
+    "acs_65plus_medicaid_pct": ("C27007", rf"Total!!{SEX}!!65 years and over!!With Medicaid/means-tested public coverage", 2,
+                                rf"Total!!{SEX}!!65 years and over", 2),
     "acs_occ_production_pct": ("C24010", rf"Total!!{SEX}!!Production, transportation, and material moving occupations", 2),
 }
 GEOS = {
@@ -70,16 +81,18 @@ def norm(label: str) -> str:
 def resolve(labels: dict[str, str], metrics) -> tuple[dict[str, tuple[list[str], str]], list[str]]:
     """For each share metric: (numerator variables, denominator variable), using the tables' labels."""
     out, notes = {}, []
-    for mid, (table, pat, n) in SHARES.items():
+    for mid, spec in SHARES.items():
         if mid not in metrics:
             continue
+        table, pat, n = spec[:3]
+        dpat, dn = spec[3:] if len(spec) == 5 else ("Total", 1)
         in_table = {v: norm(l) for v, l in labels.items() if v.startswith(table + "_") and v.endswith("E")}
         num = sorted(v for v, l in in_table.items() if re.fullmatch(pat, l))
-        den = [v for v, l in in_table.items() if l == "Total"]
-        if len(num) == n and len(den) == 1:
-            out[mid] = (num, den[0])
+        den = sorted(v for v, l in in_table.items() if re.fullmatch(dpat, l))
+        if len(num) == n and len(den) == dn:
+            out[mid] = (num, den)
         elif in_table:
-            notes.append(f"{mid}: expected {n} matching variables in {table}, found {len(num)}; skipped")
+            notes.append(f"{mid}: expected {n}/{dn} matching variables in {table}, found {len(num)}/{len(den)}; skipped")
     return out, notes
 
 
@@ -123,7 +136,7 @@ class CensusAcsLoader(Loader):
     def _columns(self, labels: dict[str, str]) -> list[str]:
         shares, _ = resolve(labels, self.metrics)
         cols = [VARS[m] + s for m in VARS if m in self.metrics for s in ("E", "M")]
-        return cols + sorted({v for num, den in shares.values() for v in [*num, den]})
+        return cols + sorted({v for num, den in shares.values() for v in [*num, *den]})
 
     def _table(self, y: int, geo: dict, cols: list[str]) -> list[list] | None:
         """One geography's table, all columns (the API takes ~50 per call). None if the year isn't published."""
@@ -211,10 +224,10 @@ class CensusAcsLoader(Loader):
                     moe = moe.where(moe >= 0)
                 frames.append(pd.DataFrame({"metric_id": mid, "geo_id": gid.values, "period": period,
                                             "value": est.values, "moe": moe.values if moe is not None else None}))
-            for mid, (nvars, den) in shares.items():
-                if not all(c in df.columns for c in [*nvars, den]):
+            for mid, (nvars, dens) in shares.items():
+                if not all(c in df.columns for c in [*nvars, *dens]):
                     continue
-                d = num(den).where(lambda x: x > 0)
+                d = sum(num(c).clip(lower=0) for c in dens).where(lambda x: x > 0)
                 n = sum(num(c).clip(lower=0) for c in nvars)
                 frames.append(pd.DataFrame({"metric_id": mid, "geo_id": gid.values, "period": period,
                                             "value": (100 * n / d).round(2).values, "moe": None}))

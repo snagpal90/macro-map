@@ -106,3 +106,20 @@ def test_acs_table_joins_chunks_by_place(monkeypatch):
     t = ld._table(2024, {"for": "county:*"}, ["A", "B"])
     got = {r[t[0].index("county")]: (r[t[0].index("A")], r[t[0].index("B")]) for r in t[1:]}
     assert got == {"001": ("1", "10"), "003": ("2", "20")}
+
+
+def test_acs_insurance_labels_resolve():
+    from pipeline.loaders.census_acs import resolve
+    ages = ["Under 6 years", "6 to 18 years", "19 to 25 years", "26 to 34 years", "35 to 44 years", "45 to 54 years",
+            "55 to 64 years", "65 to 74 years", "75 years and over"]
+    labels, i = {"B27002_001E": "Estimate!!Total:"}, 2
+    for sex in ("Male", "Female"):
+        for a in ages:
+            labels[f"B27002_{i:03d}E"] = f"Estimate!!Total:!!{sex}:!!{a}:"
+            labels[f"B27002_{i + 1:03d}E"] = f"Estimate!!Total:!!{sex}:!!{a}:!!With private health insurance"
+            labels[f"B27002_{i + 2:03d}E"] = f"Estimate!!Total:!!{sex}:!!{a}:!!No private health insurance"
+            i += 3
+    out, notes = resolve(labels, {"acs_private_ins_pct": 1, "acs_65plus_private_ins_pct": 1})
+    assert notes == []
+    assert len(out["acs_private_ins_pct"][0]) == 18 and out["acs_private_ins_pct"][1] == ["B27002_001E"]
+    assert len(out["acs_65plus_private_ins_pct"][0]) == 4 and len(out["acs_65plus_private_ins_pct"][1]) == 4

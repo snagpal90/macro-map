@@ -695,6 +695,66 @@ metrics:
     levels: [nation, state, cbsa, county, tract]
     growth: diff
     status: live
+  acs_uninsured_pct:
+    name: "No health insurance (% of residents)"
+    description: "Share of residents with no health insurance. ACS 5-year estimate (a 2024 value pools 2020-2024 surveys); civilian residents not in institutions such as nursing homes."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county, tract]
+    growth: diff
+    status: live
+  acs_private_ins_pct:
+    name: "Private health insurance (% of residents)"
+    description: "Share of residents with private coverage (through an employer, bought directly, or TRICARE); people can have more than one type. ACS 5-year estimate (a 2024 value pools 2020-2024 surveys); civilian residents not in institutions such as nursing homes."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county, tract]
+    growth: diff
+    status: live
+  acs_medicare_pct:
+    name: "Medicare (% of residents)"
+    description: "Share of residents with Medicare, traditional or Medicare Advantage; people can have more than one type. ACS 5-year estimate (a 2024 value pools 2020-2024 surveys); civilian residents not in institutions such as nursing homes."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county, tract]
+    growth: diff
+    status: live
+  acs_medicaid_pct:
+    name: "Medicaid (% of residents)"
+    description: "Share of residents with Medicaid or other means-tested public coverage; people can have more than one type. ACS 5-year estimate (a 2024 value pools 2020-2024 surveys); civilian residents not in institutions such as nursing homes."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county, tract]
+    growth: diff
+    status: live
+  acs_65plus_private_ins_pct:
+    name: "Age 65+: private insurance too (%)"
+    description: "Share of residents 65 and older who have private coverage on top of or instead of Medicare (Medigap, retiree or employer plans). ACS 5-year estimate (a 2024 value pools 2020-2024 surveys); civilian residents not in institutions such as nursing homes."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county, tract]
+    growth: diff
+    status: live
+  acs_65plus_medicaid_pct:
+    name: "Age 65+: Medicaid (%)"
+    description: "Share of residents 65 and older with Medicaid, nearly all of them also on Medicare (dual eligibles). Medicaid is the main payer for long-term nursing home stays. ACS 5-year estimate (a 2024 value pools 2020-2024 surveys); civilian residents not in institutions such as nursing homes."
+    unit: percent
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county, tract]
+    growth: diff
+    status: live
   acs_hh_income_under35k_pct:
     name: Households earning under $35k
     description: "Share of households, current dollars (not adjusted for inflation, so this falls over time partly from inflation). ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
