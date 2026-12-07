@@ -111,31 +111,40 @@ class CensusAcsLoader(Loader):
             have = got if have is None else have & got
         return [y for y in years if y not in (have or set())]
 
-    def tract_years(self, today: date | None = None) -> list[int]:
-        if not any("tract" in m.levels for m in self.metrics.values()):
-            return []
+    def tract_years(self, today: date | None = None) -> dict[int, set[str]]:
+        """Year -> tract layers missing for that year (a new layer fetches just its own columns)."""
+        want = {m for m, x in self.metrics.items() if "tract" in x.levels}
+        if not want or not self.ctx:
+            return {}
         today = today or date.today()
-        years = list(range(TRACT_FIRST_YEAR, today.year))
-        if not self.ctx:
-            return []
         with self.ctx.conn.cursor() as cur:
-            cur.execute("""select distinct o.period from core.observation o join core.metric m using (metric_key)
+            cur.execute("""select distinct m.metric_id, o.period from core.observation o join core.metric m using (metric_key)
                            join core.geography g using (geo_key)
-                           where m.metric_id = 'acs_median_hh_income' and g.level = 'tract'""")
-            have = {r[0].year for r in cur.fetchall()}
-        return [y for y in years if y not in have]
+                           where m.metric_id = any(%s) and g.level = 'tract' and o.period >= %s""",
+                        (sorted(want), date(TRACT_FIRST_YEAR, 1, 1)))
+            have: dict[int, set[str]] = {}
+            for mid, period in cur.fetchall():
+                have.setdefault(period.year, set()).add(mid)
+        out = {}
+        for y in range(TRACT_FIRST_YEAR, today.year):
+            missing = want - have.get(y, set())
+            if missing:
+                out[y] = missing
+        return out
 
-    def _labels(self, y: int) -> dict[str, str]:
+    def _labels(self, y: int, metrics=None) -> dict[str, str]:
+        metrics = self.metrics if metrics is None else metrics
         labels: dict[str, str] = {}
-        for t in sorted({SHARES[m][0] for m in self.metrics if m in SHARES}):
+        for t in sorted({SHARES[m][0] for m in metrics if m in SHARES}):
             r = self.http.get(GROUPS.format(y=y, t=t), timeout=120)
             if r.ok and r.text.strip().startswith("{"):
                 labels.update({k: v.get("label", "") for k, v in r.json().get("variables", {}).items()})
         return labels
 
-    def _columns(self, labels: dict[str, str]) -> list[str]:
-        shares, _ = resolve(labels, self.metrics)
-        cols = [VARS[m] + s for m in VARS if m in self.metrics for s in ("E", "M")]
+    def _columns(self, labels: dict[str, str], metrics=None) -> list[str]:
+        metrics = self.metrics if metrics is None else metrics
+        shares, _ = resolve(labels, metrics)
+        cols = [VARS[m] + s for m in VARS if m in metrics for s in ("E", "M")]
         return cols + sorted({v for num, den in shares.values() for v in [*num, *den]})
 
     def _table(self, y: int, geo: dict, cols: list[str]) -> list[list] | None:
@@ -177,9 +186,9 @@ class CensusAcsLoader(Loader):
             if payload:
                 payload["_layers"] = sorted(self.metrics)   # new layers change the file's hash, so it is parsed again
                 out.append(RawFile(dataset=str(y), data=json.dumps(payload).encode(), ext="json", url=URL.format(y=y)))
-        for y in self.tract_years():
-            labels = self._labels(y)
-            cols = self._columns(labels)
+        for y, missing in self.tract_years().items():
+            labels = self._labels(y, missing)
+            cols = self._columns(labels, missing)
             rows: list = []
             for st in STATES:
                 t = self._table(y, {"for": "tract:*", "in": f"state:{st}"}, cols)
@@ -190,7 +199,7 @@ class CensusAcsLoader(Loader):
                 rows += t[1:]
             if rows:
                 payload = {"labels": {k: v for k, v in labels.items() if k in cols}, "tract": rows,
-                           "_layers": sorted(self.metrics)}
+                           "_layers": sorted(missing)}
                 out.append(RawFile(dataset=f"tract-{y}", data=json.dumps(payload).encode(), ext="json", url=URL.format(y=y)))
         return out
 
@@ -233,7 +242,7 @@ class CensusAcsLoader(Loader):
                                             "value": (100 * n / d).round(2).values, "moe": None}))
         obs = pd.concat(frames, ignore_index=True).dropna(subset=["value"])
         obs = self.keep_declared_levels(obs)
-        exp = (Expectations(min_rows=500000, min_places={"tract": 70000}, max_null_share=0.0) if "tract" in payload
+        exp = (Expectations(min_rows=50000, min_places={"tract": 70000}, max_null_share=0.0) if "tract" in payload
                else Expectations(min_rows=3000, min_places={"state": 50, "county": 3000, "cbsa": 800}, max_null_share=0.0))
         p = Parsed(obs=obs, geos=empty_geos(), expectations=exp)
         p.notes = {"layers": sorted(obs["metric_id"].unique().tolist()), "skipped": notes}
