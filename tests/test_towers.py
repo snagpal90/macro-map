@@ -22,11 +22,11 @@ def asr_zip() -> bytes:
           row(40, {0: "RA", 3: "1000004", 4: "14", 8: "C", 11: "01/01/2012", 12: "05/01/2012", 13: "07/01/2020", 24: "LTOWER"})]
     co = [row(20, {0: "CO", 4: u, 5: "T", 6: "34", 7: "3", 8: "0", 9: "N", 11: "118", 12: "15", 13: "0", 14: "W"})
           for u in ("11", "12", "13", "14")]
-    en = [row(30, {0: "EN", 4: "11", 5: "O", 7: "American Towers LLC"}),
-          row(30, {0: "EN", 4: "11", 5: "R", 7: "Some Law Firm"}),
-          row(30, {0: "EN", 4: "12", 5: "O", 7: "CCATT LLC"}),
-          row(30, {0: "EN", 4: "13", 5: "O", 7: "SBA Towers X LLC"}),
-          row(30, {0: "EN", 4: "14", 5: "O", 7: "KXYZ Broadcasting"})]
+    en = [row(30, {0: "EN", 4: "11", 5: "O", 6: "L", 8: "L0001", 9: "American Towers LLC"}),
+          row(30, {0: "EN", 4: "11", 5: "R", 6: "L", 8: "L0002", 9: "Some Law Firm"}),
+          row(30, {0: "EN", 4: "12", 5: "O", 6: "L", 8: "L0001", 9: "CCATT LLC"}),
+          row(30, {0: "EN", 4: "13", 5: "O", 6: "L", 8: "L0001", 9: "SBA Towers X LLC"}),
+          row(30, {0: "EN", 4: "14", 5: "O", 6: "L", 8: "L0001", 9: "KXYZ Broadcasting"})]
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         for name, lines in (("RA.dat", ra), ("CO.dat", co), ("EN.dat", en)):

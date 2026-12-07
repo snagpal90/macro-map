@@ -85,14 +85,12 @@ def usi_column(en: pd.DataFrame, usis: set[str]) -> int:
 
 
 def owner_columns(en: pd.DataFrame) -> tuple[int, int]:
-    """(entity type column, entity name column): type codes are mostly O/R/A; the name comes two columns later
-    in the FCC layout, with a fallback to the first mostly-text column after the type."""
+    """(entity type column, entity name column): type codes are mostly O/R; the name is the column after it
+    that most often holds text (col 9 in the 2026 layout; col 7 is usually blank)."""
     tcol = max(range(5, 9), key=lambda c: float(en[c].astype(str).str.strip().isin(["O", "R", "A", "L", "C"]).mean()))
-    for c in [tcol + 2] + list(range(tcol + 1, tcol + 6)):
-        v = en[c].dropna().astype(str)
-        if len(v) and float(v.str.contains(r"[A-Za-z]{3}").mean()) > 0.7:
-            return tcol, c
-    return tcol, tcol + 2
+    name = max(range(tcol + 1, tcol + 7),
+               key=lambda c: float(en[c].fillna("").astype(str).str.contains(r"[A-Za-z]{3}").mean()))
+    return tcol, name
 
 
 def towers(data: bytes) -> tuple[pd.DataFrame, dict]:
@@ -142,7 +140,7 @@ class FccAsrLoader(Loader):
 
     def fetch(self) -> list[RawFile]:
         r = self.get(URL)
-        return [RawFile(dataset="r_tower_v2", data=r.content, ext="zip", url=URL)]
+        return [RawFile(dataset="r_tower_v3", data=r.content, ext="zip", url=URL)]
 
     def counties(self, t: pd.DataFrame) -> dict[str, str]:
         if not self.ctx or t.empty:
