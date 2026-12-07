@@ -116,7 +116,10 @@ def towers(data: bytes) -> tuple[pd.DataFrame, dict]:
              "status_counts": t["status"].value_counts().head(8).to_dict(),
              "type_counts": t["type"].value_counts().head(8).to_dict(),
              "owner_group_counts": t["owner_group"].value_counts().to_dict(),
-             "with_built_date": round(float(t["built"].notna().mean()), 3)}
+             "with_built_date": round(float(t["built"].notna().mean()), 3),
+             "owner_matched": round(float((t["owner"] != "").mean()), 3),
+             "en_sample": " // ".join("|".join(str(v) for v in r[:12]) for r in en.head(3).fillna("").values.tolist()),
+             "ra_sample": "|".join(str(v) for v in ra.head(1).fillna("").values.tolist()[0][:36])}
     return t, notes
 
 
