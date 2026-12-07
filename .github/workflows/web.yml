@@ -3,7 +3,7 @@ name: Web app
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/web.yml", "pipeline/geo.py"]
+    paths: ["web/**", ".github/workflows/web.yml", "pipeline/geo.py", "pipeline/loaders/fcc_asr.py"]
   workflow_dispatch:
 
 concurrency:
