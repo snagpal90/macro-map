@@ -79,6 +79,11 @@ def type_column(ra: pd.DataFrame) -> int:
     return best
 
 
+def usi_column(en: pd.DataFrame, usis: set[str]) -> int:
+    """The column whose values best match the registrations' unique system identifiers."""
+    return max(range(2, 8), key=lambda c: float(en[c].astype(str).str.strip().isin(usis).mean()))
+
+
 def owner_columns(en: pd.DataFrame) -> tuple[int, int]:
     """(entity type column, entity name column): type codes are mostly O/R/A; the name comes two columns later
     in the FCC layout, with a fallback to the first mostly-text column after the type."""
@@ -104,15 +109,19 @@ def towers(data: bytes) -> tuple[pd.DataFrame, dict]:
     t = t[t["usi"].str.fullmatch(r"\d+")].drop_duplicates("usi", keep="last")
     c = pd.DataFrame({"usi": co[CO_USI].astype(str).str.strip(), "lat": dms(co, CO_LAT), "lon": dms(co, CO_LON)})
     c = c.dropna().drop_duplicates("usi", keep="last")
+    ucol = usi_column(en, set(t["usi"]))
     etype, ename = owner_columns(en)
-    e = pd.DataFrame({"usi": en[RA_USI].astype(str).str.strip(), "kind": en[etype].astype(str).str.strip(),
+    e = pd.DataFrame({"usi": en[ucol].astype(str).str.strip(), "kind": en[etype].astype(str).str.strip().str.upper(),
                       "owner": en[ename].astype(str).str.strip()})
-    e = e[e["kind"] == "O"].drop_duplicates("usi", keep="last")[["usi", "owner"]]
+    owners = e[e["kind"] == "O"] if (e["kind"] == "O").any() else e
+    e = owners.drop_duplicates("usi", keep="last")[["usi", "owner"]]
+    e_kinds = str(en[etype].astype(str).str.strip().value_counts().head(6).to_dict())
     t = t.merge(c, on="usi", how="inner").merge(e, on="usi", how="left")
     t = t[t["lat"].between(-15, 72) & t["lon"].between(-180, -60)]
     t["owner"] = t["owner"].fillna("")
     t["owner_group"] = t["owner"].map(owner_group)
-    notes = {"structures": int(len(t)), "type_column": tcol, "owner_columns": f"{etype},{ename}",
+    notes = {"structures": int(len(t)), "type_column": tcol, "owner_columns": f"usi {ucol}, type {etype}, name {ename}",
+             "en_kind_counts": e_kinds,
              "status_counts": t["status"].value_counts().head(8).to_dict(),
              "type_counts": t["type"].value_counts().head(8).to_dict(),
              "owner_group_counts": t["owner_group"].value_counts().to_dict(),
@@ -133,7 +142,7 @@ class FccAsrLoader(Loader):
 
     def fetch(self) -> list[RawFile]:
         r = self.get(URL)
-        return [RawFile(dataset="r_tower", data=r.content, ext="zip", url=URL)]
+        return [RawFile(dataset="r_tower_v2", data=r.content, ext="zip", url=URL)]
 
     def counties(self, t: pd.DataFrame) -> dict[str, str]:
         if not self.ctx or t.empty:
