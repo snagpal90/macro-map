@@ -26,7 +26,7 @@ import pandas as pd
 from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 
-VERSION = 4   # bump when parsing changes, so stored filings are parsed again
+VERSION = 5   # bump when parsing changes, so stored filings are parsed again
 TICKERS = "https://www.sec.gov/files/company_tickers.json"
 SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
 DOC = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{doc}"
@@ -51,19 +51,49 @@ FIELDS = ["encumbrances", "initial_land", "initial_bldg", "gross_land", "gross_b
 
 # ---------------------------------------------------------------- HTML tables -> rows
 def grid(table) -> list[list[str]]:
-    """Cell texts of an lxml <table>, with colspans repeated so headers line up with their columns."""
-    rows = []
+    """Cell texts of an lxml <table>, with colspans repeated and rowspans carried down, so headers line up."""
+    def span(td, attr):
+        try:
+            return max(1, min(int(td.get(attr, 1)), 50))
+        except ValueError:
+            return 1
+
+    rows, pending = [], {}   # pending: column -> [text, rows still to fill]
     for tr in table.iter("tr"):
-        row = []
-        for td in tr:
-            if td.tag not in ("td", "th"):
-                continue
+        row, j = [], 0
+        cells = [td for td in tr if td.tag in ("td", "th")]
+
+        def fill():
+            nonlocal j
+            while j in pending:
+                t, left = pending[j]
+                row.append(t)
+                if left <= 1:
+                    del pending[j]
+                else:
+                    pending[j][1] = left - 1
+                j += 1
+
+        for td in cells:
+            fill()
             t = re.sub(r"\s+", " ", td.text_content().replace("\xa0", " ")).strip()
-            try:
-                span = max(1, min(int(td.get("colspan", 1)), 50))
-            except ValueError:
-                span = 1
-            row += [t] * span
+            cs, rs = span(td, "colspan"), span(td, "rowspan")
+            for _ in range(cs):
+                row.append(t)
+                if rs > 1:
+                    pending[j] = [t, rs - 1]
+                j += 1
+        fill()
+        for k in [k for k in pending if k >= j]:   # rowspans beyond this row's last cell
+            while len(row) < k:
+                row.append("")
+            if len(row) == k:
+                t, left = pending[k]
+                row.append(t)
+                if left <= 1:
+                    del pending[k]
+                else:
+                    pending[k][1] = left - 1
         if any(row):
             rows.append(row)
     w = max((len(r) for r in rows), default=0)
