@@ -26,7 +26,7 @@ import pandas as pd
 from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 
-VERSION = 1   # bump when parsing changes, so stored filings are parsed again
+VERSION = 2   # bump when parsing changes, so stored filings are parsed again
 TICKERS = "https://www.sec.gov/files/company_tickers.json"
 SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
 DOC = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{doc}"
@@ -135,9 +135,9 @@ def find_cols(labels: list[str], data: list[list[str]]) -> dict[str, int]:
     out = {
         "encumbrances": pick(lambda l: "encumbr" in l or ("debt" in l and "accumulated" not in l)),
         "initial_land": pick(lambda l: init(l) and re.search(r"\bland\b", l) and "build" not in l),
-        "initial_bldg": pick(lambda l: init(l) and re.search(r"build|improvement", l) and not re.search(r"\bland\b(?! improvement)", l.replace("land and building", ""))),
+        "initial_bldg": pick(lambda l: init(l) and (re.search(r"build", l) or ("improvement" in l and not re.search(r"\bland\b", l)))),
         "gross_land": pick(lambda l: gross(l) and re.search(r"\bland\b", l) and "build" not in l and "total" not in l),
-        "gross_bldg": pick(lambda l: gross(l) and re.search(r"build|improvement", l) and "total" not in l),
+        "gross_bldg": pick(lambda l: gross(l) and (re.search(r"build", l) or ("improvement" in l and not re.search(r"\bland\b", l))) and "total" not in l),
         "gross_total": pick(lambda l: gross(l) and "total" in l and "accumulated" not in l, prefer_last=True),
         "accum_depr": pick(lambda l: "accumulated" in l),
     }
@@ -191,8 +191,9 @@ def parse_schedule(html: bytes) -> tuple[pd.DataFrame, dict]:
                     group = name   # section heading: market, state or property type
                 continue
             if re.match(r"^(grand )?total", name, re.I) or re.match(r"^subtotal", name, re.I):
-                if re.match(r"^(grand )?total$|^total real estate|^total consolidated|^total properties|^grand total", name, re.I):
-                    reported = nums.get("gross_total") if nums.get("gross_total") is not None else reported
+                g = nums.get("gross_total")
+                if g is not None and (reported is None or g > reported):
+                    reported = g
                 continue
             rec = {"name": re.sub(r"\s*\(\d+\)$", "", name)[:200], "group_label": group[:120],
                    "location_text": r[cols["location"]][:120] if "location" in cols else "",
@@ -203,8 +204,14 @@ def parse_schedule(html: bytes) -> tuple[pd.DataFrame, dict]:
                 rec[f] = nums[f] * mult if nums.get(f) is not None else None
             rows_out.append(rec)
     df = pd.DataFrame(rows_out)
+    dupes = 0
+    if len(df):
+        key = df["name"].astype(str) + "|" + df["location_text"].astype(str) + "|" + df["gross_total"].astype(str)
+        dupes = int(key.duplicated().sum())
+        df = df[~key.duplicated()].reset_index(drop=True)
     parsed_total = float(df["gross_total"].sum()) if len(df) and "gross_total" in df else None
-    notes = {"tables": len(picked), "rows": len(df), "units": mult, "columns": cols_seen,
+    notes = {"tables": len(picked), "rows": len(df), "units": mult, "columns": cols_seen, "duplicates_dropped": dupes,
+             "head": [[c[:25] for c in r[:14]] for r in picked[0][:7]] if picked else [],
              "reported_total": reported * mult if reported is not None else None, "parsed_total": parsed_total}
     if notes["reported_total"] and parsed_total:
         notes["total_match"] = round(parsed_total / notes["reported_total"], 4)
@@ -215,6 +222,10 @@ def parse_schedule(html: bytes) -> tuple[pd.DataFrame, dict]:
 def split_place(s: str) -> tuple[str | None, str | None]:
     """'Los Angeles, CA' / 'Seattle, Washington' / 'Dallas, TX (1)' -> (city, ST); state alone -> (None, ST)."""
     s = re.sub(r"\(\d+\)|\*", "", s or "").strip()
+    pm = re.search(r"\(([A-Za-z .]+)\)\s*$", s)
+    if pm and (pm.group(1).strip().lower() in STATES or pm.group(1).strip().upper() in ABBR):
+        st = pm.group(1).strip()
+        return None, (st.upper() if st.upper() in ABBR else STATES[st.lower()])
     m = re.search(r"([A-Za-z][A-Za-z .'\-]+?),\s*([A-Za-z][A-Za-z .]+?)\s*$", s)
     if m:
         st = m.group(2).strip()
@@ -323,6 +334,33 @@ class SecReitSched3Loader(Loader):
             city.append(hit[0]); st.append(hit[1]); lat.append(hit[2]); lon.append(hit[3]); prec.append(hit[4])  # noqa: E702
         return df.assign(city=city, state=st, lat=lat, lon=lon, precision=prec)
 
+    def metros(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Rows with no city or state: match a market name to a metro (largest one whose name starts with it)."""
+        if not self.ctx or not len(df):
+            return df
+        todo = df[(df["precision"] == "none") & df["name"].str.len().between(3, 40)]
+        if todo.empty:
+            return df
+        names = [re.split(r"[/,\-(]", n)[0].strip() for n in todo["name"]]
+        with self.ctx.conn.cursor() as cur:
+            cur.execute("""
+                select q.i, m.geo_id, m.name, st_y(st_centroid(m.geom)), st_x(st_centroid(m.geom))
+                from unnest(%s::int[], %s::text[]) as q(i, n)
+                cross join lateral (
+                    select g.geo_id, g.name, g.geom from core.geography g
+                    left join core.observation o on o.geo_key = g.geo_key
+                         and o.metric_key = (select metric_key from core.metric where metric_id = 'acs_pop')
+                    where g.level = 'cbsa' and g.geom is not null and length(q.n) >= 3
+                      and (g.name ilike q.n || '-%%' or g.name ilike q.n || ',%%' or g.name ilike '%%-' || q.n || '-%%')
+                    group by g.geo_id, g.name, g.geom order by max(o.value) desc nulls last limit 1) m""",
+                        (todo.index.tolist(), names))
+            hits = {i: (gid, nm, lat, lon) for i, gid, nm, lat, lon in cur.fetchall()}
+        df = df.copy()
+        for i, (gid, nm, lat, lon) in hits.items():
+            df.loc[i, ["lat", "lon", "precision", "city"]] = [lat, lon, "metro", nm.split(",")[0]]
+            df.loc[i, "state"] = (nm.split(",")[1].strip()[:2] if "," in nm else None)
+        return df
+
     def counties(self, df: pd.DataFrame) -> list[str | None]:
         pts = df[df["lat"].notna()]
         if not self.ctx or pts.empty:
@@ -342,10 +380,11 @@ class SecReitSched3Loader(Loader):
         meta = json.loads(z.read("meta.json"))
         df, notes = parse_schedule(z.read("10k.html"))
         if len(df):
-            df = self.locate(df.reset_index(drop=True))
+            df = self.metros(self.locate(df.reset_index(drop=True)))
             df["county_geo"] = self.counties(df)
         notes.update({"ticker": meta["ticker"], "filed": meta["filed"],
                       "located_city": int((df["precision"] == "city").sum()) if len(df) else 0,
+                      "located_metro": int((df["precision"] == "metro").sum()) if len(df) else 0,
                       "sample": df.head(3)[["name", "group_label", "location_text", "gross_total"]].to_dict("records") if len(df) else []})
         p = Parsed(obs=pd.DataFrame(columns=["metric_id", "geo_id", "period", "value", "moe"]), geos=empty_geos(),
                    expectations=Expectations(min_rows=0))
@@ -364,7 +403,7 @@ class SecReitSched3Loader(Loader):
                                    located = excluded.located, reported_total = excluded.reported_total,
                                    parsed_total = excluded.parsed_total, columns = excluded.columns, updated_at = now()""",
                             (meta["ticker"], meta["cik"], meta["name"], meta["sector"], meta["accession"], meta["filed"],
-                             meta["url"], notes["units"], len(df), notes["located_city"], notes["reported_total"],
+                             meta["url"], notes["units"], len(df), int(df["lat"].notna().sum()), notes["reported_total"],
                              notes["parsed_total"], json.dumps(notes["columns"])))
                 cur.execute("delete from core.reit_property where ticker = %s", (meta["ticker"],))
                 cols = ["name", "group_label", "location_text", "property_type", "city", "state", "lat", "lon",

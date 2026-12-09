@@ -97,7 +97,8 @@ export default function Reits({ api, onShowOnMap }: { api: Api; onShowOnMap: (ti
                 {rows.map((r) => (
                   <tr key={r.i}>
                     <td className="name">{r.name}{r.type ? <span className="muted small"> · {r.type}</span> : null}</td>
-                    <td>{where(r)}{r.precision !== "city" ? <span className="muted small" title="No city in the filing, so this row has no dot on the map"> ·  no dot</span> : null}</td>
+                    <td>{where(r)}{r.precision === "metro" ? <span className="muted small" title="The filing groups this market's properties, so the dot sits at the metro's center"> · metro dot</span>
+                      : r.precision !== "city" ? <span className="muted small" title="No city in the filing, so this row has no dot on the map"> · no dot</span> : null}</td>
                     <td className="num">{money(r.gross_total)}</td>
                     <td className="num">{money(initial(r))}</td>
                     <td className="num">{money(r.encumbrances)}</td>
