@@ -26,7 +26,7 @@ import pandas as pd
 from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 
-VERSION = 2   # bump when parsing changes, so stored filings are parsed again
+VERSION = 3   # bump when parsing changes, so stored filings are parsed again
 TICKERS = "https://www.sec.gov/files/company_tickers.json"
 SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
 DOC = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{doc}"
@@ -109,6 +109,8 @@ def header_rows(rows: list[list[str]]) -> int:
 
 
 def label_columns(hdr: list[list[str]], width: int) -> list[str]:
+    # title rows that span the whole table ("SCHEDULE III", the company name, the date) say nothing about columns
+    hdr = [h for h in hdr if not (len({c for c in h if c}) == 1 and sum(1 for c in h if c) > 0.8 * len(h))]
     return [" ".join(dict.fromkeys(h[j] for h in hdr if j < len(h) and h[j])).lower() for j in range(width)]
 
 
@@ -190,6 +192,8 @@ def parse_schedule(html: bytes) -> tuple[pd.DataFrame, dict]:
                 if name and len(name) < 80 and not re.match(r"^\(\w\)|^note|^see ", name, re.I):
                     group = name   # section heading: market, state or property type
                 continue
+            if not name:
+                continue   # unlabeled subtotal rows
             if re.match(r"^(grand )?total", name, re.I) or re.match(r"^subtotal", name, re.I):
                 g = nums.get("gross_total")
                 if g is not None and (reported is None or g > reported):
