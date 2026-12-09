@@ -26,7 +26,7 @@ import pandas as pd
 from ..validate import Expectations
 from .base import Loader, Parsed, RawFile, empty_geos
 
-VERSION = 3   # bump when parsing changes, so stored filings are parsed again
+VERSION = 4   # bump when parsing changes, so stored filings are parsed again
 TICKERS = "https://www.sec.gov/files/company_tickers.json"
 SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
 DOC = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{doc}"
@@ -110,7 +110,16 @@ def header_rows(rows: list[list[str]]) -> int:
 
 def label_columns(hdr: list[list[str]], width: int) -> list[str]:
     # title rows that span the whole table ("SCHEDULE III", the company name, the date) say nothing about columns
-    hdr = [h for h in hdr if not (len({c for c in h if c}) == 1 and sum(1 for c in h if c) > 0.8 * len(h))]
+    def title(h):
+        vals = [c for c in h if c]
+        if not vals:
+            return False
+        top = max(vals.count(v) for v in set(vals))
+        if top >= 0.5 * len(h):
+            return True
+        txt = " ".join(dict.fromkeys(vals)).lower()
+        return bool(re.search(r"schedule iii|real estate and accumulated depreciation|investment trust|\binc\.?$|\bl\.?p\.?$", txt))
+    hdr = [h for h in hdr if not title(h)]
     return [" ".join(dict.fromkeys(h[j] for h in hdr if j < len(h) and h[j])).lower() for j in range(width)]
 
 
@@ -216,6 +225,7 @@ def parse_schedule(html: bytes) -> tuple[pd.DataFrame, dict]:
     parsed_total = float(df["gross_total"].sum()) if len(df) and "gross_total" in df else None
     notes = {"tables": len(picked), "rows": len(df), "units": mult, "columns": cols_seen, "duplicates_dropped": dupes,
              "head": [[c[:25] for c in r[:14]] for r in picked[0][:7]] if picked else [],
+             "labels": [label_columns(picked[0][:header_rows(picked[0])], len(picked[0][0]))] if picked else [],
              "reported_total": reported * mult if reported is not None else None, "parsed_total": parsed_total}
     if notes["reported_total"] and parsed_total:
         notes["total_match"] = round(parsed_total / notes["reported_total"], 4)
