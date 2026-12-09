@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import MapView, { TOWER_KEY, type HoverInfo } from "./MapView";
+import MapView, { REIT_KEY, TOWER_KEY, type HoverInfo } from "./MapView";
 import Rankings from "./Rankings";
 import PlacePanel from "./PlacePanel";
 import Ideas from "./Ideas";
 import Directory from "./Directory";
 import Distress from "./Distress";
+import Reits from "./Reits";
 import HowItWorks from "./HowItWorks";
 import StartHere, { START_VIEWS, type StartView } from "./StartHere";
 import Ask from "./Ask";
@@ -14,14 +15,14 @@ import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
 import { binOf, DARK_THEME, DEFAULT_THEME, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
 import { CALC, CALC_TIP, isOverlayCalc, fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
-import type { BBox, FlowRow, FlowsInfo, HealthInfo, TradeInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
+import type { BBox, ReitPoint, FlowRow, FlowsInfo, HealthInfo, TradeInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
 
 const api = DEMO ? demoApi : liveApi;
 const boundaries = DEMO ? demoBoundaries : liveBoundaries;
 
 type GeoChoice = "auto" | Level;
 type Mode = "level" | "growth";
-type Tab = "map" | "rankings" | "distress" | "ideas" | "data" | "how";
+type Tab = "map" | "rankings" | "distress" | "reits" | "ideas" | "data" | "how";
 
 const START_IDS: Record<string, string> = Object.fromEntries(START_VIEWS.map((v) => [v.id, v.metric]));
 
@@ -78,12 +79,17 @@ function Main({ email }: { email: string | null }) {
   const [menu, setMenu] = useState(false);
   const [themeId, setThemeId] = useState(() => localStorage.getItem("overlay.theme.v2") ?? DEFAULT_THEME);
   useEffect(() => localStorage.setItem("overlay.theme.v2", themeId), [themeId]);
-  const [view, setView] = useState<{ threeD: boolean; dark: boolean; smooth: boolean; grid: boolean; freight: boolean; flows: boolean; towers: boolean }>(() => {
-    try { return { threeD: false, dark: false, smooth: false, grid: false, freight: false, flows: false, towers: false, ...JSON.parse(localStorage.getItem("overlay.view") ?? "{}") }; }
-    catch { return { threeD: false, dark: false, smooth: false, grid: false, freight: false, flows: false, towers: false }; }
+  const [view, setView] = useState<{ threeD: boolean; dark: boolean; smooth: boolean; grid: boolean; freight: boolean; flows: boolean; towers: boolean; reits: boolean }>(() => {
+    try { return { threeD: false, dark: false, smooth: false, grid: false, freight: false, flows: false, towers: false, reits: false, ...JSON.parse(localStorage.getItem("overlay.view") ?? "{}") }; }
+    catch { return { threeD: false, dark: false, smooth: false, grid: false, freight: false, flows: false, towers: false, reits: false }; }
   });
   useEffect(() => localStorage.setItem("overlay.view", JSON.stringify(view)), [view]);
-  const toggle = (k: "threeD" | "dark" | "smooth" | "grid" | "freight" | "flows" | "towers") => setView((v) => ({ ...v, [k]: !v[k] }));
+  const [reitFilter, setReitFilter] = useState<string | null>(null);
+  const [reitPts, setReitPts] = useState<ReitPoint[] | null>(null);
+  const toggle = (k: "threeD" | "dark" | "smooth" | "grid" | "freight" | "flows" | "towers" | "reits") => setView((v) => ({ ...v, [k]: !v[k] }));
+  useEffect(() => {
+    if (view.reits && !reitPts) api.reitPoints().then(setReitPts).catch(() => setReitPts([]));
+  }, [view.reits, reitPts]);
   const theme = view.dark ? DARK_THEME : themeOf(themeId);
   const [startOpen, setStartOpen] = useState(() => localStorage.getItem("overlay.start") !== "closed");
   useEffect(() => localStorage.setItem("overlay.start", startOpen ? "open" : "closed"), [startOpen]);
@@ -401,9 +407,9 @@ function Main({ email }: { email: string | null }) {
           <header className="bar brandbar">
             <div className="brand"><img src="/icon.svg" alt="" width={26} height={26} /><span>Overlay</span>{api.demo && <span className="tag held">Demo</span>}</div>
             <nav className="tabs">
-              {(["map", "rankings", "distress", "ideas", "data", "how"] as Tab[]).map((t) => (
+              {(["map", "rankings", "distress", "reits", "ideas", "data", "how"] as Tab[]).map((t) => (
                 <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-                  {t === "map" ? "Map" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "ideas" ? "Ideas" : t === "data" ? "Data" : "How it works"}
+                  {t === "map" ? "Map" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? "Data" : "How it works"}
                 </button>
               ))}
             </nav>
@@ -446,7 +452,7 @@ function Main({ email }: { email: string | null }) {
           </div>
         </div>
 
-        <section className={"bar layercard" + (tab === "ideas" || tab === "data" || tab === "distress" || tab === "how" ? " hidden" : "")}>
+        <section className={"bar layercard" + (tab === "ideas" || tab === "data" || tab === "distress" || tab === "reits" || tab === "how" ? " hidden" : "")}>
           <div className="layer-head">
             {metric && <div className="eyebrow layer-eyebrow">{groupOf(metric)}{isOverlayCalc(metric.metric_id) && <span className="excl" title={CALC_TIP}>Overlay Calc</span>}</div>}
             <div className="title-select-wrap">
@@ -526,6 +532,7 @@ function Main({ email }: { email: string | null }) {
             smooth={view.smooth} threeD={view.threeD} dark={view.dark} grid={view.grid} gridUrl={DEMO ? undefined : "/tiles/grid.pmtiles"}
             freight={view.freight} flows={view.flows} freightUrl={DEMO ? undefined : "/tiles/freight.pmtiles"}
             towers={view.towers} towersUrl={DEMO ? undefined : "/tiles/towers.pmtiles"}
+            reits={view.reits ? reitPts : null} reitFilter={reitFilter}
             selected={selected} fitTo={fitTo} onHover={setHover} onSelect={(g) => selectPlace(g)} onZoom={setZoom} blankBasemap={api.demo} />
           {metric && flowScale && flows && (
             <div className="legend">
@@ -587,6 +594,7 @@ function Main({ email }: { email: string | null }) {
             {!DEMO && <button className={"vb" + (view.freight ? " on" : "")} onClick={() => toggle("freight")} title="Class I rail lines, rail intermodal ramps, principal ports and commercial airports (BTS National Transportation Atlas)">Freight</button>}
             {!DEMO && <button className={"vb" + (view.flows ? " on" : "")} onClick={() => toggle("flows")} title="Largest domestic freight flows between regions by value, latest year (BTS/FHWA Freight Analysis Framework)">Flows</button>}
             {!DEMO && <button className={"vb" + (view.towers ? " on" : "")} onClick={() => toggle("towers")} title="FCC-registered towers (over 200 ft or near airports), colored by owner">Towers</button>}
+            <button className={"vb" + (view.reits ? " on" : "")} onClick={() => { if (view.reits) setReitFilter(null); toggle("reits"); }} title="Properties owned by REITs, from their 10-K Schedule III (city-level locations)">REITs</button>
             <button className={"vb" + (view.dark ? " on" : "")} onClick={() => toggle("dark")} title="Dark map">
               <svg viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z" /></svg>
             </button>
@@ -621,6 +629,14 @@ function Main({ email }: { email: string | null }) {
               <span className="muted">FCC towers 200 ft+ · hollow = approved, not built</span>
             </div>
           )}
+          {view.reits && (
+            <div className="gridkey freightkey" aria-label="REITs key"
+              style={{ bottom: 76 + (view.grid ? 40 : 0) + (view.freight ? 40 : 0) + (view.flows ? 40 : 0) + (view.towers ? 40 : 0) }}>
+              {REIT_KEY.map(([k, c]) => <span key={k}><i className="dt" style={{ background: c }} />{k}</span>)}
+              <span className="muted">{reitFilter ? `${reitFilter} only · ` : ""}REIT properties at city level · 10-K Schedule III{reitFilter ? " · " : ""}
+                {reitFilter && <button className="linkish" onClick={() => setReitFilter(null)}>show all</button>}</span>
+            </div>
+          )}
           {hover && hoverText && (
             <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
               <div className="tt-head">{!flowScale && scale?.bins.has(hover.code) && <span className="sw" style={{ background: scale.colors[scale.bins.get(hover.code)!] }} />}<b>{hoverText.name}</b></div>
@@ -642,6 +658,7 @@ function Main({ email }: { email: string | null }) {
             onSelect={(g) => selectPlace(g)} colorOf={(c) => { const b = scale?.bins.get(c); return b == null ? undefined : scale!.colors[b]; }} />
         )}
         {tab === "distress" && <Distress api={api} onShowLayer={(id) => { setMetricId(id); setTab("map"); }} />}
+        {tab === "reits" && <Reits api={api} onShowOnMap={(t) => { setReitFilter(t); setView((v) => ({ ...v, reits: true })); setTab("map"); }} />}
         {tab === "ideas" && <Ideas api={api} />}
         {tab === "how" && <HowItWorks api={api} />}
         {tab === "data" && <Directory api={api} onShow={(id) => { setMetricId(id); setTab("map"); }} />}

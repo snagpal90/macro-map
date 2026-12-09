@@ -170,6 +170,13 @@ sources:
     schedule: weekly
     lag: "Twice a year (as of June 30 and Dec 31), published about 6 months later; downloaded by hand"
     stale_after_days: 400
+  sec_reit_sched3:
+    name: SEC EDGAR 10-K Schedule III (REIT real estate and accumulated depreciation)
+    agency: U.S. Securities and Exchange Commission (company filings)
+    homepage: https://www.sec.gov/search-filings
+    schedule: weekly
+    lag: "Annual; most REIT 10-Ks are filed in February"
+    stale_after_days: 450
   cms_nursing_homes:
     name: CMS Care Compare nursing home provider information
     agency: Centers for Medicare & Medicaid Services

@@ -7,6 +7,7 @@ from .ntad_freight import NtadFreightLoader
 from .census_trade import CensusTradeLoader
 from .faa_cargo import FaaCargoLoader
 from .fcc_asr import FccAsrLoader
+from .sec_reit_sched3 import SecReitSched3Loader
 from .fcc_bdc_mobile import FccBdcMobileLoader
 from .cms_pos import CmsPosLoader
 from .cms_ma import CmsMaLoader
@@ -54,6 +55,7 @@ LOADERS = {
     "census_trade": CensusTradeLoader,
     "faa_cargo": FaaCargoLoader,
     "fcc_asr": FccAsrLoader,
+    "sec_reit_sched3": SecReitSched3Loader,
     "fcc_bdc_mobile": FccBdcMobileLoader,
     "cms_pos": CmsPosLoader,
     "cms_ma": CmsMaLoader,

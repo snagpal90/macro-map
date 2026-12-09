@@ -145,6 +145,18 @@ export const demoApi: Api = {
     countries: [["China", 1.1e11], ["Vietnam", 3.4e10], ["Japan", 2.9e10], ["South Korea", 2.4e10], ["Taiwan", 2.0e10]].map(([name, value]) => ({ name: name as string, value: value as number })),
     products: [["Electrical machinery", 7.5e10], ["Machinery", 5.9e10], ["Vehicles", 2.8e10], ["Furniture", 1.5e10], ["Toys and games", 1.3e10]].map(([name, value]) => ({ name: name as string, value: value as number })),
   }),
+  reits: () => delay([{ ticker: "DEMO", name: "Demo Industrial REIT", sector: "Industrial", filed: "2026-02-10", properties: 2, located: 2 }]),
+  reit: () => delay({
+    ticker: "DEMO", name: "Demo Industrial REIT", sector: "Industrial", filed: "2026-02-10", properties: 2, located: 2, cik: 0,
+    accession: "", url: "https://www.sec.gov/", reported_total: 26.5e6, parsed_total: 26.5e6,
+    totals: { encumbrances: 4.5e6, gross_total: 26.5e6, accum_depr: 3.5e6, initial: 25e6 },
+    by_state: [{ state: "CA", n: 1, gross_total: 16e6 }, { state: "WA", n: 1, gross_total: 10.5e6 }],
+    rows: [
+      { i: 0, name: "Main St Warehouse", group: "Los Angeles", location: "Carson, CA", type: null, city: "Carson", state: "CA", lat: 33.83, lon: -118.26, precision: "city", county: "county:06037", encumbrances: null, initial_land: 10e6, initial_bldg: 5e6, gross_land: 10e6, gross_bldg: 6e6, gross_total: 16e6, accum_depr: 2e6, year_built: 1985, year_acquired: 2014 },
+      { i: 1, name: "Harbor Distribution", group: "Seattle", location: "Seattle, WA", type: null, city: "Seattle", state: "WA", lat: 47.6, lon: -122.33, precision: "city", county: "county:53033", encumbrances: 4.5e6, initial_land: 3e6, initial_bldg: 7e6, gross_land: 3e6, gross_bldg: 7.5e6, gross_total: 10.5e6, accum_depr: 1.5e6, year_built: 2001, year_acquired: 2019 },
+    ],
+  }),
+  reitPoints: () => delay([["DEMO", "Main St Warehouse", 33.83, -118.26, 16e6, "Industrial", "Carson", "CA"], ["DEMO", "Harbor Distribution", 47.6, -122.33, 10.5e6, "Industrial", "Seattle", "WA"]]),
   bankruptcies: (days, all) => {
     const today = new Date();
     const d = (n: number) => new Date(today.getTime() - n * 864e5).toISOString().slice(0, 10);

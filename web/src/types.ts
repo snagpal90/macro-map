@@ -155,7 +155,26 @@ export interface Api {
   trade(geoId: string): Promise<TradeInfo>;
   health(geoId: string): Promise<HealthInfo>;
   bankruptcies(days: number, all: boolean): Promise<BankruptcyList>;
+  reits(): Promise<ReitSummary[]>;
+  reit(ticker: string): Promise<ReitDetail | null>;
+  reitPoints(): Promise<ReitPoint[]>;
 }
+
+export interface ReitSummary { ticker: string; name: string; sector: string; filed: string; properties: number; located: number }
+export interface ReitRow {
+  i: number; name: string; group: string | null; location: string | null; type: string | null;
+  city: string | null; state: string | null; lat: number | null; lon: number | null; precision: string; county: string | null;
+  encumbrances: number | null; initial_land: number | null; initial_bldg: number | null; gross_land: number | null;
+  gross_bldg: number | null; gross_total: number | null; accum_depr: number | null; year_built: number | null; year_acquired: number | null;
+}
+export interface ReitDetail extends ReitSummary {
+  cik: number; accession: string; url: string; reported_total: number | null; parsed_total: number | null;
+  totals: { encumbrances: number | null; gross_total: number | null; accum_depr: number | null; initial: number | null };
+  by_state: { state: string; n: number; gross_total: number | null }[];
+  rows: ReitRow[];
+}
+/** [ticker, name, lat, lon, gross_total, sector, city, state] */
+export type ReitPoint = [string, string, number, number, number | null, string, string | null, string | null];
 
 export interface BankruptcyCase {
   docket_id: number;
