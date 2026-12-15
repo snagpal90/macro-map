@@ -158,6 +158,7 @@ export interface Api {
   reits(): Promise<ReitSummary[]>;
   reit(ticker: string): Promise<ReitDetail | null>;
   reitPoints(): Promise<ReitPoint[]>;
+  banks(): Promise<BankData>;
 }
 
 export interface ReitSummary { ticker: string; name: string; sector: string; filed: string; properties: number; located: number }
@@ -195,3 +196,18 @@ export interface BankruptcyList { cases: BankruptcyCase[]; checked_at: string | 
 export type Boundaries =
   | { kind: "pmtiles"; url: string; levels: Level[] }
   | { kind: "geojson"; urls: Partial<Record<Level, string>>; levels: Level[] };
+
+/** FDIC call report multifamily screen (Banks tab). Dollars are whole dollars; rates are fractions. */
+export interface Bank {
+  cert: number; name: string; city: string | null; state: string; metro: string | null; holding_co: string | null; website: string | null;
+  status: string; assets: number | null; mf: number | null; mf_pct_loans: number | null; mf_pct_cap: number | null; cre_pct_cap: number | null;
+  lev: number | null; pd30: number | null; nc: number | null; pd_rate: number | null; nc_rate: number | null; nc_rate_yr: number | null;
+  nc_chg_q: number | null; nc_chg_yoy: number | null; nco_rate: number | null; mf_chg_yoy: number | null; nyc: boolean | null;
+  score: number | null; tier: number; note: string | null; note_as_of: string | null;
+}
+export interface BankTrendRow { repdte: string; banks: number; mf: number; nc: number; pd30: number; mf_ex: number; nc_ex: number }
+export interface BankData {
+  meta: { repdte: string; quarter: string; ex_names: string[]; updated_at: string } | null;
+  trend: BankTrendRow[];
+  banks: Bank[];
+}

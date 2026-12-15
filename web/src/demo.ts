@@ -156,6 +156,20 @@ export const demoApi: Api = {
       { i: 1, name: "Harbor Distribution", group: "Seattle", location: "Seattle, WA", type: null, city: "Seattle", state: "WA", lat: 47.6, lon: -122.33, precision: "city", county: "county:53033", encumbrances: 4.5e6, initial_land: 3e6, initial_bldg: 7e6, gross_land: 3e6, gross_bldg: 7.5e6, gross_total: 10.5e6, accum_depr: 1.5e6, year_built: 2001, year_acquired: 2019 },
     ],
   }),
+  banks: () => delay({
+    meta: { repdte: "2026-09-30", quarter: "Q3-26", ex_names: ["Demo Savings Bank", "Sample Federal"], updated_at: "2026-12-15T10:00:00Z" },
+    trend: [["2025-09-30", 6.5e11, 7.1e9, 4.9e9], ["2025-12-31", 6.6e11, 6.9e9, 4.8e9], ["2026-03-31", 6.7e11, 7.1e9, 5.2e9],
+            ["2026-06-30", 6.7e11, 7.3e9, 5.3e9], ["2026-09-30", 6.8e11, 9.8e9, 5.4e9]]
+      .map(([repdte, mf, nc, ncx]) => ({ repdte: repdte as string, banks: 4300, mf: mf as number, nc: nc as number, pd30: 2e9, mf_ex: (mf as number) * 0.96, nc_ex: ncx as number })),
+    banks: [
+      { cert: 1, name: "Demo Savings Bank", city: "New York", state: "NY", metro: "New York-Newark-Jersey City, NY-NJ", holding_co: "Demo Bancorp", website: "", status: "Active",
+        assets: 8.7e10, mf: 2.6e10, mf_pct_loans: 0.42, mf_pct_cap: 2.9, cre_pct_cap: 4.1, lev: 0.093, pd30: 3.9e8, nc: 2.2e9, pd_rate: 0.015, nc_rate: 0.084,
+        nc_rate_yr: 0.08, nc_chg_q: 0.003, nc_chg_yoy: 0.004, nco_rate: 0.01, mf_chg_yoy: -0.15, nyc: true, score: 76.8, tier: 1, note: "Sample note.", note_as_of: "Q3-26" },
+      { cert: 2, name: "Sample Community Bank", city: "Austin", state: "TX", metro: "Austin-Round Rock-San Marcos, TX", holding_co: "", website: "", status: "Active",
+        assets: 2.1e9, mf: 3.1e8, mf_pct_loans: 0.2, mf_pct_cap: 1.4, cre_pct_cap: 2.8, lev: 0.11, pd30: 2e6, nc: 7e6, pd_rate: 0.006, nc_rate: 0.023,
+        nc_rate_yr: 0.004, nc_chg_q: 0.01, nc_chg_yoy: 0.019, nco_rate: 0, mf_chg_yoy: 0.05, nyc: false, score: 52.1, tier: 3, note: null, note_as_of: null },
+    ],
+  }),
   reitPoints: () => delay([["DEMO", "Main St Warehouse", 33.83, -118.26, 16e6, "Industrial", "Carson", "CA"], ["DEMO", "Harbor Distribution", 47.6, -122.33, 10.5e6, "Industrial", "Seattle", "WA"]]),
   bankruptcies: (days, all) => {
     const today = new Date();

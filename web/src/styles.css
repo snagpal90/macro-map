@@ -401,6 +401,34 @@ button.idea-card:hover { box-shadow: var(--shadow); transform: translateY(-1px);
 .distress-table th { cursor: default; }
 .distress .pad.small { padding: 10px 20px; }
 
+/* Banks tab */
+.bank-top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; padding: 14px 20px 4px; align-items: start; }
+@media (max-width: 700px) { .banks .rank-toolbar .row { flex-wrap: wrap; width: 100%; } .banks .rank-toolbar .input { flex: 1 1 140px; min-width: 0; } }
+@media (max-width: 900px) { .bank-top { grid-template-columns: minmax(0, 1fr); } }
+.bank-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.bank-cards > div { background: var(--fill); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.bank-cards b { font-family: var(--numf); font-size: 22px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.bank-trend { display: flex; flex-direction: column; gap: 5px; }
+.bank-trend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 6px; vertical-align: -1px; }
+.bank-trend .sw.all, .bt-bar.all { background: var(--ink-3, #999); opacity: .55; }
+.bank-trend .sw.ex, .bt-bar.ex { background: var(--accent); }
+.bt-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; align-items: center; }
+.bt-row > div { display: flex; flex-direction: column; gap: 2px; padding-right: 54px; }
+.bt-bar { height: 8px; border-radius: 2px; position: relative; min-width: 2px; }
+.bt-bar span { position: absolute; left: calc(100% + 5px); top: -4px; font-size: 11px; font-family: var(--numf); color: var(--ink-2); white-space: nowrap; }
+.bank-trend .sw.all { opacity: .55; }
+.banks .chip-sep { margin: 0 2px 0 8px; align-self: center; }
+.banks .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bank-table td.tier { font-weight: 700; }
+.bank-table td.t1 { color: var(--bad); }
+.bank-table td.t2, .bank-table td.t3 { color: #b26b00; }
+.app.dark .bank-table td.t2, .app.dark .bank-table td.t3 { color: #e0a84f; }
+.bank-table .tag { margin-left: 6px; font-size: 11px; }
+.bank-table tr.open td { border-bottom-color: transparent; }
+.bank-detail td { white-space: normal; background: var(--fill); font-size: 13px; line-height: 1.5; }
+.bank-detail a { color: var(--accent); font-weight: 600; }
+.bank-note { margin-top: 6px; max-width: 110ch; }
+
 /* How it works */
 .how-stats { display: flex; gap: 18px; }
 .how-stats div { display: flex; flex-direction: column; align-items: flex-end; }

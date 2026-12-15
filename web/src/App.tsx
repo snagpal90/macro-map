@@ -7,6 +7,7 @@ import Ideas from "./Ideas";
 import Directory from "./Directory";
 import Distress from "./Distress";
 import Reits from "./Reits";
+import Banks from "./Banks";
 import HowItWorks from "./HowItWorks";
 import StartHere, { START_VIEWS, type StartView } from "./StartHere";
 import Ask from "./Ask";
@@ -22,7 +23,7 @@ const boundaries = DEMO ? demoBoundaries : liveBoundaries;
 
 type GeoChoice = "auto" | Level;
 type Mode = "level" | "growth";
-type Tab = "map" | "rankings" | "distress" | "reits" | "ideas" | "data" | "how";
+type Tab = "map" | "rankings" | "distress" | "banks" | "reits" | "ideas" | "data" | "how";
 
 const START_IDS: Record<string, string> = Object.fromEntries(START_VIEWS.map((v) => [v.id, v.metric]));
 
@@ -407,9 +408,9 @@ function Main({ email }: { email: string | null }) {
           <header className="bar brandbar">
             <div className="brand"><img src="/icon.svg" alt="" width={26} height={26} /><span>Overlay</span>{api.demo && <span className="tag held">Demo</span>}</div>
             <nav className="tabs">
-              {(["map", "rankings", "distress", "reits", "ideas", "data", "how"] as Tab[]).map((t) => (
+              {(["map", "rankings", "distress", "banks", "reits", "ideas", "data", "how"] as Tab[]).map((t) => (
                 <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-                  {t === "map" ? "Map" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? "Data" : "How it works"}
+                  {t === "map" ? "Map" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "banks" ? "Banks" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? "Data" : "How it works"}
                 </button>
               ))}
             </nav>
@@ -452,7 +453,7 @@ function Main({ email }: { email: string | null }) {
           </div>
         </div>
 
-        <section className={"bar layercard" + (tab === "ideas" || tab === "data" || tab === "distress" || tab === "reits" || tab === "how" ? " hidden" : "")}>
+        <section className={"bar layercard" + (tab === "ideas" || tab === "data" || tab === "distress" || tab === "banks" || tab === "reits" || tab === "how" ? " hidden" : "")}>
           <div className="layer-head">
             {metric && <div className="eyebrow layer-eyebrow">{groupOf(metric)}{isOverlayCalc(metric.metric_id) && <span className="excl" title={CALC_TIP}>Overlay Calc</span>}</div>}
             <div className="title-select-wrap">
@@ -658,6 +659,7 @@ function Main({ email }: { email: string | null }) {
             onSelect={(g) => selectPlace(g)} colorOf={(c) => { const b = scale?.bins.get(c); return b == null ? undefined : scale!.colors[b]; }} />
         )}
         {tab === "distress" && <Distress api={api} onShowLayer={(id) => { setMetricId(id); setTab("map"); }} />}
+        {tab === "banks" && <Banks api={api} />}
         {tab === "reits" && <Reits api={api} onShowOnMap={(t) => { setReitFilter(t); setView((v) => ({ ...v, reits: true })); setTab("map"); }} />}
         {tab === "ideas" && <Ideas api={api} />}
         {tab === "how" && <HowItWorks api={api} />}
