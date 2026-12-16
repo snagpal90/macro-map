@@ -156,6 +156,31 @@ export const demoApi: Api = {
       { i: 1, name: "Harbor Distribution", group: "Seattle", location: "Seattle, WA", type: null, city: "Seattle", state: "WA", lat: 47.6, lon: -122.33, precision: "city", county: "county:53033", encumbrances: 4.5e6, initial_land: 3e6, initial_bldg: 7e6, gross_land: 3e6, gross_bldg: 7.5e6, gross_total: 10.5e6, accum_depr: 1.5e6, year_built: 2001, year_acquired: 2019 },
     ],
   }),
+  banks: () => {
+    const segs = ["mf", "cre", "cons", "all"] as const;
+    const q = ["2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"];
+    const base = { mf: [6.5e11, 0.011], cre: [1.2e12, 0.012], cons: [4.6e11, 0.009], all: [2.3e12, 0.012] };
+    const trend = segs.flatMap((s) => q.map((repdte, i) => {
+      const [bal, r] = base[s];
+      return { repdte, segment: s, banks: 4300, bal, nc: bal * r * (1 + i * 0.08), pd30: bal * 0.003, bal_ex: bal * 0.95, nc_ex: bal * 0.95 * r * 0.7 * (1 + i * 0.04) };
+    }));
+    // [bal, pct_loans, pct_cap, pd30, nc, pd_rate, nc_rate, nc_rate_yr, nc_chg_q, nc_chg_yoy, nco_rate, bal_chg_yoy, score, tier]
+    const row = (bal: number, capx: number, rate: number, tier: number, score: number) =>
+      [bal, 0.25, capx, bal * 0.01, bal * rate, 0.01, rate, rate * 0.5, 0.002, rate * 0.5, 0.004, -0.05, score, tier];
+    return delay({
+      meta: { repdte: "2026-09-30", quarter: "Q3-26", updated_at: "2026-12-15T10:00:00Z",
+        ex_names: { mf: ["Demo Savings Bank", "Sample Federal"], cre: ["Big National Bank", "Demo Savings Bank"], cons: ["Big National Bank", "Sample Federal"], all: ["Demo Savings Bank", "Big National Bank"] } },
+      trend,
+      banks: [
+        { cert: 1, name: "Demo Savings Bank", city: "New York", state: "NY", metro: "New York-Newark-Jersey City, NY-NJ", holding_co: "Demo Bancorp", website: "",
+          status: "Active", assets: 8.7e10, lev: 0.093, nyc: true, note: "Sample note.", note_as_of: "Q3-26",
+          seg: { mf: row(2.6e10, 2.9, 0.084, 1, 77), cre: row(4.3e9, 0.5, 0.07, 1, 55), cons: row(1.3e9, 0.15, 0.09, 1, 52), all: row(3.2e10, 3.5, 0.082, 1, 80) } },
+        { cert: 2, name: "Sample Community Bank", city: "Austin", state: "TX", metro: "Austin-Round Rock-San Marcos, TX", holding_co: "", website: "",
+          status: "Active", assets: 2.1e9, lev: 0.11, nyc: false, note: null, note_as_of: null,
+          seg: { mf: row(3.1e8, 1.4, 0.023, 3, 52), cre: row(6e8, 2.6, 0.004, 4, 30), cons: null, all: row(9.1e8, 4.0, 0.011, 4, 41) } },
+      ],
+    });
+  },
   reitPoints: () => delay([["DEMO", "Main St Warehouse", 33.83, -118.26, 16e6, "Industrial", "Carson", "CA"], ["DEMO", "Harbor Distribution", 47.6, -122.33, 10.5e6, "Industrial", "Seattle", "WA"]]),
   bankruptcies: (days, all) => {
     const today = new Date();

@@ -27,6 +27,7 @@ from .iso_queues import IsoQueuesLoader
 from .uscourts_bankruptcy import UsCourtsBankruptcyLoader
 from .courtlistener_ch11 import CourtListenerCh11Loader
 from .sec_cmbs import SecCmbsLoader
+from .fdic_banks import FdicBanksLoader
 from .realtor import RealtorLoader
 from .hifld_grid import HifldGridLoader
 from .lbnl_queues import LbnlQueuesLoader
@@ -56,6 +57,7 @@ LOADERS = {
     "faa_cargo": FaaCargoLoader,
     "fcc_asr": FccAsrLoader,
     "sec_reit_sched3": SecReitSched3Loader,
+    "fdic_banks": FdicBanksLoader,
     "fcc_bdc_mobile": FccBdcMobileLoader,
     "cms_pos": CmsPosLoader,
     "cms_ma": CmsMaLoader,
