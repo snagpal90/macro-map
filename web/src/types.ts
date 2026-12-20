@@ -159,6 +159,7 @@ export interface Api {
   reit(ticker: string): Promise<ReitDetail | null>;
   reitPoints(): Promise<ReitPoint[]>;
   cmbsLoans(f: CmbsFilter): Promise<CmbsLoanList>;
+  peerDist(level: Level, years: number): Promise<PeerDist>;
 }
 
 export interface ReitSummary { ticker: string; name: string; sector: string; filed: string; properties: number; located: number }
@@ -216,3 +217,6 @@ export interface CmbsLoanList {
   by_type: { ptype: string; properties: number; balance: number }[];
   rows: CmbsLoan[];
 }
+
+export interface PeerStat { stat: "level" | "growth" | "per1k"; years: number; end: string; start: string | null; peers: number; q: number[] }
+export interface PeerDist { level: Level; floor: number | null; layers: Record<string, PeerStat[]> }

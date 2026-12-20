@@ -15,7 +15,8 @@ import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
 import { binOf, DARK_THEME, DEFAULT_THEME, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
 import { CALC, CALC_TIP, isOverlayCalc, fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
-import type { BBox, CmbsLoanList, ReitPoint, FlowRow, FlowsInfo, HealthInfo, TradeInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
+import { scorePlace, snapYears } from "./scorecard";
+import type { BBox, CmbsLoanList, PeerDist, ReitPoint, FlowRow, FlowsInfo, HealthInfo, TradeInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
 
 const api = DEMO ? demoApi : liveApi;
 const boundaries = DEMO ? demoBoundaries : liveBoundaries;
@@ -264,6 +265,20 @@ function Main({ email }: { email: string | null }) {
       .then((c) => live && setCmbs(c)).catch(() => live && setCmbs(null));
     return () => { live = false; };
   }, [selected]);
+  // Scorecard: peer percentiles for the selected place, with growth over the map's window (snapped to a standard length)
+  const peerYears = window_ ? snapYears(window_[0], window_[1]) : 5;
+  const placeLevel = place?.level;
+  const [peerDist, setPeerDist] = useState<PeerDist | null>(null);
+  useEffect(() => {
+    if (!placeLevel || !["state", "cbsa", "county"].includes(placeLevel)) { setPeerDist(null); return; }
+    let live = true;
+    api.peerDist(placeLevel, peerYears).then((d) => live && setPeerDist(d)).catch(() => live && setPeerDist(null));
+    return () => { live = false; };
+  }, [placeLevel, peerYears]);
+  const scores = useMemo(() => (place && metrics && peerDist ? scorePlace(place, metrics, peerDist) : undefined), [place, metrics, peerDist]);
+  const peers = peerDist ? {
+    label: peerDist.level === "state" ? "states" : `${peerDist.level === "cbsa" ? "metros" : "counties"} with ${(peerDist.floor ?? 0).toLocaleString()}+ residents`,
+    years: peerYears } : null;
   const flowScale = useMemo(() => {
     if (!flowsOn || !flows) return null;
     const vals = Object.values(flows.net).map(Math.abs).sort((a, b) => a - b);
@@ -679,6 +694,7 @@ function Main({ email }: { email: string | null }) {
         {(selected) && metrics && !askOpen && (
           <PlacePanel place={place} loading={placeLoading} metrics={metrics} current={metric?.metric_id ?? ""}
             window={window_} rank={selRank} onClose={() => setSelected(null)} flows={flowsOn ? flows : null} trade={tradeOn ? trade : null} health={healthOn ? health : null} us={us}
+            scores={scores} peers={peers}
             cmbs={cmbs} onCmbs={() => { setDistressView("cmbs"); setTab("distress"); }}
             onPickMetric={(id) => { setMetricId(id); setTab("map"); }} onOpenPlace={(g) => setSelected(g)} />
         )}

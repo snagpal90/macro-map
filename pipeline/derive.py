@@ -80,6 +80,8 @@ def run(conn) -> dict:
         out[m.metric_id] = db.load_observations(conn, rid, obs)
         conn.commit()
     out.update(compute(conn, reg))
+    from . import scorecard
+    out["_scorecard"] = scorecard.run(conn, changed)
     with conn.cursor() as cur:
         cur.execute("select core.refresh_coverage()")
         out["_coverage_layers_refreshed"] = cur.fetchone()[0]

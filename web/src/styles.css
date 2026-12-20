@@ -637,3 +637,14 @@ tbody tr:hover, .watch-row:hover { background: var(--fill); }
   .distress-switch { margin: 12px 14px 0; }
   .cmbs-summary { grid-template-columns: repeat(2, 1fr); padding: 10px 14px; }
 }
+
+/* Scorecard: percentile among peers */
+.pct { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; margin-top: 4px; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pct-track { position: relative; width: 48px; height: 4px; border-radius: 2px; background: var(--line); display: inline-block; }
+.pct-dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--ink-2); }
+.pct.edge .pct-dot { background: var(--accent); }
+.pct.edge .pct-n { color: var(--ink); font-weight: 650; }
+.pct-n { min-width: 28px; text-align: right; }
+.standout-note { padding: 0 18px 6px; }
+.standout-row { grid-template-columns: 1fr auto 92px; }
+.standout-row .pct { margin-top: 0; }

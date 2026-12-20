@@ -1,5 +1,5 @@
 // Made-up data for trying the app without a database. Every number here is synthetic.
-import type { Api, Boundaries, CmbsLoan, Frame, Idea, Level, Metric, Place } from "./types";
+import type { Api, Boundaries, CmbsLoan, Frame, Idea, Level, Metric, PeerStat, Place } from "./types";
 
 const years = Array.from({ length: 16 }, (_, i) => `${2010 + i}-07-01`);
 const levelsOf = (lv: Level[]) => Object.fromEntries(lv.map((l) => [l, years])) as Metric["levels"];
@@ -156,6 +156,32 @@ export const demoApi: Api = {
       { i: 1, name: "Harbor Distribution", group: "Seattle", location: "Seattle, WA", type: null, city: "Seattle", state: "WA", lat: 47.6, lon: -122.33, precision: "city", county: "county:53033", encumbrances: 4.5e6, initial_land: 3e6, initial_bldg: 7e6, gross_land: 3e6, gross_bldg: 7.5e6, gross_total: 10.5e6, accum_depr: 1.5e6, year_built: 2001, year_acquired: 2019 },
     ],
   }),
+  async peerDist(level, yrs) {
+    const all = await codes(level);
+    const peers = level === "state" ? all : all.filter((c) => value("pop_total", c, years[years.length - 1]) >= 250000);
+    const qs = (v: number[]) => { const s = v.filter(Number.isFinite).sort((a, b) => a - b);
+      return s.length < 10 ? null : Array.from({ length: 101 }, (_, i) => { const x = (i / 100) * (s.length - 1), lo = Math.floor(x);
+        return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (x - lo); }); };
+    const end = years[years.length - 1];
+    const w = [1, 3, 5, 10].reduce((b, x) => (Math.abs(Math.log(x / yrs)) < Math.abs(Math.log(b / yrs)) ? x : b), 5);
+    const start = years[years.length - 1 - w];
+    const layers: Record<string, PeerStat[]> = {};
+    for (const m of METRICS) {
+      if (!m.levels[level]) continue;
+      const out: PeerStat[] = [];
+      const push = (stat: PeerStat["stat"], v: number[], y = 0, st: string | null = null) => { const q = qs(v); if (q) out.push({ stat, years: y, end, start: st, peers: v.length, q }); };
+      if (m.growth === "none") push("per1k", peers.map((c) => (1000 * value(m.metric_id, c, end)) / value("pop_total", c, end)));
+      else {
+        if (m.growth === "diff" || ["zhvi", "zori", "acs_median_gross_rent", "acs_median_home_value", "acs_median_hh_income"].includes(m.metric_id))
+          push("level", peers.map((c) => value(m.metric_id, c, end)));
+        const yrsBetween = (Date.parse(end) - Date.parse(start)) / (365.25 * 864e5);
+        push("growth", peers.map((c) => { const a = value(m.metric_id, c, start), b = value(m.metric_id, c, end);
+          return m.growth === "diff" ? b - a : a > 0 && b > 0 ? 100 * (Math.pow(b / a, 1 / yrsBetween) - 1) : NaN; }), w, start);
+      }
+      if (out.length) layers[m.metric_id] = out;
+    }
+    return delay({ level, floor: level === "state" ? null : 250000, layers });
+  },
   cmbsLoans: (f) => {
     const horizon = (m: number) => { const d = new Date(); d.setMonth(d.getMonth() + m); return d.toISOString().slice(0, 10); };
     const geoOk = (l: CmbsLoan) => !f.geo || f.geo === "nation:US" || l.geo_id === f.geo
