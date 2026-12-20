@@ -1,5 +1,5 @@
 // Made-up data for trying the app without a database. Every number here is synthetic.
-import type { Api, Boundaries, Frame, Idea, Level, Metric, Place } from "./types";
+import type { Api, Boundaries, CmbsLoan, Frame, Idea, Level, Metric, Place } from "./types";
 
 const years = Array.from({ length: 16 }, (_, i) => `${2010 + i}-07-01`);
 const levelsOf = (lv: Level[]) => Object.fromEntries(lv.map((l) => [l, years])) as Metric["levels"];
@@ -156,6 +156,27 @@ export const demoApi: Api = {
       { i: 1, name: "Harbor Distribution", group: "Seattle", location: "Seattle, WA", type: null, city: "Seattle", state: "WA", lat: 47.6, lon: -122.33, precision: "city", county: "county:53033", encumbrances: 4.5e6, initial_land: 3e6, initial_bldg: 7e6, gross_land: 3e6, gross_bldg: 7.5e6, gross_total: 10.5e6, accum_depr: 1.5e6, year_built: 2001, year_acquired: 2019 },
     ],
   }),
+  cmbsLoans: (f) => {
+    const horizon = (m: number) => { const d = new Date(); d.setMonth(d.getMonth() + m); return d.toISOString().slice(0, 10); };
+    const geoOk = (l: CmbsLoan) => !f.geo || f.geo === "nation:US" || l.geo_id === f.geo
+      || (f.geo.startsWith("state:") && (l.geo_id ?? "").startsWith("county:" + f.geo.slice(6)));
+    const DQ = ["1", "2", "3", "5", "6"], LATE = [...DQ, "4", "A", "B"];
+    const base = DEMO_LOANS.filter((l) => geoOk(l)
+      && (f.months == null || (l.maturity ?? "9999") <= horizon(f.months))
+      && (f.maxDscr == null || (l.dscr != null && l.dscr < f.maxDscr))
+      && (!f.status || (f.status === "dq" ? DQ : LATE).includes(l.status ?? "")));
+    const rows = base.filter((l) => !f.ptype || l.ptype === f.ptype).sort((a, b) => b.balance - a.balance);
+    const sum = (xs: CmbsLoan[]) => xs.reduce((a, l) => a + l.balance, 0);
+    const types = new Map<string, CmbsLoan[]>();
+    for (const l of base) types.set(l.ptype ?? "ZZ", [...(types.get(l.ptype ?? "ZZ") ?? []), l]);
+    return delay({
+      as_of: "2026-11-30",
+      summary: { properties: rows.length, loans: rows.length, balance: sum(rows),
+        maturing_12m: sum(rows.filter((l) => (l.maturity ?? "9999") <= horizon(12))), dq: sum(rows.filter((l) => DQ.includes(l.status ?? ""))) },
+      by_type: [...types.entries()].map(([ptype, xs]) => ({ ptype, properties: xs.length, balance: sum(xs) })).sort((a, b) => b.balance - a.balance),
+      rows: rows.slice(0, f.limit ?? 500),
+    });
+  },
   reitPoints: () => delay([["DEMO", "Main St Warehouse", 33.83, -118.26, 16e6, "Industrial", "Carson", "CA"], ["DEMO", "Harbor Distribution", 47.6, -122.33, 10.5e6, "Industrial", "Seattle", "WA"]]),
   bankruptcies: (days, all) => {
     const today = new Date();
@@ -206,3 +227,20 @@ export const demoBoundaries: Boundaries = {
   urls: { state: "/demo/state.geojson", county: "/demo/county.geojson" },
   levels: ["state", "county"],
 };
+
+// Synthetic CMBS property rows for demo mode
+const DEMO_LOANS: CmbsLoan[] = Array.from({ length: 60 }, (_, i) => {
+  const places = [["county:48453", "Austin", "TX"], ["county:36061", "New York", "NY"], ["county:06037", "Los Angeles", "CA"],
+    ["county:17031", "Chicago", "IL"], ["county:12086", "Miami", "FL"], ["county:04013", "Phoenix", "AZ"]];
+  const types = ["OF", "MF", "RT", "IN", "LO", "MU", "SS", "HC"];
+  const names = ["Plaza", "Tower", "Commons", "Apartments", "Center", "Business Park", "Marketplace", "Lofts", "Logistics Center", "Hotel"];
+  const r = (k: number) => hash(`loan${i}:${k}`);
+  const [geo, city, st] = places[Math.floor(r(1) * places.length)];
+  const y = 2025 + Math.floor(r(3) * 8), m = 1 + Math.floor(r(4) * 12);
+  const status = r(5) < 0.1 ? "3" : r(5) < 0.15 ? "5" : r(5) < 0.2 ? "B" : "0";
+  return { property_name: `Demo ${names[Math.floor(r(2) * names.length)]} ${i + 1}`, city, state: st, geo_id: geo,
+    ptype: types[Math.floor(r(6) * types.length)], balance: Math.round(5e6 + Math.pow(r(7), 2) * 2.5e8),
+    maturity: `${y}-${String(m).padStart(2, "0")}-01`, status, dscr: Math.round((0.6 + r(8) * 2.2) * 100) / 100,
+    occupancy: Math.round(60 + r(9) * 40), modified: r(10) < 0.08, report_end: "2026-11-30", trust_cik: "1000",
+    asset_number: String(i + 1), deal: `DEMO 20${17 + Math.floor(r(11) * 8)}-C${Math.floor(r(12) * 30)}` };
+});

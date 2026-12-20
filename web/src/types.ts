@@ -158,6 +158,7 @@ export interface Api {
   reits(): Promise<ReitSummary[]>;
   reit(ticker: string): Promise<ReitDetail | null>;
   reitPoints(): Promise<ReitPoint[]>;
+  cmbsLoans(f: CmbsFilter): Promise<CmbsLoanList>;
 }
 
 export interface ReitSummary { ticker: string; name: string; sector: string; filed: string; properties: number; located: number }
@@ -195,3 +196,23 @@ export interface BankruptcyList { cases: BankruptcyCase[]; checked_at: string | 
 export type Boundaries =
   | { kind: "pmtiles"; url: string; levels: Level[] }
   | { kind: "geojson"; urls: Partial<Record<Level, string>>; levels: Level[] };
+
+export interface CmbsFilter {
+  geo: string | null;
+  ptype: string | null;
+  months: number | null;
+  maxDscr: number | null;
+  status: "dq" | "late" | null;
+  limit?: number;
+}
+export interface CmbsLoan {
+  property_name: string | null; city: string | null; state: string | null; geo_id: string | null; ptype: string | null;
+  balance: number; maturity: string | null; status: string | null; dscr: number | null; occupancy: number | null;
+  modified: boolean | null; report_end: string | null; trust_cik: string; asset_number: string | null; deal: string | null;
+}
+export interface CmbsLoanList {
+  as_of: string | null;
+  summary: { properties: number; loans: number; balance: number; maturing_12m: number; dq: number };
+  by_type: { ptype: string; properties: number; balance: number }[];
+  rows: CmbsLoan[];
+}

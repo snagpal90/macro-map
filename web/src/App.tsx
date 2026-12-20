@@ -5,7 +5,7 @@ import Rankings from "./Rankings";
 import PlacePanel from "./PlacePanel";
 import Ideas from "./Ideas";
 import Directory from "./Directory";
-import Distress from "./Distress";
+import Distress, { type DistressView } from "./Distress";
 import Reits from "./Reits";
 import HowItWorks from "./HowItWorks";
 import StartHere, { START_VIEWS, type StartView } from "./StartHere";
@@ -15,7 +15,7 @@ import { DEMO, liveApi, liveBoundaries, supabase } from "./api";
 import { demoApi, demoBoundaries } from "./demo";
 import { binOf, DARK_THEME, DEFAULT_THEME, PERCENTILE_LABELS, percentileBin, quantileBins, SEQUENTIAL, THEMES, themeOf } from "./color";
 import { CALC, CALC_TIP, isOverlayCalc, fmtGrowth, fmtPerCap, fmtPeriod, fmtValue, groupOf, LEVEL_NAMES, perCapLabel, LEVEL_SINGULAR, ordinal, periodYearsBefore } from "./format";
-import type { BBox, ReitPoint, FlowRow, FlowsInfo, HealthInfo, TradeInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
+import type { BBox, CmbsLoanList, ReitPoint, FlowRow, FlowsInfo, HealthInfo, TradeInfo, Frame, GrowthRow, Level, Metric, Place, SearchHit } from "./types";
 
 const api = DEMO ? demoApi : liveApi;
 const boundaries = DEMO ? demoBoundaries : liveBoundaries;
@@ -67,6 +67,7 @@ function Main({ email }: { email: string | null }) {
   const [win, setWin] = useState<[string, string] | null>(h0.s && h0.e ? [h0.s, h0.e] : null);
   const [period, setPeriod] = useState<string | null>(h0.p ?? null);
   const [selected, setSelected] = useState<string | null>(h0.sel ?? null);
+  const [distressView, setDistressView] = useState<DistressView>(h0.dv === "cmbs" ? "cmbs" : "ch11");
   const [place, setPlace] = useState<Place | null>(null);
   const [placeLoading, setPlaceLoading] = useState(false);
   const [hover, setHover] = useState<HoverInfo | null>(null);
@@ -197,8 +198,9 @@ function Main({ email }: { email: string | null }) {
     if (win) { p.set("s", win[0]); p.set("e", win[1]); }
     if (period) p.set("p", period);
     if (selected) p.set("sel", selected);
+    if (tab === "distress" && distressView === "cmbs") p.set("dv", "cmbs");
     history.replaceState(null, "", "#" + p.toString());
-  }, [metric, metricId, mode, geo, tab, years, win, period, selected]);
+  }, [metric, metricId, mode, geo, tab, years, win, period, selected, distressView]);
 
   // Colors
   const rowByCode = useMemo(() => new Map((rows ?? []).map((r) => [r.code, r])), [rows]);
@@ -253,6 +255,15 @@ function Main({ email }: { email: string | null }) {
     api.health(selected).then((h) => live && setHealth(h)).catch(() => live && setHealth(null));
     return () => { live = false; };
   }, [healthOn, selected]);
+  // CMBS: totals for the selected state, metro or county, shown in the place panel with a link to the loan list
+  const [cmbs, setCmbs] = useState<CmbsLoanList | null>(null);
+  useEffect(() => {
+    if (!selected || !/^(state|cbsa|county):/.test(selected)) { setCmbs(null); return; }
+    let live = true;
+    api.cmbsLoans({ geo: selected, ptype: null, months: null, maxDscr: null, status: null, limit: 0 })
+      .then((c) => live && setCmbs(c)).catch(() => live && setCmbs(null));
+    return () => { live = false; };
+  }, [selected]);
   const flowScale = useMemo(() => {
     if (!flowsOn || !flows) return null;
     const vals = Object.values(flows.net).map(Math.abs).sort((a, b) => a - b);
@@ -657,7 +668,8 @@ function Main({ email }: { email: string | null }) {
           <Rankings metric={metric} level={level} window={window_} rows={level === "tract" ? [] : rows} error={level === "tract" ? "Rankings start at counties. Zoom out or pick County in the geography menu." : rowsErr} selected={selected}
             onSelect={(g) => selectPlace(g)} colorOf={(c) => { const b = scale?.bins.get(c); return b == null ? undefined : scale!.colors[b]; }} />
         )}
-        {tab === "distress" && <Distress api={api} onShowLayer={(id) => { setMetricId(id); setTab("map"); }} />}
+        {tab === "distress" && <Distress api={api} onShowLayer={(id) => { setMetricId(id); setTab("map"); }}
+          view={distressView} onView={setDistressView} place={place ? { geo_id: place.geo_id, name: place.name } : null} onPlace={setSelected} />}
         {tab === "reits" && <Reits api={api} onShowOnMap={(t) => { setReitFilter(t); setView((v) => ({ ...v, reits: true })); setTab("map"); }} />}
         {tab === "ideas" && <Ideas api={api} />}
         {tab === "how" && <HowItWorks api={api} />}
@@ -667,6 +679,7 @@ function Main({ email }: { email: string | null }) {
         {(selected) && metrics && !askOpen && (
           <PlacePanel place={place} loading={placeLoading} metrics={metrics} current={metric?.metric_id ?? ""}
             window={window_} rank={selRank} onClose={() => setSelected(null)} flows={flowsOn ? flows : null} trade={tradeOn ? trade : null} health={healthOn ? health : null} us={us}
+            cmbs={cmbs} onCmbs={() => { setDistressView("cmbs"); setTab("distress"); }}
             onPickMetric={(id) => { setMetricId(id); setTab("map"); }} onOpenPlace={(g) => setSelected(g)} />
         )}
       </main>

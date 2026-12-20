@@ -268,6 +268,7 @@ class SecCmbsLoader(Loader):
             book = self.store_and_read(new)
             lookup = self.county_lookup()
             book["geo_id"] = [lookup.get((STATE_FIPS.get(s or ""), norm(c or ""))) for s, c in zip(book["state"], book["county"])]
+            self.store_places(book)
             notes["trusts"] = int(book["trust_cik"].nunique())
             notes["placed_in_county_share"] = round(float(book["geo_id"].notna().mean()), 4) if len(book) else 0
             notes["by_status"] = book["status"].value_counts().head(12).to_dict()
@@ -278,6 +279,25 @@ class SecCmbsLoader(Loader):
                                              revision_tolerance=1.0, max_big_revision_share=1.0))
         p.notes = notes
         return p
+
+    def store_places(self, book: pd.DataFrame) -> None:
+        """Write each property row's county (and state) back to core.cmbs_loan for the app's loan list."""
+        if not len(book):
+            return
+        pairs = book[["state", "county", "geo_id"]].drop_duplicates(subset=["state", "county"])
+        with self.ctx.conn.cursor() as cur:
+            cur.execute("create temp table cmbs_place (state text, county text, geo_id text, state_fips text) on commit drop")
+            with cur.copy("copy cmbs_place (state, county, geo_id, state_fips) from stdin") as cp:
+                for st, co, gid in pairs.itertuples(index=False):
+                    st = None if st is None or (isinstance(st, float) and pd.isna(st)) or st == "" else st
+                    co = None if co is None or (isinstance(co, float) and pd.isna(co)) or co == "" else co
+                    gid = gid if isinstance(gid, str) else None
+                    cp.write_row([st, co, gid, STATE_FIPS.get(st or "")])
+            cur.execute("""update core.cmbs_loan l set geo_id = t.geo_id, state_fips = t.state_fips
+                           from cmbs_place t
+                           where l.state is not distinct from t.state and l.county is not distinct from t.county
+                             and (l.geo_id is distinct from t.geo_id or l.state_fips is distinct from t.state_fips)""")
+            cur.execute("drop table if exists cmbs_place")
 
     def store_and_read(self, new: pd.DataFrame) -> pd.DataFrame:
         """Replace each trust's rows with its newest report, then return the whole current book."""

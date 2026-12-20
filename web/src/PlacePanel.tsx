@@ -1,6 +1,6 @@
 import Chart from "./Chart";
 import { CALC_TIP, fmtGrowth, fmtPeriod, fmtValue, isOverlayCalc, LEVEL_SINGULAR, ordinal } from "./format";
-import type { FlowsInfo, HealthInfo, Metric, Place, TradeInfo, TradeItem } from "./types";
+import type { CmbsLoanList, FlowsInfo, HealthInfo, Metric, Place, TradeInfo, TradeItem } from "./types";
 
 interface Props {
   place: Place | null;
@@ -17,6 +17,9 @@ interface Props {
   health?: HealthInfo | null;
   /** The nation, for "vs US" comparisons */
   us?: Place | null;
+  /** CMBS totals for this place, with a link to the loan list */
+  cmbs?: CmbsLoanList | null;
+  onCmbs?: () => void;
 }
 
 function nearest(points: [string, number][], date: string) {
@@ -62,7 +65,7 @@ function Spark({ pts }: { pts: [string, number][] }) {
 const ROLE_TITLES: Record<string, string> = { outcome: "Housing", driver: "Drivers", context: "Context" };
 const sideClass = (s: number) => (s > 0 ? "up" : s < 0 ? "down" : "");
 
-export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows, trade, health, us }: Props) {
+export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows, trade, health, us, cmbs, onCmbs }: Props) {
   if (!place && !loading) return null;
   const cur = metrics.find((m) => m.metric_id === current);
   const curPts = cur && place ? place.series[cur.metric_id] : undefined;
@@ -113,6 +116,19 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
           </div>
           <Chart points={curPts} metric={cur} window={window} />
         </div>
+      )}
+
+      {place && cmbs && cmbs.summary.properties > 0 && (
+        <section className="flows cmbs-here">
+          <h3>CMBS loans here</h3>
+          <div className="cmbs-here-row">
+            <div><b>{cmbs.summary.properties.toLocaleString()}</b><span className="muted small">properties</span></div>
+            <div><b>{fmtValue(cmbs.summary.balance, "usd", true)}</b><span className="muted small">balance</span></div>
+            <div><b>{fmtValue(cmbs.summary.maturing_12m, "usd", true)}</b><span className="muted small">matures in 12 months</span></div>
+            <div><b>{fmtValue(cmbs.summary.dq, "usd", true)}</b><span className="muted small">30+ days late</span></div>
+          </div>
+          {onCmbs && <button className="linkish" onClick={onCmbs}>See the loans →</button>}
+        </section>
       )}
 
       {flows && (flows.from.length > 0 || flows.to.length > 0) && (
