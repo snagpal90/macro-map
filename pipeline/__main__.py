@@ -86,6 +86,7 @@ def main(argv=None) -> int:
     sub.add_parser("check")
     sub.add_parser("migrate")
     sub.add_parser("sync-registry")
+    sub.add_parser("sync-studies")
     sub.add_parser("report")
     sub.add_parser("derive")
     run = sub.add_parser("run")
@@ -109,6 +110,11 @@ def main(argv=None) -> int:
     if args.cmd == "migrate":
         with db.connect() as conn:
             print("Applied:", db.migrate(conn) or "nothing new")
+        return 0
+    if args.cmd == "sync-studies":
+        from . import studies
+        with db.connect() as conn:
+            print("Studies updated:", studies.sync(conn) or "nothing new")
         return 0
     if args.cmd == "derive":
         from . import derive

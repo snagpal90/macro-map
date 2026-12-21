@@ -733,3 +733,23 @@ tbody tr:hover, .watch-row:hover { background: var(--fill); }
   .ts-head, .ts-card-h { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .ts-card { break-inside: avoid; }
 }
+
+/* Projections tab (rent growth study) */
+.proj-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 20px 4px; }
+.proj-controls .input { background: var(--fill); border-color: transparent; min-width: 200px; }
+.proj-note { padding: 4px 20px 10px; max-width: 980px; }
+.proj-p { font-size: 11px; }
+.projections tr.proj-detail { cursor: default; background: var(--fill); }
+.projections tr.proj-detail td { white-space: normal; padding-top: 10px; padding-bottom: 12px; }
+.tag-parked { display: inline-block; font-size: 10.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+.proj-doc { max-width: 980px; }
+.proj-doc p { margin: 8px 0 12px; line-height: 1.5; }
+.proj-cards { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.proj-card { background: var(--fill); border-radius: 12px; padding: 12px 16px; min-width: 220px; }
+.proj-card b { display: block; font-size: 28px; font-weight: 650; letter-spacing: -.02em; margin: 2px 0; }
+.proj-tbl { margin-bottom: 8px; }
+.proj-tbl tbody tr { cursor: default; }
+.proj-tbl td.pos { color: var(--up); }
+.proj-tbl td.neg { color: var(--down); }
+.proj-caveats { line-height: 1.55; padding-left: 18px; }
+@media (max-width: 700px) { .proj-controls .seg { overflow-x: auto; max-width: 100%; scrollbar-width: none; } .proj-controls .input { flex: 1; min-width: 0; } }

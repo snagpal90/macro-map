@@ -31,6 +31,12 @@ points of interest nearby (Overture Maps places, OurAirports), and the county, m
 | Points of interest | `pipeline/loaders/overture_places.py`, run by `.github/workflows/places.yml` (weekly check, monthly data) |
 | Page | `web/src/Sites.tsx` |
 
+## Studies and the Projections tab
+
+Research built on the data lives in `studies/<name>/` (code, results and a README). A study that the app shows
+writes `studies/<name>/projections.json`; the nightly job copies it into `core.study` (`python -m pipeline sync-studies`,
+migration `027_studies.sql`) and the Projections tab reads it through `mm_study`. First study: `studies/rent_growth/`.
+
 ## Adding a layer
 
 1. If the source already has a loader, add an entry to `registry/metrics.yaml` with `status: live`.

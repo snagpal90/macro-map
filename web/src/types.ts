@@ -158,6 +158,7 @@ export interface Api {
   reits(): Promise<ReitSummary[]>;
   reit(ticker: string): Promise<ReitDetail | null>;
   reitPoints(): Promise<ReitPoint[]>;
+  study(name: string): Promise<RentStudy | null>;
   banks(): Promise<BankData>;
   cmbsLoans(f: CmbsFilter): Promise<CmbsLoanList>;
   peerDist(level: Level, years: number): Promise<PeerDist>;
@@ -257,4 +258,22 @@ export interface Site {
   poi_counts: PoiCount[];
   poi_near: PoiNear[];
   poi_release: string | null;
+}
+
+/** Rent growth study output (studies/rent_growth/export.py), shown on the Projections tab. Growth values are log changes. */
+export type StudyInput = "rent_g1" | "permits5_3y_per_1k" | "listings_yoy" | "pc_income" | "age_25_44_share";
+export interface StudyMetro {
+  cbsa: string; name: string; region: string; pop: number; score_pct: number; quintile: number; expected_rel: number | null;
+  momentum_pct: number | null; inputs: Record<StudyInput, number | null>; inputs_pct: Record<StudyInput, number | null>; realized_1y: number | null;
+}
+export interface RentStudy {
+  built: string; synced_at?: string; status: string; status_note: string; target: string; universe: string;
+  weights: { id: StudyInput; name: string; weight: number }[];
+  summary: { score_ic: number; momentum_ic: number; score_worst: number; momentum_worst: number; years: string };
+  backtest: { year: number; metros: number; score_ic: number | null; momentum_ic: number | null; median_3y: number | null }[];
+  quintiles: { q: number; rel_per_year: number; worst_year: number; best_year: number; years_above_median: number }[];
+  layers: { id: string; name: string; group: string; mean_ic: number; same_sign_share: number; min_ic: number; max_ic: number; years: number }[];
+  flips: { id: string; name: string; by_year: { year: number; ic: number | null }[] }[];
+  readings: { id: string; label: string; note: string; metros: StudyMetro[] }[];
+  caveats: string[];
 }

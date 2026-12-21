@@ -183,6 +183,7 @@ export const demoApi: Api = {
       ],
     });
   },
+  study: async (n) => (await fetch(`/demo/${n}.json`)).json(),
   async peerDist(level, yrs) {
     const all = await codes(level);
     const peers = level === "state" ? all : all.filter((c) => value("pop_total", c, years[years.length - 1]) >= 250000);
