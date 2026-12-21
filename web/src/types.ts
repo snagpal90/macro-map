@@ -225,7 +225,7 @@ export interface PeerDist { level: Level; floor: number | null; layers: Record<s
 
 // ---- Sites tab (one address) ----
 export interface GeoMatch { label: string; lat: number; lon: number; tract: string | null; source: "census" | "osm" | "coords" }
-export interface RingValue { value: number | null; tracts: number; same_start: number | null; same_end: number | null }
+export interface RingValue { value: number | null; tracts: number; oldest?: string | null; same_start: number | null; same_end: number | null }
 export interface SiteRing { miles: number; tracts: number; values: Record<string, RingValue> }
 /** [category, flag, count within 3 mi, 5 mi, 10 mi] */
 export type PoiCount = [string, string | null, number, number, number];

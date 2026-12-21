@@ -9,7 +9,7 @@ import pytest
 
 from pipeline import db, registry
 from pipeline.loaders.base import RawFile
-from pipeline.loaders.lodes import LodesLoader, tract_totals
+from pipeline.loaders.lodes import FIPS, STATES, LodesLoader, ct_remap, tract_totals
 from pipeline.loaders.overture_places import (MIN_ROWS, OverturePlacesLoader, Place, airports, categorise, classify,
                                               in_us_box)
 
@@ -39,6 +39,66 @@ def test_lodes_parse_tract_and_county():
     assert obs[("lodes_jobs", "county:13089")] == 157
     assert obs[("lodes_office_jobs", "tract:13121000100")] == 600
     assert set(p.obs["period"]) == {date(2024, 1, 1)}
+
+
+def test_ct_old_tract_codes_map_to_planning_regions():
+    known = ["09110400100", "09120010100", "09120010200", "09130020100", "09140020100"]   # 0201.00 is in two regions
+    got = ct_remap(pd.Series(["09003400100", "09001010100", "09009020100", "09120010200", "13089020100", "09001999999"]), known)
+    assert list(got) == ["09110400100", "09120010100", "09009020100", "09120010200", "13089020100", "09001999999"]
+
+
+class FakeCtx:
+    def __init__(self, have, loaded, tracts=()):
+        self.have, self.loaded, self.tracts = have, loaded, list(tracts)
+
+    def existing_periods(self, _):
+        return {date(y, 1, 1) for y in self.have}
+
+    def geo_codes(self, level, with_shape_only=True):
+        return self.tracts
+
+
+class FakeHttp:
+    def __init__(self, posted):
+        self.posted = posted          # {(state, year)}
+        self.calls = []
+
+    def get(self, url, timeout=None):
+        st, y = url.rsplit("/", 1)[1].split("_")[0], int(url.rsplit("_", 1)[1][:4])
+        self.calls.append((st, y))
+        ok = (st, y) in self.posted
+        return type("R", (), {"status_code": 200 if ok else 404,
+                              "content": lodes_csv([(FIPS[st] + "0010001001000", 10, 1, 0, 0, 0, 0)]) if ok else b""})()
+
+
+def test_lodes_late_states_get_their_own_year_or_a_stand_in():
+    reg = registry.load()
+    loader = LodesLoader(reg.metrics_for("lodes"))
+    loader.newest_year = lambda: 2024
+    # 2024 and 2019 already loaded, without ct (dropped), ak and mi (not posted)
+    loaded = {2024: {FIPS[s] for s in STATES} - {"09", "02", "26"}, 2019: {FIPS[s] for s in STATES}}
+    loader.ctx = FakeCtx(have={2024, 2019}, loaded=loaded)
+    loader._states_loaded = lambda y: loaded.get(y, set())
+    loader.http = FakeHttp({("ct", 2024), ("ak", 2023), ("mi", 2022)})
+    got = sorted(r.dataset for r in loader.fetch())
+    assert got == ["wac-2022-mi", "wac-2023-ak", "wac-2024-ct"]
+    assert loader.missing[2024] == ["ak", "mi"]
+    # once the stand-ins are loaded they are not fetched again
+    loaded[2023], loaded[2022] = {"02"}, {"26"}
+    loader.ctx.have |= {2023, 2022}
+    loader.http = FakeHttp(set())
+    assert loader.fetch() == []
+
+
+def test_lodes_one_state_parse_remaps_ct():
+    reg = registry.load()
+    loader = LodesLoader(reg.metrics_for("lodes"))
+    loader.ctx = FakeCtx(set(), {}, tracts=["09110400100", "09110400200"])
+    csv = "tract,C000,office\n09003400100,150,30\n09003400200,7,0\n"
+    p = loader.parse(RawFile(dataset="wac-2024-ct", data=csv.encode(), ext="csv"))
+    obs = p.obs.set_index(["metric_id", "geo_id"])["value"]
+    assert obs[("lodes_jobs", "tract:09110400100")] == 150 and obs[("lodes_jobs", "county:09110")] == 157
+    assert p.notes["state"] == "ct" and p.expectations.min_rows == 100
 
 
 # ---- Overture categories ----
@@ -179,7 +239,32 @@ def test_mm_site(conn):
     assert all(n["cat"] != "dining" for n in s["poi_near"])
     wf = next(n for n in s["poi_near"] if n["name"] == "Whole Foods Market")
     assert abs(wf["mi"] - 2) < 0.02
+    # jobs: tract 2's state hasn't posted 2024, so it counts with its 2023 value, and the ring says so
+    jobs = [("lodes_jobs", "tract:13089000001", date(2024, 1, 1), 500.0), ("lodes_jobs", "tract:13089000001", date(2019, 1, 1), 400.0),
+            ("lodes_jobs", "tract:13089000002", date(2023, 1, 1), 300.0), ("lodes_jobs", "tract:13089000002", date(2019, 1, 1), 200.0)]
+    jobs = pd.DataFrame(jobs, columns=["metric_id", "geo_id", "period", "value"]).assign(moe=None)
+    rid = db.record_release(conn, source_id="lodes", dataset="t", digest="j", file_key=None, row_count=len(jobs),
+                            status="loaded", checks={})
+    db.load_observations(conn, rid, jobs)
+    with conn.cursor() as cur:
+        cur.execute("select core.refresh_coverage()")
+        cur.execute("select public.mm_site(%s, %s, null)", (lat0, lon0))
+        j = {r["miles"]: r for r in cur.fetchone()[0]["rings"]}[5]["values"]["lodes_jobs"]
+    assert j["value"] == 800 and j["oldest"] == "2023-01-01"
+    assert j["same_start"] == 600 and j["same_end"] == 800
     # the geocoder's tract wins over the nearest centre
     with conn.cursor() as cur:
         cur.execute("select public.mm_site(%s, %s, '13089000002')", (lat0, lon0))
         assert cur.fetchone()[0]["tract"] == "tract:13089000002"
+
+
+def test_places_freshness_uses_last_release(conn):
+    with conn.cursor() as cur:
+        cur.execute("select stale from core.source_freshness where source_id = 'overture_places'")
+        assert cur.fetchone()[0] is True                     # nothing loaded yet
+    db.record_release(conn, source_id="overture_places", dataset="2026-12-16.0", digest="p", file_key=None,
+                      row_count=1, status="loaded", checks={})
+    with conn.cursor() as cur:
+        cur.execute("select stale, latest_period from core.source_freshness where source_id = 'overture_places'")
+        stale, latest = cur.fetchone()
+    assert stale is False and latest == date.today()
