@@ -1,0 +1,1518 @@
+{
+ "rent_3y": [
+  {
+   "year": 2018,
+   "train_years": "2015-2015",
+   "baseline": {
+    "ic": 0.519978773898945,
+    "top_minus_bottom": 0.10681923550660397,
+    "top_q": 0.28075207335711083,
+    "all": 0.21874516532324004,
+    "n": 183
+   },
+   "ridge": {
+    "ic": 0.47480869095266826,
+    "top_minus_bottom": 0.09075654636570601,
+    "top_q": 0.2675004348722799,
+    "all": 0.21874516532324004,
+    "n": 183
+   },
+   "gbm": {
+    "ic": 0.4482134045569542,
+    "top_minus_bottom": 0.09733086431370164,
+    "top_q": 0.27046797828786556,
+    "all": 0.21874516532324004,
+    "n": 183
+   },
+   "composite": {
+    "ic": 0.40882567183351226,
+    "top_minus_bottom": 0.08040586411722381,
+    "top_q": 0.2694344037467492,
+    "all": 0.21874516532324004,
+    "n": 183
+   },
+   "composite_signals": {
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_q1_yoy": 1,
+    "income_g3": 1,
+    "permits_trend": 1,
+    "pc_income": -1
+   }
+  },
+  {
+   "year": 2019,
+   "train_years": "2015-2016",
+   "baseline": {
+    "ic": 0.5091640362488545,
+    "top_minus_bottom": 0.08935336111185771,
+    "top_q": 0.2897936653835703,
+    "all": 0.2462819123099589,
+    "n": 183
+   },
+   "ridge": {
+    "ic": 0.5592764327618214,
+    "top_minus_bottom": 0.08131555730845422,
+    "top_q": 0.28825874667455753,
+    "all": 0.2462819123099589,
+    "n": 183
+   },
+   "gbm": {
+    "ic": 0.50891143781379,
+    "top_minus_bottom": 0.08150537078304729,
+    "top_q": 0.2930401275462614,
+    "all": 0.2462819123099589,
+    "n": 183
+   },
+   "composite": {
+    "ic": 0.3713392808189673,
+    "top_minus_bottom": 0.06312110774406521,
+    "top_q": 0.2808958488549857,
+    "all": 0.2462819123099589,
+    "n": 183
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "wage_g1": 1,
+    "income_g3": 1,
+    "permits_trend": 1,
+    "days_on_market": -1,
+    "price_cut_share": 1,
+    "pc_income": -1
+   }
+  },
+  {
+   "year": 2020,
+   "train_years": "2015-2017",
+   "baseline": {
+    "ic": 0.3386385531788241,
+    "top_minus_bottom": 0.04252325703041851,
+    "top_q": 0.24824973208348464,
+    "all": 0.22830278404381166,
+    "n": 183
+   },
+   "ridge": {
+    "ic": 0.3131868131868132,
+    "top_minus_bottom": 0.03946053366755592,
+    "top_q": 0.24097508196471065,
+    "all": 0.22830278404381166,
+    "n": 183
+   },
+   "gbm": {
+    "ic": 0.36200097123119224,
+    "top_minus_bottom": 0.04244624493942342,
+    "top_q": 0.2451727576364339,
+    "all": 0.22830278404381166,
+    "n": 183
+   },
+   "composite": {
+    "ic": 0.3165587085758148,
+    "top_minus_bottom": 0.04991393926608784,
+    "top_q": 0.24166408087786903,
+    "all": 0.22830278404381166,
+    "n": 183
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "wage_g1": 1,
+    "income_g3": 1,
+    "permits5_3y_per_1k": -1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "days_on_market": -1,
+    "price_cut_share": 1,
+    "pc_income": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  },
+  {
+   "year": 2021,
+   "train_years": "2015-2018",
+   "baseline": {
+    "ic": -0.3456627689699678,
+    "top_minus_bottom": -0.051604515614130334,
+    "top_q": 0.09965393022361414,
+    "all": 0.1336768457824201,
+    "n": 184
+   },
+   "ridge": {
+    "ic": -0.23078993041446108,
+    "top_minus_bottom": -0.03403133307193083,
+    "top_q": 0.11807742578256554,
+    "all": 0.13532455854122585,
+    "n": 188
+   },
+   "gbm": {
+    "ic": -0.20618485950150528,
+    "top_minus_bottom": -0.01832163832027324,
+    "top_q": 0.11608567062457921,
+    "all": 0.13532455854122585,
+    "n": 188
+   },
+   "composite": {
+    "ic": -0.41487284791414947,
+    "top_minus_bottom": -0.055272500430904134,
+    "top_q": 0.09668353684408014,
+    "all": 0.13532455854122585,
+    "n": 188
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": -1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "wage_g1": 1,
+    "income_g3": 1,
+    "permits5_3y_per_1k": -1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "price_cut_share": 1,
+    "pc_income": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  },
+  {
+   "year": 2022,
+   "train_years": "2015-2019",
+   "baseline": {
+    "ic": 0.17529126415234048,
+    "top_minus_bottom": 0.018649502896383646,
+    "top_q": 0.09014851160850457,
+    "all": 0.09183512788697865,
+    "n": 188
+   },
+   "ridge": {
+    "ic": -0.005615259789963565,
+    "top_minus_bottom": -0.007478731653194362,
+    "top_q": 0.0800551886665772,
+    "all": 0.09226954877739131,
+    "n": 190
+   },
+   "gbm": {
+    "ic": 0.08260179243921321,
+    "top_minus_bottom": 0.009735411384230314,
+    "top_q": 0.08921849746703207,
+    "all": 0.09226954877739131,
+    "n": 190
+   },
+   "composite": {
+    "ic": -0.38610050431488846,
+    "top_minus_bottom": -0.05065248517583761,
+    "top_q": 0.05724212519137755,
+    "all": 0.09226954877739131,
+    "n": 190
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "income_g3": 1,
+    "permits5_3y_per_1k": -1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "pc_income": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  },
+  {
+   "year": 2023,
+   "train_years": "2015-2020",
+   "baseline": {
+    "ic": 0.5231079443810224,
+    "top_minus_bottom": 0.06368915832557473,
+    "top_q": 0.12167811909544222,
+    "all": 0.08881153887869618,
+    "n": 190
+   },
+   "ridge": {
+    "ic": 0.13218123843640517,
+    "top_minus_bottom": 0.0117719300223227,
+    "top_q": 0.10168469387801245,
+    "all": 0.08881153887869618,
+    "n": 190
+   },
+   "gbm": {
+    "ic": 0.10384862680260862,
+    "top_minus_bottom": -3.3081415489535915e-05,
+    "top_q": 0.07969481673090952,
+    "all": 0.08881153887869618,
+    "n": 190
+   },
+   "composite": {
+    "ic": -0.35986913181732694,
+    "top_minus_bottom": -0.05092756264141372,
+    "top_q": 0.05751405104564615,
+    "all": 0.08881153887869618,
+    "n": 190
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "income_g3": 1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "pc_income": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  }
+ ],
+ "rent_1y": [
+  {
+   "year": 2017,
+   "train_years": "2015-2016",
+   "baseline": {
+    "ic": 0.585475482160565,
+    "top_minus_bottom": 0.027923483603239176,
+    "top_q": 0.05564875911022639,
+    "all": 0.0406023850297958,
+    "n": 181
+   },
+   "ridge": {
+    "ic": 0.672973163961299,
+    "top_minus_bottom": 0.033276096020283266,
+    "top_q": 0.0566795749460321,
+    "all": 0.04049078969764407,
+    "n": 182
+   },
+   "gbm": {
+    "ic": 0.6104489659421278,
+    "top_minus_bottom": 0.02857365362117119,
+    "top_q": 0.05496572357983265,
+    "all": 0.04049078969764407,
+    "n": 182
+   },
+   "composite": {
+    "ic": 0.5510420202024223,
+    "top_minus_bottom": 0.027877976174592527,
+    "top_q": 0.05486855822226854,
+    "all": 0.04049078969764407,
+    "n": 182
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "wage_g1": 1,
+    "income_g3": 1,
+    "permits_trend": 1,
+    "days_on_market": -1,
+    "price_cut_share": 1
+   }
+  },
+  {
+   "year": 2018,
+   "train_years": "2015-2017",
+   "baseline": {
+    "ic": 0.514870019502949,
+    "top_minus_bottom": 0.02142024905151499,
+    "top_q": 0.05035080792755704,
+    "all": 0.03798894453517678,
+    "n": 183
+   },
+   "ridge": {
+    "ic": 0.5632201013526745,
+    "top_minus_bottom": 0.02048707721165187,
+    "top_q": 0.04851400300740021,
+    "all": 0.03798894453517678,
+    "n": 183
+   },
+   "gbm": {
+    "ic": 0.5248877992997737,
+    "top_minus_bottom": 0.020285017793039897,
+    "top_q": 0.04820723710133517,
+    "all": 0.03798894453517678,
+    "n": 183
+   },
+   "composite": {
+    "ic": 0.4259240403217596,
+    "top_minus_bottom": 0.016368837887490505,
+    "top_q": 0.04570692526443628,
+    "all": 0.03798894453517678,
+    "n": 183
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "wage_g1": 1,
+    "income_g3": 1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "days_on_market": -1,
+    "price_cut_share": 1
+   }
+  },
+  {
+   "year": 2019,
+   "train_years": "2015-2018",
+   "baseline": {
+    "ic": 0.4841900793433224,
+    "top_minus_bottom": 0.034202289066906956,
+    "top_q": 0.07436711478356518,
+    "all": 0.0530636025979261,
+    "n": 183
+   },
+   "ridge": {
+    "ic": 0.6064770938256328,
+    "top_minus_bottom": 0.04563030155513274,
+    "top_q": 0.0764355614118475,
+    "all": 0.0530636025979261,
+    "n": 183
+   },
+   "gbm": {
+    "ic": 0.5871719157535267,
+    "top_minus_bottom": 0.04478485309052789,
+    "top_q": 0.07708275056880158,
+    "all": 0.0530636025979261,
+    "n": 183
+   },
+   "composite": {
+    "ic": 0.2320576786008005,
+    "top_minus_bottom": 0.0184118807653482,
+    "top_q": 0.0660840320397289,
+    "all": 0.0530636025979261,
+    "n": 183
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "wage_g1": 1,
+    "income_g3": 1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "days_on_market": -1,
+    "price_cut_share": 1,
+    "pc_income": -1
+   }
+  },
+  {
+   "year": 2020,
+   "train_years": "2015-2019",
+   "baseline": {
+    "ic": 0.3673231615141809,
+    "top_minus_bottom": 0.031351444117151156,
+    "top_q": 0.14954514961157256,
+    "all": 0.12769261819013716,
+    "n": 183
+   },
+   "ridge": {
+    "ic": 0.43564418475323685,
+    "top_minus_bottom": 0.03682333704862091,
+    "top_q": 0.14559084346959378,
+    "all": 0.12769261819013716,
+    "n": 183
+   },
+   "gbm": {
+    "ic": 0.41320208658056135,
+    "top_minus_bottom": 0.04563079359347047,
+    "top_q": 0.14677044009909493,
+    "all": 0.12769261819013716,
+    "n": 183
+   },
+   "composite": {
+    "ic": 0.6165046642594755,
+    "top_minus_bottom": 0.06570078410534828,
+    "top_q": 0.1610940426780574,
+    "all": 0.12769261819013716,
+    "n": 183
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": -1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "wage_g1": 1,
+    "income_g3": 1,
+    "permits5_3y_per_1k": -1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "days_on_market": -1,
+    "price_cut_share": 1,
+    "pc_income": -1,
+    "age_25_44_share": -1
+   }
+  },
+  {
+   "year": 2021,
+   "train_years": "2015-2020",
+   "baseline": {
+    "ic": 0.009069368727244707,
+    "top_minus_bottom": -0.0011216042819710281,
+    "top_q": 0.06463869259489793,
+    "all": 0.06533559495523987,
+    "n": 184
+   },
+   "ridge": {
+    "ic": 0.03753970962982227,
+    "top_minus_bottom": 0.005102816578511693,
+    "top_q": 0.06792821068624325,
+    "all": 0.06626899813481692,
+    "n": 188
+   },
+   "gbm": {
+    "ic": 0.03705208711466533,
+    "top_minus_bottom": 0.008089466845113275,
+    "top_q": 0.06710440361494534,
+    "all": 0.06626899813481692,
+    "n": 188
+   },
+   "composite": {
+    "ic": -0.08868769945115376,
+    "top_minus_bottom": -0.0033312698816018657,
+    "top_q": 0.06009488615881329,
+    "all": 0.06626899813481692,
+    "n": 188
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "wage_g1": 1,
+    "income_g3": 1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "days_on_market": -1,
+    "price_cut_share": 1,
+    "pc_income": -1
+   }
+  },
+  {
+   "year": 2022,
+   "train_years": "2015-2021",
+   "baseline": {
+    "ic": 0.2071890006808655,
+    "top_minus_bottom": 0.013367229977438482,
+    "top_q": 0.03803591367925833,
+    "all": 0.03561544407158533,
+    "n": 188
+   },
+   "ridge": {
+    "ic": 0.05370056904914993,
+    "top_minus_bottom": 0.004237266492295201,
+    "top_q": 0.03700624553044501,
+    "all": 0.03576161914978324,
+    "n": 190
+   },
+   "gbm": {
+    "ic": 0.10699436199573979,
+    "top_minus_bottom": 0.006463868418069764,
+    "top_q": 0.03578531089258665,
+    "all": 0.03576161914978324,
+    "n": 190
+   },
+   "composite": {
+    "ic": -0.3022871314411684,
+    "top_minus_bottom": -0.016776820124806517,
+    "top_q": 0.022181274247617996,
+    "all": 0.03576161914978324,
+    "n": 190
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "income_g3": 1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "days_on_market": -1,
+    "pc_income": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  },
+  {
+   "year": 2023,
+   "train_years": "2015-2022",
+   "baseline": {
+    "ic": 0.5586033145691455,
+    "top_minus_bottom": 0.030023483264821783,
+    "top_q": 0.04714234303031916,
+    "all": 0.03358485591728683,
+    "n": 190
+   },
+   "ridge": {
+    "ic": 0.5420785821447162,
+    "top_minus_bottom": 0.02522878985531709,
+    "top_q": 0.048631827728213214,
+    "all": 0.03358485591728683,
+    "n": 190
+   },
+   "gbm": {
+    "ic": 0.5088664068548334,
+    "top_minus_bottom": 0.027721876384221494,
+    "top_q": 0.046330177112443194,
+    "all": 0.03358485591728683,
+    "n": 190
+   },
+   "composite": {
+    "ic": -0.17684437971018296,
+    "top_minus_bottom": -0.010627312603688772,
+    "top_q": 0.02582137648859037,
+    "all": 0.03358485591728683,
+    "n": 190
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "income_g3": 1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "days_on_market": -1,
+    "pc_income": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  },
+  {
+   "year": 2024,
+   "train_years": "2015-2023",
+   "baseline": {
+    "ic": 0.6240079911821439,
+    "top_minus_bottom": 0.03516844781432146,
+    "top_q": 0.036451044972514356,
+    "all": 0.02295207217349744,
+    "n": 191
+   },
+   "ridge": {
+    "ic": 0.5425719895287957,
+    "top_minus_bottom": 0.027590048467840245,
+    "top_q": 0.03471236005781787,
+    "all": 0.02295207217349744,
+    "n": 191
+   },
+   "gbm": {
+    "ic": 0.4969895287958115,
+    "top_minus_bottom": 0.02726558054277016,
+    "top_q": 0.03495772123630954,
+    "all": 0.02295207217349744,
+    "n": 191
+   },
+   "composite": {
+    "ic": 0.48114666574813997,
+    "top_minus_bottom": 0.024736965847419974,
+    "top_q": 0.03657484080156828,
+    "all": 0.02295207217349744,
+    "n": 191
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "pop_g1": 1,
+    "dom_mig_rate": 1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "permits_3y_per_1k": -1,
+    "permits5_3y_per_1k": -1,
+    "listings_yoy": -1,
+    "days_on_market": -1,
+    "pc_income": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  },
+  {
+   "year": 2025,
+   "train_years": "2015-2024",
+   "baseline": {
+    "ic": 0.37317906844261195,
+    "top_minus_bottom": 0.01799845662583417,
+    "top_q": 0.042276418263902535,
+    "all": 0.03224419648445482,
+    "n": 192
+   },
+   "ridge": {
+    "ic": 0.3978074220763368,
+    "top_minus_bottom": 0.01811105956910117,
+    "top_q": 0.04203257855507041,
+    "all": 0.03224419648445482,
+    "n": 192
+   },
+   "gbm": {
+    "ic": 0.4149740254455688,
+    "top_minus_bottom": 0.01958254239066651,
+    "top_q": 0.041028681209000606,
+    "all": 0.03224419648445482,
+    "n": 192
+   },
+   "composite": {
+    "ic": 0.3849947779616419,
+    "top_minus_bottom": 0.01592823328234787,
+    "top_q": 0.04135100959084499,
+    "all": 0.03224419648445482,
+    "n": 192
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "dom_mig_rate": 1,
+    "jobs_q1_yoy": 1,
+    "permits_3y_per_1k": -1,
+    "permits5_3y_per_1k": -1,
+    "listings_yoy": -1,
+    "days_on_market": -1,
+    "pc_income": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  }
+ ],
+ "rentmf_3y": [
+  {
+   "year": 2018,
+   "train_years": "2015-2015",
+   "baseline": {
+    "ic": 0.5160628019323673,
+    "top_minus_bottom": 0.1142797569472512,
+    "top_q": 0.28371277499920455,
+    "all": 0.2145669620671148,
+    "n": 161
+   },
+   "ridge": {
+    "ic": 0.5410743041177825,
+    "top_minus_bottom": 0.11070083454589216,
+    "top_q": 0.28755986035179226,
+    "all": 0.2145669620671148,
+    "n": 161
+   },
+   "gbm": {
+    "ic": 0.4591039797561537,
+    "top_minus_bottom": 0.1149678546817813,
+    "top_q": 0.28703803546962403,
+    "all": 0.2145669620671148,
+    "n": 161
+   },
+   "composite": {
+    "ic": 0.4775161030595814,
+    "top_minus_bottom": 0.1267836166318878,
+    "top_q": 0.2966443014313856,
+    "all": 0.2145669620671148,
+    "n": 161
+   },
+   "composite_signals": {
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": -1,
+    "jobs_q1_yoy": 1,
+    "income_g3": 1,
+    "permits_3y_per_1k": 1,
+    "permits_trend": 1,
+    "pc_income": -1,
+    "log_pop": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  },
+  {
+   "year": 2019,
+   "train_years": "2015-2016",
+   "baseline": {
+    "ic": 0.4584434801403229,
+    "top_minus_bottom": 0.08728231814249218,
+    "top_q": 0.28201037230389125,
+    "all": 0.23568200438208028,
+    "n": 163
+   },
+   "ridge": {
+    "ic": 0.6251378566955403,
+    "top_minus_bottom": 0.11618670043485341,
+    "top_q": 0.2974938098271773,
+    "all": 0.23568200438208028,
+    "n": 163
+   },
+   "gbm": {
+    "ic": 0.6004788268741583,
+    "top_minus_bottom": 0.11072535319535612,
+    "top_q": 0.293095730807126,
+    "all": 0.23568200438208028,
+    "n": 163
+   },
+   "composite": {
+    "ic": 0.5549431670185823,
+    "top_minus_bottom": 0.10106452696952842,
+    "top_q": 0.2873897182682753,
+    "all": 0.23568200438208028,
+    "n": 163
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": -1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "income_g3": 1,
+    "permits5_3y_per_1k": -1,
+    "permits_trend": 1,
+    "pc_income": -1,
+    "log_pop": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  },
+  {
+   "year": 2020,
+   "train_years": "2015-2017",
+   "baseline": {
+    "ic": 0.24326914464845503,
+    "top_minus_bottom": 0.035627883721637,
+    "top_q": 0.23323505575820558,
+    "all": 0.21894171148931174,
+    "n": 175
+   },
+   "ridge": {
+    "ic": 0.26936856247201074,
+    "top_minus_bottom": 0.028512794541344755,
+    "top_q": 0.23513926622330986,
+    "all": 0.21894171148931174,
+    "n": 175
+   },
+   "gbm": {
+    "ic": 0.2886050156739812,
+    "top_minus_bottom": 0.038144180812575534,
+    "top_q": 0.2395051072763482,
+    "all": 0.21894171148931174,
+    "n": 175
+   },
+   "composite": {
+    "ic": 0.3040461262875056,
+    "top_minus_bottom": 0.04090648938505387,
+    "top_q": 0.2249769268483784,
+    "all": 0.21894171148931174,
+    "n": 175
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": -1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "wage_g1": 1,
+    "income_g3": 1,
+    "permits5_3y_per_1k": -1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "pc_income": -1,
+    "log_pop": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  },
+  {
+   "year": 2021,
+   "train_years": "2015-2018",
+   "baseline": {
+    "ic": -0.40739323230140845,
+    "top_minus_bottom": -0.08306686710802236,
+    "top_q": 0.05621799254097607,
+    "all": 0.11098663889905408,
+    "n": 180
+   },
+   "ridge": {
+    "ic": -0.16885839758767934,
+    "top_minus_bottom": -0.03167913398303787,
+    "top_q": 0.08800393806425251,
+    "all": 0.11123310812413781,
+    "n": 181
+   },
+   "gbm": {
+    "ic": -0.14609313338595104,
+    "top_minus_bottom": -0.0296437989403648,
+    "top_q": 0.08276585548702839,
+    "all": 0.11123310812413781,
+    "n": 181
+   },
+   "composite": {
+    "ic": -0.4129783660170401,
+    "top_minus_bottom": -0.06743369372624236,
+    "top_q": 0.0672427785363501,
+    "all": 0.11123310812413781,
+    "n": 181
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "gross_yield": -1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": -1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "income_g3": 1,
+    "permits5_3y_per_1k": -1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "pc_income": -1,
+    "log_pop": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  },
+  {
+   "year": 2022,
+   "train_years": "2015-2019",
+   "baseline": {
+    "ic": 0.15128331235158318,
+    "top_minus_bottom": 0.01986111850762281,
+    "top_q": 0.06783906028602814,
+    "all": 0.06948098741744435,
+    "n": 187
+   },
+   "ridge": {
+    "ic": 0.13708739934943745,
+    "top_minus_bottom": 0.010003457261879338,
+    "top_q": 0.06658975039986618,
+    "all": 0.0702193118945558,
+    "n": 189
+   },
+   "gbm": {
+    "ic": 0.11276773494018735,
+    "top_minus_bottom": 0.013223021725744091,
+    "top_q": 0.06000546274222985,
+    "all": 0.0702193118945558,
+    "n": 189
+   },
+   "composite": {
+    "ic": -0.28111768783661284,
+    "top_minus_bottom": -0.05410397100669319,
+    "top_q": 0.03159445578660408,
+    "all": 0.0702193118945558,
+    "n": 189
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": -1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "income_g3": 1,
+    "permits5_3y_per_1k": -1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "pc_income": -1,
+    "log_pop": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  },
+  {
+   "year": 2023,
+   "train_years": "2015-2020",
+   "baseline": {
+    "ic": 0.5178434743053095,
+    "top_minus_bottom": 0.08071125073306026,
+    "top_q": 0.11536500954598683,
+    "all": 0.07475035270241961,
+    "n": 190
+   },
+   "ridge": {
+    "ic": 0.23489876523770162,
+    "top_minus_bottom": 0.03169422657508701,
+    "top_q": 0.08876863993782615,
+    "all": 0.07475035270241961,
+    "n": 190
+   },
+   "gbm": {
+    "ic": 0.10872469130942541,
+    "top_minus_bottom": 0.014560693355843958,
+    "top_q": 0.07011579689098114,
+    "all": 0.07475035270241961,
+    "n": 190
+   },
+   "composite": {
+    "ic": -0.150021650986104,
+    "top_minus_bottom": -0.03208503405117476,
+    "top_q": 0.05115840415866807,
+    "all": 0.07475035270241961,
+    "n": 190
+   },
+   "composite_signals": {
+    "rent_g1": 1,
+    "rent_g3": 1,
+    "value_g1": 1,
+    "value_g3": 1,
+    "rent_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": -1,
+    "jobs_g1": 1,
+    "jobs_q1_yoy": 1,
+    "income_g3": 1,
+    "permits5_3y_per_1k": -1,
+    "permits_trend": 1,
+    "listings_yoy": -1,
+    "pc_income": -1,
+    "log_pop": -1,
+    "age_25_44_share": -1,
+    "age_65_plus_share": 1
+   }
+  }
+ ],
+ "hpi_3y": [
+  {
+   "year": 2014,
+   "train_years": "2010-2011",
+   "baseline": {
+    "ic": 0.7943457361250817,
+    "top_minus_bottom": 0.17314226408752884,
+    "top_q": 0.23751141346116036,
+    "all": 0.14583317494314316,
+    "n": 173
+   },
+   "ridge": {
+    "ic": 0.30139386550843417,
+    "top_minus_bottom": 0.054130836897879384,
+    "top_q": 0.1528127149199776,
+    "all": 0.14583317494314316,
+    "n": 173
+   },
+   "gbm": {
+    "ic": 0.3572829125160501,
+    "top_minus_bottom": 0.04953762008117586,
+    "top_q": 0.14528804114690702,
+    "all": 0.14583317494314316,
+    "n": 173
+   },
+   "composite": {
+    "ic": -0.15095187988745246,
+    "top_minus_bottom": -0.043316422384971534,
+    "top_q": 0.1119510407020516,
+    "all": 0.14583317494314316,
+    "n": 173
+   },
+   "composite_signals": {
+    "hpi_g3": -1,
+    "hpi_g5": -1,
+    "value_g3": -1,
+    "price_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "intl_mig_rate": 1,
+    "income_g3": -1,
+    "permits_trend": -1,
+    "log_pop": 1,
+    "age_25_44_share": 1,
+    "age_65_plus_share": -1
+   }
+  },
+  {
+   "year": 2015,
+   "train_years": "2010-2012",
+   "baseline": {
+    "ic": 0.7751829825106267,
+    "top_minus_bottom": 0.14442025452379442,
+    "top_q": 0.22731062983594397,
+    "all": 0.1487335072005514,
+    "n": 173
+   },
+   "ridge": {
+    "ic": 0.4342584051434426,
+    "top_minus_bottom": 0.0791328992620272,
+    "top_q": 0.1816837551309024,
+    "all": 0.1487335072005514,
+    "n": 173
+   },
+   "gbm": {
+    "ic": 0.19874519656423972,
+    "top_minus_bottom": 0.03032107339856195,
+    "top_q": 0.1404523227781994,
+    "all": 0.1487335072005514,
+    "n": 173
+   },
+   "composite": {
+    "ic": 0.12698221396090503,
+    "top_minus_bottom": 0.03495717204430002,
+    "top_q": 0.16407370415550168,
+    "all": 0.1487335072005514,
+    "n": 173
+   },
+   "composite_signals": {
+    "hpi_g1": 1,
+    "hpi_g3": -1,
+    "hpi_g5": -1,
+    "value_g3": -1,
+    "price_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": 1,
+    "income_g3": -1,
+    "permits_trend": -1,
+    "log_pop": 1,
+    "age_25_44_share": 1,
+    "age_65_plus_share": -1
+   }
+  },
+  {
+   "year": 2016,
+   "train_years": "2010-2013",
+   "baseline": {
+    "ic": 0.7515942936871778,
+    "top_minus_bottom": 0.12390431225460567,
+    "top_q": 0.21133442657285914,
+    "all": 0.1497402910839638,
+    "n": 174
+   },
+   "ridge": {
+    "ic": 0.6297821691961616,
+    "top_minus_bottom": 0.09086217828713167,
+    "top_q": 0.20072764817000138,
+    "all": 0.1497402910839638,
+    "n": 174
+   },
+   "gbm": {
+    "ic": 0.27391326632307295,
+    "top_minus_bottom": 0.04823446526632098,
+    "top_q": 0.17195685256252885,
+    "all": 0.1497402910839638,
+    "n": 174
+   },
+   "composite": {
+    "ic": 0.49737065406190384,
+    "top_minus_bottom": 0.08006641565484655,
+    "top_q": 0.1915262573327694,
+    "all": 0.1497402910839638,
+    "n": 174
+   },
+   "composite_signals": {
+    "hpi_g1": 1,
+    "hpi_g5": -1,
+    "price_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": 1,
+    "log_pop": 1,
+    "age_25_44_share": 1,
+    "age_65_plus_share": -1
+   }
+  },
+  {
+   "year": 2017,
+   "train_years": "2010-2014",
+   "baseline": {
+    "ic": 0.6138916256157635,
+    "top_minus_bottom": 0.087957620266388,
+    "top_q": 0.20797390603023538,
+    "all": 0.16162190279185762,
+    "n": 175
+   },
+   "ridge": {
+    "ic": 0.5739744738020601,
+    "top_minus_bottom": 0.08209198740071039,
+    "top_q": 0.2089050232931659,
+    "all": 0.16162190279185762,
+    "n": 175
+   },
+   "gbm": {
+    "ic": 0.3570779220779221,
+    "top_minus_bottom": 0.050693497466046844,
+    "top_q": 0.19675263682650604,
+    "all": 0.16162190279185762,
+    "n": 175
+   },
+   "composite": {
+    "ic": 0.41088222122704887,
+    "top_minus_bottom": 0.05329623298951444,
+    "top_q": 0.19527504015878094,
+    "all": 0.16162190279185762,
+    "n": 175
+   },
+   "composite_signals": {
+    "hpi_g1": 1,
+    "hpi_g3": 1,
+    "hpi_g5": -1,
+    "value_g3": 1,
+    "price_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": 1,
+    "log_pop": 1,
+    "age_25_44_share": 1,
+    "age_65_plus_share": -1
+   }
+  },
+  {
+   "year": 2018,
+   "train_years": "2010-2015",
+   "baseline": {
+    "ic": 0.6383481068541057,
+    "top_minus_bottom": 0.10451457067022926,
+    "top_q": 0.3322092825669937,
+    "all": 0.2812957346995704,
+    "n": 177
+   },
+   "ridge": {
+    "ic": 0.6915414379944946,
+    "top_minus_bottom": 0.1190500551469425,
+    "top_q": 0.3507353306912381,
+    "all": 0.2812957346995704,
+    "n": 177
+   },
+   "gbm": {
+    "ic": 0.5440608715223074,
+    "top_minus_bottom": 0.0965428675675388,
+    "top_q": 0.34611737105792795,
+    "all": 0.2812957346995704,
+    "n": 177
+   },
+   "composite": {
+    "ic": 0.5564502865255103,
+    "top_minus_bottom": 0.0907372937360689,
+    "top_q": 0.3337604998548635,
+    "all": 0.2812957346995704,
+    "n": 177
+   },
+   "composite_signals": {
+    "hpi_g1": 1,
+    "hpi_g3": 1,
+    "value_g3": 1,
+    "price_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": 1,
+    "bea_jobs_g3": 1,
+    "income_g3": 1,
+    "permits_trend": 1,
+    "log_pop": 1,
+    "age_25_44_share": 1,
+    "age_65_plus_share": -1
+   }
+  },
+  {
+   "year": 2019,
+   "train_years": "2010-2016",
+   "baseline": {
+    "ic": 0.6095354131680546,
+    "top_minus_bottom": 0.09703912033964884,
+    "top_q": 0.38928555382283764,
+    "all": 0.33555557973146444,
+    "n": 177
+   },
+   "ridge": {
+    "ic": 0.6695759249320477,
+    "top_minus_bottom": 0.12831313289234797,
+    "top_q": 0.4009556694354074,
+    "all": 0.33555557973146444,
+    "n": 177
+   },
+   "gbm": {
+    "ic": 0.6180987171274736,
+    "top_minus_bottom": 0.12215593479872089,
+    "top_q": 0.39940087171526795,
+    "all": 0.33555557973146444,
+    "n": 177
+   },
+   "composite": {
+    "ic": 0.5470884333719984,
+    "top_minus_bottom": 0.10360788399004506,
+    "top_q": 0.39274793445544304,
+    "all": 0.33555557973146444,
+    "n": 177
+   },
+   "composite_signals": {
+    "hpi_g1": 1,
+    "hpi_g3": 1,
+    "value_g3": 1,
+    "price_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": 1,
+    "bea_jobs_g3": 1,
+    "income_g3": 1,
+    "permits_3y_per_1k": 1,
+    "permits_trend": 1,
+    "log_pop": 1,
+    "age_25_44_share": 1,
+    "age_65_plus_share": -1
+   }
+  },
+  {
+   "year": 2020,
+   "train_years": "2010-2017",
+   "baseline": {
+    "ic": 0.4475381312650405,
+    "top_minus_bottom": 0.07673672298370621,
+    "top_q": 0.3448359299330096,
+    "all": 0.32361661463728525,
+    "n": 177
+   },
+   "ridge": {
+    "ic": 0.5146335762884992,
+    "top_minus_bottom": 0.09423850185988619,
+    "top_q": 0.3615686839361352,
+    "all": 0.32361661463728525,
+    "n": 177
+   },
+   "gbm": {
+    "ic": 0.3396041446650855,
+    "top_minus_bottom": 0.07322607041072254,
+    "top_q": 0.35248262288792825,
+    "all": 0.32361661463728525,
+    "n": 177
+   },
+   "composite": {
+    "ic": 0.33050414639635745,
+    "top_minus_bottom": 0.0573295640874375,
+    "top_q": 0.34692024636247143,
+    "all": 0.32361661463728525,
+    "n": 177
+   },
+   "composite_signals": {
+    "hpi_g1": 1,
+    "hpi_g3": 1,
+    "value_g3": 1,
+    "price_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": 1,
+    "bea_jobs_g3": 1,
+    "income_g3": 1,
+    "permits_3y_per_1k": 1,
+    "permits_trend": 1,
+    "log_pop": 1,
+    "age_25_44_share": 1,
+    "age_65_plus_share": -1
+   }
+  },
+  {
+   "year": 2021,
+   "train_years": "2010-2018",
+   "baseline": {
+    "ic": -0.10502601792263035,
+    "top_minus_bottom": -0.024859823192930036,
+    "top_q": 0.16071279907521302,
+    "all": 0.20591977339873085,
+    "n": 178
+   },
+   "ridge": {
+    "ic": -0.01807264165697622,
+    "top_minus_bottom": -0.007855887193584404,
+    "top_q": 0.18627319625231079,
+    "all": 0.20591977339873085,
+    "n": 178
+   },
+   "gbm": {
+    "ic": -0.16538589616875318,
+    "top_minus_bottom": -0.036879509470377325,
+    "top_q": 0.1768484523027892,
+    "all": 0.20591977339873085,
+    "n": 178
+   },
+   "composite": {
+    "ic": -0.18332980469801444,
+    "top_minus_bottom": -0.039786978590394956,
+    "top_q": 0.17444262008981617,
+    "all": 0.20591977339873085,
+    "n": 178
+   },
+   "composite_signals": {
+    "hpi_g1": 1,
+    "hpi_g3": 1,
+    "hpi_g5": 1,
+    "value_g3": 1,
+    "price_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": 1,
+    "bea_jobs_g3": 1,
+    "income_g3": 1,
+    "permits_3y_per_1k": 1,
+    "permits_trend": 1,
+    "log_pop": 1,
+    "age_25_44_share": 1,
+    "age_65_plus_share": -1
+   }
+  },
+  {
+   "year": 2022,
+   "train_years": "2010-2019",
+   "baseline": {
+    "ic": -0.12340510116544263,
+    "top_minus_bottom": -0.006219475455427323,
+    "top_q": 0.11445325103007778,
+    "all": 0.13481336492679954,
+    "n": 179
+   },
+   "ridge": {
+    "ic": -0.12625698324022347,
+    "top_minus_bottom": -0.02747103824397397,
+    "top_q": 0.10776231343339975,
+    "all": 0.13481336492679954,
+    "n": 179
+   },
+   "gbm": {
+    "ic": -0.29687611156445504,
+    "top_minus_bottom": -0.052950461025611725,
+    "top_q": 0.09195887139096513,
+    "all": 0.13481336492679954,
+    "n": 179
+   },
+   "composite": {
+    "ic": -0.4506601385140083,
+    "top_minus_bottom": -0.08600405326999801,
+    "top_q": 0.08855451411007902,
+    "all": 0.13481336492679954,
+    "n": 179
+   },
+   "composite_signals": {
+    "hpi_g1": 1,
+    "hpi_g3": 1,
+    "hpi_g5": 1,
+    "value_g3": 1,
+    "price_to_income": 1,
+    "pop_g1": 1,
+    "pop_g3": 1,
+    "dom_mig_rate": 1,
+    "intl_mig_rate": 1,
+    "bea_jobs_g3": 1,
+    "income_g3": 1,
+    "permits_3y_per_1k": 1,
+    "permits_trend": 1,
+    "log_pop": 1,
+    "age_25_44_share": 1,
+    "age_65_plus_share": -1
+   }
+  }
+ ]
+}

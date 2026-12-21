@@ -13,3 +13,8 @@ for (const [obj, level] of [["states", "state"], ["counties", "county"]]) {
   writeFileSync(new URL(`../public/demo/${level}.geojson`, import.meta.url), JSON.stringify(fc));
   console.log(level, fc.features.length);
 }
+
+// The Projections tab reads the rent growth study's app file (real study output, not made up)
+import { copyFileSync } from "node:fs";
+copyFileSync(new URL("../../studies/rent_growth/projections.json", import.meta.url), new URL("../public/demo/rent_growth.json", import.meta.url));
+console.log("study rent_growth");
