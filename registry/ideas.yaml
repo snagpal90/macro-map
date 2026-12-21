@@ -201,3 +201,22 @@ ideas:
     notes: >-
       Deferred until a paid source is chosen (card-spend data). Free proxies exist but are thin: Census monthly
       retail sales are national, and state sales-tax data varies by state.
+  expected_rent_growth:
+    title: Expected rent growth score (which layers predict rents)
+    status: parked
+    category: App
+    notes: >-
+      Study done 2026-12-21, score not built. Backtest of about 185 metros with 250k+ residents, start years 2015 to
+      2023, Zillow rent growth 3 years ahead, using only data published at the time. Findings: the last 12 months of
+      rent growth is the best single predictor (rank correlation about 0.35, right sign in 7 of 8 years), and models
+      using all 24 testable layers did worse out of sample. Population, migration, job growth and total permits flip
+      sign with the supply cycle: they worked for 2015-2020 starts and worked backwards for 2021-2023 starts. Four
+      layers add something on top of momentum: 5+ unit permits per resident, rising for-sale listings, income per
+      person and share aged 25-44 (lower is better for all four). Proposed score: rent growth, 12 months +35%;
+      5+ unit permits, 3 years per 1,000 residents -20%; for-sale listings change -15%; income per person -15%;
+      share aged 25-44 -15%. Backtest: average correlation 0.46 vs 0.35 for momentum, worst year +0.05 vs -0.35.
+      Caveats: inputs picked after seeing the results, so the backtest flatters them; one cycle of data; the decade
+      may be special (cheap-metro catch-up plus a Sun Belt supply wave); rent growth is not return (no cap rates or
+      liquidity), and today it ranks small metros like Rockford and Youngstown at the top. Most other layers have too
+      little history to test. Zillow rents lead CPI rent by about a year and rank metros the same way.
+    link: https://claude.ai/artifact/FiwQ7btFtGemQJP7Mqhkoi
