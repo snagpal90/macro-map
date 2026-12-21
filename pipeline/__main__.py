@@ -17,7 +17,7 @@ import traceback
 
 from . import db, registry, storage
 from .loaders import LOADERS
-from .validate import run_checks
+from .validate import ADDITIVE_UNITS, run_checks
 
 
 def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> dict:
@@ -48,11 +48,14 @@ def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> 
                 if unknown.any():
                     item["dropped_unknown_places"] = sorted(parsed.obs.loc[unknown, "geo_id"].unique())[:20]
                     parsed.obs = parsed.obs[~unknown].reset_index(drop=True)
-            prev = None
+            prev, prev_places = None, None
             if conn and not parsed.obs.empty:
-                prev = db.latest_values(conn, sorted(parsed.obs["metric_id"].unique()),
-                                        sorted(parsed.obs["period"].unique()))
-            checks = run_checks(parsed.obs, parsed.expectations, prev)
+                mids = sorted(parsed.obs["metric_id"].unique())
+                prev = db.latest_values(conn, mids, sorted(parsed.obs["period"].unique()))
+                prev_places = db.place_counts(conn, mids)
+            additive = {mid for mid, m in reg.metrics.items()
+                        if (m.config or {}).get("reconcile", m.unit in ADDITIVE_UNITS)}
+            checks = run_checks(parsed.obs, parsed.expectations, prev, additive=additive, prev_places=prev_places)
             item.update(rows=len(parsed.obs), checks=checks)
             if getattr(parsed, "notes", None):
                 item["notes"] = parsed.notes
@@ -185,6 +188,11 @@ def main(argv=None) -> int:
         held = any(f.get("result") in ("held", "dry-run would hold") for f in summary.get("files", []))
         failures += int(held)
         print(json.dumps(summary, indent=2, default=str))
+        for f in summary.get("files", []):    # surface check findings on the Actions run page
+            for w in (f.get("checks") or {}).get("warnings", [])[:5]:
+                print(f"::warning::{s} {f.get('dataset')}: {w}")
+            for h in (f.get("checks") or {}).get("hard", [])[:5]:
+                print(f"::error::{s} {f.get('dataset')} held: {h}")
     return 1 if failures else 0
 
 
