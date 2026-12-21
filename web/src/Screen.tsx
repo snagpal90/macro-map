@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { fmtValue, groupOf } from "./format";
+import MarketCycle from "./MarketCycle";
 import type { Api, Level, Metric, ScreenFilter, ScreenResult } from "./types";
 
 /** Layers that support day-to-day deal screening vs. the thematic layers used to explore new theses. */
@@ -22,7 +23,9 @@ const WINDOWS = [0.5, 1, 3, 5, 10];
 const winName = (y: number) => (y < 1 ? `${Math.round(y * 12)} months` : `${y} year${y === 1 ? "" : "s"}`);
 
 interface Preset { id: string; name: string; tier: "core" | "frontier"; level?: Level; why: string; rows: Row[] }
+const CYCLE = "cycle";
 const PRESETS: Preset[] = [
+  { id: CYCLE, name: "Market cycle", tier: "core", level: "cbsa", why: "", rows: [] },
   { id: "post_supply", name: "Post-supply multifamily", tier: "core", why: "Rents still rising, apartment permits falling, population growth outpacing what's being built.",
     rows: [{ metric_id: "zori", stat: "growth", years: 1, cond: "top", x: 50 },
            { metric_id: "permits_units_5plus", stat: "growth", years: 3, cond: "bottom", x: 33 },
@@ -73,8 +76,9 @@ const popFmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.r
 export default function Screen({ api, metrics, onOpenPlace }: { api: Api; metrics: Metric[]; onOpenPlace: (geoId: string) => void }) {
   const [level, setLevel] = useState<Level>("cbsa");
   const [floor, setFloor] = useState(250000);
-  const [rows, setRows] = useState<Row[]>(PRESETS[0].rows);
-  const [preset, setPreset] = useState<string | null>(PRESETS[0].id);
+  const [rows, setRows] = useState<Row[]>(PRESETS[1].rows);
+  const [preset, setPreset] = useState<string | null>(CYCLE);
+  const cycle = preset === CYCLE;
   const [tier, setTier] = useState<"core" | "frontier">("core");
   const [res, setRes] = useState<ScreenResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -91,15 +95,16 @@ export default function Screen({ api, metrics, onOpenPlace }: { api: Api; metric
   const skipped = rows.filter((r) => !active.includes(r));
 
   useEffect(() => {
+    if (cycle) return;
     let live = true;
     setBusy(true); setErr(null);
     api.screen(level, floor, active.map(toFilter), 500)
       .then((r) => live && setRes(r)).catch((e) => live && setErr(String(e.message ?? e))).finally(() => live && setBusy(false));
     return () => { live = false; };
-  }, [api, level, floor, JSON.stringify(active)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [api, level, floor, cycle, JSON.stringify(active)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (i: number, p: Partial<Row>) => { setPreset(null); setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r))); };
-  const pickPreset = (p: Preset) => { setPreset(p.id); setRows(p.rows); if (p.level) setLevel(p.level); };
+  const pickPreset = (p: Preset) => { setPreset(p.id); if (p.id !== CYCLE) setRows(p.rows); if (p.level) setLevel(p.level); };
   const addRow = () => {
     const m = usable.find((x) => !rows.some((r) => r.metric_id === x.metric_id)) ?? usable[0];
     if (!m) return;
@@ -125,9 +130,10 @@ export default function Screen({ api, metrics, onOpenPlace }: { api: Api; metric
       <div className="rank-toolbar">
         <div>
           <h2>Screen</h2>
-          <div className="muted small">Find places that pass several tests at once. Percentiles rank each place against the others above the size floor.</div>
+          <div className="muted small">{cycle ? "Where every metro sits in the multifamily cycle: rent momentum, the turn, new supply and yield."
+            : "Find places that pass several tests at once. Percentiles rank each place against the others above the size floor."}</div>
         </div>
-        <div className="row gap">
+        {!cycle && <div className="row gap">
           <div className="seg">
             {(["cbsa", "county", "state"] as Level[]).map((l) => (
               <button key={l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>{l === "cbsa" ? "Metros" : l === "county" ? "Counties" : "States"}</button>
@@ -139,7 +145,7 @@ export default function Screen({ api, metrics, onOpenPlace }: { api: Api; metric
             </select></label>
           )}
           <button className="btn" onClick={exportCsv} disabled={!res?.rows.length}>↓ CSV</button>
-        </div>
+        </div>}
       </div>
 
       <div className="screen-presets">
@@ -153,9 +159,10 @@ export default function Screen({ api, metrics, onOpenPlace }: { api: Api; metric
           ))}
         </div>
       </div>
-      {cur && <div className="muted small screen-why">{cur.why}</div>}
+      {cycle && <MarketCycle api={api} onOpenPlace={onOpenPlace} />}
+      {!cycle && cur && <div className="muted small screen-why">{cur.why}</div>}
 
-      <div className="screen-filters">
+      {!cycle && <><div className="screen-filters">
         {rows.map((r, i) => {
           const m = byId.get(r.metric_id);
           const stats = m ? statsFor(m) : [r.stat];
@@ -220,6 +227,7 @@ export default function Screen({ api, metrics, onOpenPlace }: { api: Api; metric
         </div>
       )}
       {res && res.rows.length === 0 && !busy && <div className="muted pad">No places pass every test. Loosen a threshold or lower the size floor.</div>}
+      </>}
     </div>
   );
 }

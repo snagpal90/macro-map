@@ -173,6 +173,15 @@ metrics:
     frequency: monthly
     levels: [nation, cbsa, county]
     status: live
+  zori_mf:
+    name: Apartment asking rent (Zillow ZORI, multifamily)
+    description: Smoothed typical asking rent for new leases in multifamily buildings (5+ units) only
+    unit: usd
+    source: zillow
+    role: outcome
+    frequency: monthly
+    levels: [cbsa]
+    status: live
   zhvi:
     name: Home value (Zillow ZHVI)
     description: Typical home value, single-family and condo, middle third of homes, seasonally adjusted
@@ -614,6 +623,15 @@ metrics:
     role: context
     frequency: annual
     levels: [nation, state, cbsa, county, tract]
+    status: live
+  acs_housing_units:
+    name: Housing units
+    description: "All housing units, occupied or vacant, ACS 5-year estimate (a 2024 value pools 2020-2024 surveys)."
+    unit: units
+    source: census_acs5
+    role: context
+    frequency: annual
+    levels: [nation, state, cbsa, county]
     status: live
   acs_median_age:
     name: Median age

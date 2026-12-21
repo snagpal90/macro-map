@@ -159,6 +159,7 @@ export interface Api {
   reit(ticker: string): Promise<ReitDetail | null>;
   reitPoints(): Promise<ReitPoint[]>;
   study(name: string): Promise<RentStudy | null>;
+  marketCycle(): Promise<MarketCycleData>;
   screen(level: Level, floor: number, filters: ScreenFilter[], limit?: number): Promise<ScreenResult>;
   banks(): Promise<BankData>;
   cmbsLoans(f: CmbsFilter): Promise<CmbsLoanList>;
@@ -289,4 +290,17 @@ export interface ScreenResult {
   filters: { i: number; metric_id: string; stat: string; years: number | null; places: number; end: string | null; start: string | null }[];
   /** vals: [value, percentile] per filter, in filter order */
   rows: { geo_id: string; code: string; name: string; pop: number; vals: [number, number][] }[];
+}
+
+/** Market cycle view (pipeline/market_cycle.py). Percent values are percentages, not fractions. */
+export interface CycleRow {
+  geo_id: string; code: string; name: string; pop: number;
+  mf_rent_3m: number | null; mf_rent_6m: number | null; mf_rent_12m: number | null; rent_vs_peak: number | null;
+  pipeline_pct: number | null; permits_vs_peak: number | null; permits_latest: number | null; gross_yield: number | null;
+  jobs_12m: number | null; pop_1y: number | null;
+}
+export interface MarketCycleData {
+  asof: { mf_rent: string | null; permits: string | null; housing_units: string | null; jobs: string | null; pop: string | null } | null;
+  updated_at: string | null;
+  rows: CycleRow[];
 }

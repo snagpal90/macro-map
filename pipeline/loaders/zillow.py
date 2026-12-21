@@ -19,6 +19,7 @@ BASE = "https://files.zillowstatic.com/research/public_csvs/"
 FILES = {
     "zori": {"cbsa": "zori/Metro_zori_uc_sfrcondomfr_sm_month.csv",
              "county": "zori/County_zori_uc_sfrcondomfr_sm_month.csv"},
+    "zori_mf": {"cbsa": "zori/Metro_zori_uc_mfr_sm_month.csv"},
     "zhvi": {"cbsa": "zhvi/Metro_zhvi_uc_sfrcondo_tier_0.33_0.67_sm_sa_month.csv",
              "county": "zhvi/County_zhvi_uc_sfrcondo_tier_0.33_0.67_sm_sa_month.csv",
              "state": "zhvi/State_zhvi_uc_sfrcondo_tier_0.33_0.67_sm_sa_month.csv"},
@@ -78,7 +79,7 @@ class ZillowLoader(Loader):
         return out
 
     def parse(self, raw: RawFile) -> Parsed:
-        mid, level = raw.dataset.split("-")
+        mid, level = raw.dataset.rsplit("-", 1)
         df = pd.read_csv(io.BytesIO(raw.data), dtype={"StateCodeFIPS": str, "MunicipalCodeFIPS": str})
         if level == "county":
             df["geo_id"] = "county:" + df["StateCodeFIPS"].str.zfill(2) + df["MunicipalCodeFIPS"].str.zfill(3)
@@ -99,7 +100,7 @@ class ZillowLoader(Loader):
         obs = long[["metric_id", "geo_id", "period", "value", "moe"]].drop_duplicates(["metric_id", "geo_id", "period"])
         obs = self.keep_declared_levels(obs.reset_index(drop=True)) if len(obs) else obs
         need = {"county": {"county": 2000 if mid == "zhvi" else 300}, "state": {"state": 50},
-                "cbsa": {"cbsa": 600 if mid == "zhvi" else 150}}[level]
+                "cbsa": {"cbsa": 600 if mid == "zhvi" else 100 if mid == "zori_mf" else 150}}[level]
         p = Parsed(obs=obs, geos=empty_geos(), expectations=Expectations(min_rows=100, min_places=need, max_null_share=0.01))
         p.notes = {"unmatched_regions": int(unmatched)}
         return p

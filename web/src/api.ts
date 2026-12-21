@@ -52,6 +52,7 @@ export const liveApi: Api = {
   peerDist: (l, y) => cached(`peers|${l}|${y}`, () => rpc("mm_peer_dist", { p_level: l, p_years: y })),
   screen: (l, f, fl, lim) => cached(`screen|${l}|${f}|${JSON.stringify(fl)}|${lim ?? 500}`,
     () => rpc("mm_screen", { p_level: l, p_floor: f, p_filters: fl, p_limit: lim ?? 500 })),
+  marketCycle: () => cached("market_cycle", () => rpc("mm_market_cycle")),
   study: (n) => cached(`study|${n}`, () => rpc("mm_study", { p_name: n })),
   health: (g) => cached(`health|${g}`, () => rpc("mm_health", { p_geo_id: g })),
   trade: (g) => cached(`trade|${g}`, () => rpc("mm_trade", { p_geo_id: g })),

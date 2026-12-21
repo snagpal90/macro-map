@@ -767,3 +767,9 @@ tbody tr:hover, .watch-row:hover { background: var(--fill); }
 .screen-count { padding: 10px 20px 6px; }
 .screen .table-wrap td .proj-p { font-size: 11px; }
 @media (max-width: 700px) { .screen-row select { max-width: 100%; } .screen .rank-toolbar .row { flex-wrap: wrap; } }
+.cycle-q { background: var(--fill); border-color: transparent; min-width: 180px; }
+.cycle-tag { display: inline-block; font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 99px; background: var(--fill); color: var(--ink-2); white-space: nowrap; }
+.cycle-tag.core { background: var(--accent-soft); color: var(--accent); }
+.cycle-tag.contrarian { background: color-mix(in srgb, var(--navy) 12%, transparent); color: var(--navy); }
+.cycle-tag.watch { background: color-mix(in srgb, var(--down) 12%, transparent); color: var(--down); }
+.cycle-tag.wait { background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--bad); }
