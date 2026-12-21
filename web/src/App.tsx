@@ -9,6 +9,7 @@ import Distress, { type DistressView } from "./Distress";
 import Reits from "./Reits";
 import Banks from "./Banks";
 import Projections from "./Projections";
+import Screen from "./Screen";
 import HowItWorks from "./HowItWorks";
 import Sites from "./Sites";
 import StartHere, { START_VIEWS, type StartView } from "./StartHere";
@@ -26,7 +27,7 @@ const boundaries = DEMO ? demoBoundaries : liveBoundaries;
 
 type GeoChoice = "auto" | Level;
 type Mode = "level" | "growth";
-type Tab = "map" | "sites" | "rankings" | "distress" | "banks" | "projections" | "reits" | "ideas" | "data" | "how";
+type Tab = "map" | "sites" | "screen" | "rankings" | "distress" | "banks" | "projections" | "reits" | "ideas" | "data" | "how";
 
 const START_IDS: Record<string, string> = Object.fromEntries(START_VIEWS.map((v) => [v.id, v.metric]));
 
@@ -446,9 +447,9 @@ function Main({ email }: { email: string | null }) {
           <header className="bar brandbar">
             <div className="brand"><img src="/icon.svg" alt="" width={26} height={26} /><span>Overlay</span>{api.demo && <span className="tag held">Demo</span>}</div>
             <nav className="tabs">
-              {(["map", "sites", "rankings", "distress", "banks", "projections", "reits", "ideas", "data", "how"] as Tab[]).map((t) => (
+              {(["map", "sites", "screen", "rankings", "distress", "banks", "projections", "reits", "ideas", "data", "how"] as Tab[]).map((t) => (
                 <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-                  {t === "map" ? "Map" : t === "sites" ? "Sites" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "banks" ? "Banks" : t === "projections" ? "Projections" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? "Data" : "How it works"}
+                  {t === "map" ? "Map" : t === "sites" ? "Sites" : t === "screen" ? "Screen" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "banks" ? "Banks" : t === "projections" ? "Projections" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? "Data" : "How it works"}
                 </button>
               ))}
             </nav>
@@ -491,7 +492,7 @@ function Main({ email }: { email: string | null }) {
           </div>
         </div>
 
-        <section className={"bar layercard" + (tab === "sites" || tab === "ideas" || tab === "data" || tab === "distress" || tab === "banks" || tab === "projections" || tab === "reits" || tab === "how" ? " hidden" : "")}>
+        <section className={"bar layercard" + (tab === "sites" || tab === "screen" || tab === "ideas" || tab === "data" || tab === "distress" || tab === "banks" || tab === "projections" || tab === "reits" || tab === "how" ? " hidden" : "")}>
           <div className="layer-head">
             {metric && <div className="eyebrow layer-eyebrow">{groupOf(metric)}{isOverlayCalc(metric.metric_id) && <span className="excl" title={CALC_TIP}>Overlay Calc</span>}</div>}
             <div className="title-select-wrap">
@@ -693,11 +694,12 @@ function Main({ email }: { email: string | null }) {
         </div>
         {tab !== "map" && <div className="sheet">
         {tab === "rankings" && metric && level && window_ && (
-          <Rankings metric={metric} level={level} window={window_} rows={level === "tract" ? [] : rows} error={level === "tract" ? "Rankings start at counties. Zoom out or pick County in the geography menu." : rowsErr} selected={selected}
+          <Rankings api={api} metric={metric} level={level} window={window_} rows={level === "tract" ? [] : rows} error={level === "tract" ? "Rankings start at counties. Zoom out or pick County in the geography menu." : rowsErr} selected={selected}
             onSelect={(g) => selectPlace(g)} colorOf={(c) => { const b = scale?.bins.get(c); return b == null ? undefined : scale!.colors[b]; }} />
         )}
         {tab === "distress" && <Distress api={api} onShowLayer={(id) => { setMetricId(id); setTab("map"); }}
           view={distressView} onView={setDistressView} place={place ? { geo_id: place.geo_id, name: place.name } : null} onPlace={setSelected} />}
+        {tab === "screen" && <Screen api={api} metrics={mapMetrics} onOpenPlace={(g) => selectPlace(g)} />}
         {tab === "banks" && <Banks api={api} />}
         {tab === "projections" && <Projections api={api} />}
         {tab === "reits" && <Reits api={api} onShowOnMap={(t) => { setReitFilter(t); setView((v) => ({ ...v, reits: true })); setTab("map"); }} />}

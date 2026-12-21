@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 import pandas as pd
@@ -61,3 +62,18 @@ def test_run_and_api(conn):
     g = [x for x in d["layers"]["pop_total"] if x["stat"] == "growth"]
     assert len(g) == 1 and g[0]["years"] == 5 and g[0]["peers"] == 15   # 4 years -> nearest window, 5
     assert abs(g[0]["q"][100] - 14.0) < 0.05 and abs(g[0]["q"][0]) < 1e-6
+    # Screen: same layer, place by place, above a floor the caller picks
+    with conn.cursor() as cur:
+        cur.execute("select count(*) from core.screen_place where level = 'cbsa'")
+        assert cur.fetchone()[0] == 15                # 50k metro is under the 100k screen floor too
+        f = [{"metric_id": "pop_total", "stat": "growth", "years": 5, "pct_min": 50}]
+        cur.execute("select public.mm_screen('cbsa', 250000, %s::jsonb)", (json.dumps(f),))
+        s = cur.fetchone()[0]
+        assert s["universe"] == 15 and s["matched"] == 8 and s["filters"][0]["years"] == 5
+        assert all(r["vals"][0][1] >= 50 for r in s["rows"]) and s["rows"][0]["name"].startswith("Metro")
+        f[0] |= {"pct_min": None, "val_min": 13.5}
+        cur.execute("select public.mm_screen('cbsa', 250000, %s::jsonb)", (json.dumps(f),))
+        assert cur.fetchone()[0]["matched"] == 1      # only metro 14 grows 14% a year
+        cur.execute("select public.mm_screen('cbsa', 400000, '[]'::jsonb)")
+        s = cur.fetchone()[0]
+        assert s["matched"] == s["universe"] and all(r["pop"] >= 400000 for r in s["rows"])

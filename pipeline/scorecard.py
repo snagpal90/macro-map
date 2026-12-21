@@ -15,6 +15,10 @@ Statistics (the app's scorecard.ts must compute them the same way):
   per1k   flow layers (migration): value in the end period per 1,000 residents of that year
 End period: the latest period where at least half as many peers report as in the layer's best-covered period, so
 one early-reporting county doesn't set the date for everyone.
+
+Screen values: the same statistics, place by place, for every state and every metro and county with 100,000+
+residents, written to core.screen_value (with populations in core.screen_place). The Screen tab filters on them with
+mm_screen, which ranks places against the others above the floor the user picks.
 """
 from __future__ import annotations
 
@@ -27,6 +31,7 @@ from . import registry
 
 LEVELS = ("state", "cbsa", "county")
 FLOOR = 250_000                      # residents, for metros and counties
+SCREEN_FLOOR = 100_000               # smallest metro or county the Screen tab can include
 FAST_WINDOWS = (0.25, 0.5, 1, 3, 5, 10)
 ANNUAL_WINDOWS = (1, 3, 5, 10)
 MIN_PEERS = 10
@@ -80,40 +85,49 @@ def quantiles(v: pd.Series) -> list[float] | None:
     return [round(float(x), 6) for x in np.quantile(v.values, QS)]
 
 
-def distributions(m, values: pd.DataFrame, peers: set[str], pop: pd.DataFrame | None) -> list[dict]:
-    """values: geo_id, period, value for one layer and level. pop: geo_id, year, value (for per1k)."""
-    v = values[values["geo_id"].isin(peers)]
-    end = end_period(v)
+def place_stats(m, values: pd.DataFrame, peers: set[str], places: set[str], pop: pd.DataFrame | None) -> list[dict]:
+    """Each statistic for every place in `places`, with end (and start) periods chosen from the peers' coverage.
+    values: geo_id, period, value for one layer and level. pop: geo_id, year, value (for per1k)."""
+    v_peer = values[values["geo_id"].isin(peers)]
+    end = end_period(v_peer)
     if end is None:
         return []
+    v = values[values["geo_id"].isin(places | peers)]
     at_end = v[v["period"] == end].set_index("geo_id")["value"]
     out = []
     for stat in stats_for(m):
         if stat == "level":
-            q = quantiles(at_end)
-            if q:
-                out.append({"stat": "level", "years": 0, "end_period": end, "start_period": None, "peers": len(at_end), "q": q})
+            out.append({"stat": "level", "years": 0, "end_period": end, "start_period": None, "values": at_end})
         elif stat == "per1k":
             if pop is None:
                 continue
             p = pop[pop["year"] == end.year].set_index("geo_id")["value"]
-            x = (1000 * at_end / p.reindex(at_end.index)).where(lambda s: s.notna())
-            q = quantiles(x)
-            if q:
-                out.append({"stat": "per1k", "years": 0, "end_period": end, "start_period": None, "peers": int(x.notna().sum()), "q": q})
+            out.append({"stat": "per1k", "years": 0, "end_period": end, "start_period": None,
+                        "values": (1000 * at_end / p.reindex(at_end.index))})
         else:
-            periods = sorted(v["period"].unique())
+            periods = sorted(v_peer["period"].unique())
             for yrs in windows_for(m):
                 start = start_period(periods, end, yrs)
                 if start is None:
                     continue
-                s = v[v["period"] == start].set_index("geo_id")["value"]
-                s, e = s.align(at_end, join="inner")
-                g = growth_stat(s, e, start, end, m.growth)
-                q = quantiles(g)
-                if q:
-                    out.append({"stat": "growth", "years": yrs, "end_period": end, "start_period": start,
-                                "peers": int(g.notna().sum()), "q": q})
+                st = v[v["period"] == start].set_index("geo_id")["value"]
+                st, e = st.align(at_end, join="inner")
+                out.append({"stat": "growth", "years": yrs, "end_period": end, "start_period": start,
+                            "values": growth_stat(st, e, start, end, m.growth)})
+    for d in out:
+        d["values"] = d["values"].replace([np.inf, -np.inf], np.nan).dropna()
+    return out
+
+
+def distributions(m, values: pd.DataFrame, peers: set[str], pop: pd.DataFrame | None,
+                  stats: list[dict] | None = None) -> list[dict]:
+    """values: geo_id, period, value for one layer and level. pop: geo_id, year, value (for per1k)."""
+    out = []
+    for d in stats if stats is not None else place_stats(m, values, peers, set(), pop):
+        x = d["values"][d["values"].index.isin(peers)]
+        q = quantiles(x)
+        if q:
+            out.append({k: d[k] for k in ("stat", "years", "end_period", "start_period")} | {"peers": len(x), "q": q})
     return out
 
 
@@ -126,7 +140,7 @@ def latest(conn, metric_id: str, level: str) -> pd.DataFrame:
 
 
 def peer_sets(conn) -> tuple[dict[str, set[str]], pd.DataFrame]:
-    """Peers per level, and population by place and year (for per-1,000 flows)."""
+    """Peers per level, and population by place and year (for per-1,000 flows). Also writes core.screen_place."""
     frames = [f.assign(level=lv) for lv in LEVELS if len(f := latest(conn, "pop_total", lv))]
     pop = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["geo_id", "period", "value", "level"])
     pop["year"] = pd.to_datetime(pop["period"]).dt.year
@@ -135,6 +149,15 @@ def peer_sets(conn) -> tuple[dict[str, set[str]], pd.DataFrame]:
     for lv in LEVELS:
         x = last[last["level"] == lv]
         peers[lv] = set(x["geo_id"]) if lv == "state" else set(x.loc[x["value"] >= FLOOR, "geo_id"])
+    screen = last[(last["level"] == "state") | (last["value"] >= SCREEN_FLOOR)]
+    with conn.cursor() as cur:
+        cur.execute("delete from core.screen_place")
+        with cur.copy("copy core.screen_place (level, geo_id, pop, pop_period) from stdin") as cp:
+            for r in screen.itertuples():
+                cp.write_row((r.level, r.geo_id, float(r.value), r.period))
+    conn.commit()
+    places = {lv: set(screen.loc[screen["level"] == lv, "geo_id"]) for lv in LEVELS}
+    peers["_screen"] = places  # type: ignore[assignment]
     return peers, pop[["geo_id", "year", "value"]].groupby(["geo_id", "year"], as_index=False)["value"].mean()
 
 
@@ -145,9 +168,12 @@ def run(conn, changed: set[str] | None = None) -> dict:
     with conn.cursor() as cur:
         cur.execute("select distinct metric_id from core.peer_dist")
         have = {r[0] for r in cur.fetchall()}
+        cur.execute("select distinct metric_id from core.screen_value")
+        have &= {r[0] for r in cur.fetchall()}     # first run after the Screen tab shipped: fill every layer
     pop_source = reg.metrics["pop_total"].source if "pop_total" in reg.metrics else None
     rebuild_all = changed is None or (pop_source in changed)
     peers, pop = peer_sets(conn)
+    places = peers.pop("_screen")  # type: ignore[arg-type]
     done = 0
     for m in reg.metrics.values():
         if m.status != "live" or not m.active:
@@ -157,15 +183,26 @@ def run(conn, changed: set[str] | None = None) -> dict:
             continue
         if not rebuild_all and m.metric_id in have and m.source not in (changed or set()) and m.source != "overlay":
             continue
-        rows = []
+        rows, svals = [], []
         for lv in levels:
-            for d in distributions(m, latest(conn, m.metric_id, lv), peers[lv], pop):
+            stats = place_stats(m, latest(conn, m.metric_id, lv), peers[lv], places[lv], pop)
+            for d in distributions(m, None, peers[lv], pop, stats):
                 rows.append((m.metric_id, lv, d["stat"], d["years"], d["end_period"], d["start_period"], d["peers"], d["q"]))
+            for d in stats:
+                x = d["values"][d["values"].index.isin(places[lv])]
+                svals += [(m.metric_id, lv, d["stat"], d["years"], g, round(float(val), 6), d["end_period"], d["start_period"])
+                          for g, val in x.items()]
         with conn.cursor() as cur:
             cur.execute("delete from core.peer_dist where metric_id = %s", (m.metric_id,))
             if rows:
                 cur.executemany("""insert into core.peer_dist (metric_id, level, stat, years, end_period, start_period, peers, q)
                                    values (%s, %s, %s, %s, %s, %s, %s, %s)""", rows)
+            cur.execute("delete from core.screen_value where metric_id = %s", (m.metric_id,))
+            if svals:
+                with cur.copy("""copy core.screen_value (metric_id, level, stat, years, geo_id, value, end_period, start_period)
+                                 from stdin""") as cp:
+                    for r in svals:
+                        cp.write_row(r)
         conn.commit()
         done += 1
     return {"layers": done, "peers": {lv: len(p) for lv, p in peers.items()}}

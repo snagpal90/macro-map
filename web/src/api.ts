@@ -50,6 +50,8 @@ export const liveApi: Api = {
   cmbsLoans: (f) => cached(`cmbs|${JSON.stringify(f)}`, () => rpc("mm_cmbs_loans", {
     p_geo_id: f.geo, p_ptype: f.ptype, p_months: f.months, p_max_dscr: f.maxDscr, p_status: f.status, p_limit: f.limit ?? 500 })),
   peerDist: (l, y) => cached(`peers|${l}|${y}`, () => rpc("mm_peer_dist", { p_level: l, p_years: y })),
+  screen: (l, f, fl, lim) => cached(`screen|${l}|${f}|${JSON.stringify(fl)}|${lim ?? 500}`,
+    () => rpc("mm_screen", { p_level: l, p_floor: f, p_filters: fl, p_limit: lim ?? 500 })),
   study: (n) => cached(`study|${n}`, () => rpc("mm_study", { p_name: n })),
   health: (g) => cached(`health|${g}`, () => rpc("mm_health", { p_geo_id: g })),
   trade: (g) => cached(`trade|${g}`, () => rpc("mm_trade", { p_geo_id: g })),

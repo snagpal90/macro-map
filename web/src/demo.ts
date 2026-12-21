@@ -183,6 +183,37 @@ export const demoApi: Api = {
       ],
     });
   },
+  async screen(level, floor, filters, limit) {
+    const all = await codes(level);
+    const end = years[years.length - 1];
+    const pop = (c: string) => value("pop_total", c, end);
+    const base = all.filter((c) => level === "state" || pop(c) >= floor);
+    const stat = (f: (typeof filters)[number], c: string): number | null => {
+      const m = METRICS.find((x) => x.metric_id === f.metric_id);
+      if (!m || !m.levels[level]) return null;
+      if (f.stat === "per1k") return (1000 * value(m.metric_id, c, end)) / pop(c);
+      if (f.stat === "level") return value(m.metric_id, c, end);
+      const w = Math.max(1, Math.round(f.years)), a = value(m.metric_id, c, years[years.length - 1 - w]), b = value(m.metric_id, c, end);
+      return m.growth === "diff" ? b - a : a > 0 && b > 0 ? 100 * (Math.pow(b / a, 1 / w) - 1) : null;
+    };
+    const cols = filters.map((f) => {
+      const v = new Map(base.map((c) => [c, stat(f, c)] as const).filter((x): x is readonly [string, number] => x[1] != null));
+      const sorted = [...v.values()].sort((x, y) => x - y);
+      const pct = (x: number) => (sorted.length > 1 ? (100 * sorted.indexOf(x)) / (sorted.length - 1) : 0);
+      return { f, v, pct };
+    });
+    const hits = base.filter((c) => cols.every(({ f, v, pct }) => {
+      const x = v.get(c);
+      return x != null && pct(x) >= (f.pct_min ?? 0) && pct(x) <= (f.pct_max ?? 100) && x >= (f.val_min ?? -Infinity) && x <= (f.val_max ?? Infinity);
+    })).sort((a, b) => pop(b) - pop(a));
+    return delay({
+      level, floor: level === "state" ? null : floor, universe: base.length, matched: hits.length,
+      filters: cols.map(({ f, v }, i) => ({ i: i + 1, metric_id: f.metric_id, stat: f.stat, years: f.stat === "growth" ? Math.max(1, Math.round(f.years)) : 0,
+        places: v.size, end, start: f.stat === "growth" ? years[years.length - 1 - Math.max(1, Math.round(f.years))] : null })),
+      rows: hits.slice(0, limit ?? 500).map((c) => ({ geo_id: `${level}:${c}`, code: c, name: names.get(`${level}:${c}`) ?? c, pop: pop(c),
+        vals: cols.map(({ v, pct }) => [v.get(c)!, Math.round(pct(v.get(c)!) * 10) / 10] as [number, number]) })),
+    });
+  },
   study: async (n) => (await fetch(`/demo/${n}.json`)).json(),
   async peerDist(level, yrs) {
     const all = await codes(level);

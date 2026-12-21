@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fmtGrowth, fmtPeriod, fmtValue, LEVEL_NAMES, perCapLabel, perResident } from "./format";
-import type { FlowRow, GrowthRow, Level, Metric } from "./types";
+import type { Api, FlowRow, GrowthRow, Level, Metric } from "./types";
 
 type Row = GrowthRow | FlowRow;
 interface Col { key: string; label: string; num: boolean; get: (r: any) => number | string | null; fmt: (r: any) => string }
 
 interface Props {
+  api: Api;
   metric: Metric;
   level: Level;
   window: [string, string];
@@ -16,7 +17,26 @@ interface Props {
   colorOf?: (code: string) => string | undefined;
 }
 
-export default function Rankings({ metric, level, window, rows, error, selected, onSelect, colorOf }: Props) {
+const FLOORS = [0, 100000, 250000, 500000, 1000000];
+const floorName = (f: number) => (f === 0 ? "All sizes" : f >= 1e6 ? `${f / 1e6}M+ residents` : `${f / 1e3}k+ residents`);
+
+export default function Rankings({ api, metric, level, window, rows: allRows, error, selected, onSelect, colorOf }: Props) {
+  const [floor, setFloor] = useState(250000);
+  const [big, setBig] = useState<Set<string> | null>(null);
+  const sized = level === "cbsa" || level === "county";
+  useEffect(() => {
+    if (!sized || !floor) { setBig(null); return; }
+    let live = true;
+    api.screen(level, floor, [], 5000).then((r) => live && setBig(new Set(r.rows.map((x) => x.geo_id)))).catch(() => live && setBig(null));
+    return () => { live = false; };
+  }, [api, level, floor, sized]);
+  // Rank again among the places above the floor, keeping the server's order
+  const rows = useMemo(() => {
+    if (!allRows || !big) return allRows;
+    const kept = [...allRows].filter((r) => big.has(r.geo_id)).sort((a, b) => a.rank - b.rank);
+    const n = kept.length;
+    return kept.map((r, i) => ({ ...r, rank: i + 1, percentile: n > 1 ? (100 * (n - 1 - i)) / (n - 1) : 100 }));
+  }, [allRows, big]);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ key: string; desc: boolean }>({ key: "rank", desc: false });
   const [limit, setLimit] = useState(250);
@@ -100,9 +120,14 @@ export default function Rankings({ metric, level, window, rows, error, selected,
       <div className="rank-toolbar">
         <div>
           <h2>{LEVEL_NAMES[level]} ranked</h2>
-          <div className="muted small">{title}{rows ? ` · ${rows.length.toLocaleString()} places` : ""}</div>
+          <div className="muted small">{title}{rows ? ` · ${rows.length.toLocaleString()} places${big ? ` with ${floorName(floor).replace(" residents", "")} residents, ranked among themselves` : ""}` : ""}</div>
         </div>
         <div className="row gap">
+          {sized && (
+            <label className="chip"><select value={floor} onChange={(e) => setFloor(+e.target.value)} aria-label="Size floor">
+              {FLOORS.map((f) => <option key={f} value={f}>{floorName(f)}</option>)}
+            </select></label>
+          )}
           <input className="input" placeholder="Filter, e.g. TX or Florida" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="btn" onClick={exportCsv} disabled={!shown.length}>↓ CSV</button>
         </div>

@@ -159,6 +159,7 @@ export interface Api {
   reit(ticker: string): Promise<ReitDetail | null>;
   reitPoints(): Promise<ReitPoint[]>;
   study(name: string): Promise<RentStudy | null>;
+  screen(level: Level, floor: number, filters: ScreenFilter[], limit?: number): Promise<ScreenResult>;
   banks(): Promise<BankData>;
   cmbsLoans(f: CmbsFilter): Promise<CmbsLoanList>;
   peerDist(level: Level, years: number): Promise<PeerDist>;
@@ -276,4 +277,16 @@ export interface RentStudy {
   flips: { id: string; name: string; by_year: { year: number; ic: number | null }[] }[];
   readings: { id: string; label: string; note: string; metros: StudyMetro[] }[];
   caveats: string[];
+}
+
+/** Screen tab: one condition on one layer. Percentiles rank places against the others above the floor. */
+export interface ScreenFilter {
+  metric_id: string; stat: "level" | "growth" | "per1k"; years: number;
+  pct_min?: number | null; pct_max?: number | null; val_min?: number | null; val_max?: number | null;
+}
+export interface ScreenResult {
+  level: Level; floor: number | null; universe: number; matched: number;
+  filters: { i: number; metric_id: string; stat: string; years: number | null; places: number; end: string | null; start: string | null }[];
+  /** vals: [value, percentile] per filter, in filter order */
+  rows: { geo_id: string; code: string; name: string; pop: number; vals: [number, number][] }[];
 }
