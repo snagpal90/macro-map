@@ -165,7 +165,9 @@ def main(argv=None) -> int:
             print(json.dumps(geo_mod.load(conn, args.year, args.levels.split(","), storage.Archive())))
         return 0
 
-    sources = args.source or [s for s in LOADERS if reg.metrics_for(s) or getattr(LOADERS[s], "standalone", False)]
+    # sources with their own workflow (long reads) run only when named with --source
+    sources = args.source or [s for s in LOADERS if (reg.metrics_for(s) or getattr(LOADERS[s], "standalone", False))
+                              and not getattr(LOADERS[s], "own_workflow", False)]
     archive = storage.Archive()
     failures = 0
     for s in sources:
