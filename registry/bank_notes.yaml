@@ -1,0 +1,108 @@
+# Hand-written notes on flagged banks for the Banks tab: judgment, including the case that the bank is fine.
+# Keyed by FDIC cert. as_of is the call report quarter the note was written against; the app shows it
+# so an older note reads as older. Edit freely; the next nightly run picks up changes.
+notes:
+  32541:
+    bank: Flagstar Bank National Assn
+    as_of: Q3-26
+    note: 'Largest $ problem book in the system, but public and well-flagged: ~$12.3B NY rent-regulated, CET1 ~12.4% (per Q3 release), MF book shrinking ~10% YTD via payoffs. Distress is known and reserved
+      for; edge is in buying specific loans or participating in workouts, not in finding it.'
+  29566:
+    bank: United Fidelity Bank Fsb
+    as_of: Q3-26
+    note: FAILED 11/27/26 (OCC), whole bank bought by First Citizens. $2.1B of MF went nonaccrual in one quarter (affiliate Pedcor ties). The book now sits at First Citizens, a plausible seller of seasoned
+      MF/LIHTC paper (speculation).
+  4297:
+    bank: Capital One National Assn
+    as_of: Q3-26
+    note: $283M noncurrent but MF is <10% of capital. Distress is real in $ terms but immaterial to the bank; a candidate for programmatic loan sales rather than rescue.
+  11063:
+    bank: First-Citizens Bank&Trust Co
+    as_of: Q3-26
+    note: Pre-acquisition numbers; Q4 will include United Fidelity. Large balance sheet, MF small vs capital.
+  8056:
+    bank: Merchants Bank Of Indiana
+    as_of: Q3-26
+    note: 'Bridge and agency-adjacent MF lender. Noncurrent rate fell ~2.8pp YoY: improving, not worsening. Book turns fast.'
+  622:
+    bank: Amalgamated Bank
+    as_of: Q3-26
+    note: 'Sharpest NYC deterioration: MF noncurrent went from ~0.2% to 4.7% in a year, MF ~1.9x capital. Steelman: sticky union/nonprofit deposit base, ~9.8% leverage, strong NIM. Odd detail: MF book grew
+      31% YoY while problems rose. Watch Q4 for charge-offs.'
+  34742:
+    bank: Eaglebank
+    as_of: Q3-26
+    note: 'DC-area MF: 11.9% noncurrent and ~3.9% annualized NCOs, i.e. actually taking losses. MF is only ~0.5x capital and the bank is well capitalized (12.4% leverage); it is recognizing losses rather
+      than extending (NCOs), which is what you want to see; MF book down 34% YoY.'
+  33539:
+    bank: Preferred Bank
+    as_of: Q3-26
+    note: '14.8% noncurrent plus 26.5% 30-89 past due: biggest early-stage wave of any sizable bank. Likely a few large relationships (small book, $541M). MF only ~0.6x capital, strong earnings.'
+  57993:
+    bank: Servisfirst Bank
+    as_of: Q3-26
+    note: 4.7% noncurrent, flat YoY. Likely one or two credits; MF ~0.6x capital, top-tier profitability.
+  4767:
+    bank: Sunflower Bank National Assn
+    as_of: Q3-26
+    note: 'Early warning: 2.2% noncurrent, up 1.3pp YoY, MF 1.3x capital.'
+  57919:
+    bank: Connectone Bank
+    as_of: Q3-26
+    note: 'NJ/NYC MF at 2.2x capital, noncurrent 1.3% and rising slowly; NCOs 1.8% annualized. Steelman: low-LTV legacy book, good capital (10.8% leverage).'
+  16026:
+    bank: Ridgewood Savings Bank
+    as_of: Q3-26
+    note: Queens mutual with MF ~1.9x capital; 2.5% noncurrent. Mutual = no equity raise option, but also no shareholder pressure to dump loans.
+  6976:
+    bank: Dime Commercial Bank
+    as_of: Q3-26
+    note: 'NYC MF 1.7x capital; noncurrent 1.7% (up 1.7pp YoY) with 0.7% 30-89 PD. Steelman: MF book down 16% YoY (deliberate de-risking), 10.6% leverage, modest losses so far (0.9% annualized NCOs).'
+  28765:
+    bank: Kearny Bank
+    as_of: Q3-26
+    note: Highest MF/capital among sizable NY-metro banks (~3.4x). Problem rate still modest (1.7%), so it is a concentration watch, not yet a distress story.
+  11035:
+    bank: Peapack Private Bank&Trust
+    as_of: Q3-26
+    note: NJ/NYC MF 2.2x capital, 2.1% noncurrent plus 1.7% 30-89 PD.
+  28359:
+    bank: Oceanfirst Bank Na
+    as_of: Q3-26
+    note: NJ MF ~1.0x capital, noncurrent up to 1.9%.
+  30394:
+    bank: Carver Federal Savings Bank
+    as_of: Q3-26
+    note: 'Small Harlem CDFI: 5.8% MF noncurrent, MF 2.3x capital, thinnest capital in the group (7.4% leverage). Rescue-capital / mission-investor profile, not a note-sale shop.'
+  22398:
+    bank: Modern Bank National Assn
+    as_of: Q3-26
+    note: 'NYC: 6.0% MF noncurrent, MF 1.6x capital.'
+  34699:
+    bank: Metropolitan Commercial Bank
+    as_of: Q3-26
+    note: 7.1% MF noncurrent and 7.3% annualized NCOs, i.e. clearing it fast; MF is only ~0.4x capital.
+  4832:
+    bank: Shore United Bank Na
+    as_of: Q3-26
+    note: '17.7% noncurrent on a $273M book: likely one or two loans. Immaterial vs capital.'
+  34294:
+    bank: Cfg Bank
+    as_of: Q3-26
+    note: '11.4% noncurrent but improving (down 15.6pp YoY): resolution under way.'
+  58309:
+    bank: American Momentum Bank
+    as_of: Q3-26
+    note: '11.3% noncurrent plus 11.0% 30-89 PD, but 19.6% leverage: overcapitalized, can absorb it.'
+  19629:
+    bank: International Bk Of Com
+    as_of: Q3-26
+    note: 29.8% noncurrent on a small book; 14.7% leverage.
+  25093:
+    bank: Habib American Bank
+    as_of: Q3-26
+    note: 'NYC: 2.2% noncurrent, 1.9% 30-89 PD, MF 1.1x capital.'
+  30039:
+    bank: Haven Savings Bank
+    as_of: Q3-26
+    note: 'NJ: MF 3.0x capital, early delinquencies (1.3% noncurrent, 1.4% 30-89).'

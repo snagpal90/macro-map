@@ -158,6 +158,7 @@ export interface Api {
   reits(): Promise<ReitSummary[]>;
   reit(ticker: string): Promise<ReitDetail | null>;
   reitPoints(): Promise<ReitPoint[]>;
+  banks(): Promise<BankData>;
   cmbsLoans(f: CmbsFilter): Promise<CmbsLoanList>;
   peerDist(level: Level, years: number): Promise<PeerDist>;
   geocode(q: string): Promise<GeoMatch[]>;
@@ -200,6 +201,23 @@ export type Boundaries =
   | { kind: "pmtiles"; url: string; levels: Level[] }
   | { kind: "geojson"; urls: Partial<Record<Level, string>>; levels: Level[] };
 
+/** FDIC call report CRE screen (Banks tab). Dollars are whole dollars; rates are fractions. */
+export type BankSeg = "mf" | "cre" | "cons" | "all";
+/** Order of the values in each Bank.seg array (matches mm_banks in db/migrations/026_banks.sql). */
+export const BANK_SEG_FIELDS = ["bal", "pct_loans", "pct_cap", "pd30", "nc", "pd_rate", "nc_rate", "nc_rate_yr", "nc_chg_q",
+  "nc_chg_yoy", "nco_rate", "bal_chg_yoy", "score", "tier"] as const;
+export type BankSegField = typeof BANK_SEG_FIELDS[number];
+export interface Bank {
+  cert: number; name: string; city: string | null; state: string; metro: string | null; holding_co: string | null; website: string | null;
+  status: string; assets: number | null; lev: number | null; nyc: boolean | null; note: string | null; note_as_of: string | null;
+  seg: Record<BankSeg, (number | null)[] | null>;
+}
+export interface BankTrendRow { repdte: string; segment: BankSeg; banks: number; bal: number; nc: number; pd30: number; bal_ex: number; nc_ex: number }
+export interface BankData {
+  meta: { repdte: string; quarter: string; ex_names: Record<BankSeg, string[]>; updated_at: string } | null;
+  trend: BankTrendRow[];
+  banks: Bank[];
+}
 export interface CmbsFilter {
   geo: string | null;
   ptype: string | null;

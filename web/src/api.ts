@@ -46,6 +46,7 @@ export const liveApi: Api = {
   reits: () => cached("reits", () => rpc("mm_reits")),
   reit: (t) => cached(`reit|${t}`, () => rpc("mm_reit", { p_ticker: t })),
   reitPoints: () => cached("reit_points", () => rpc("mm_reit_points")),
+  banks: () => cached("banks", () => rpc("mm_banks")),
   cmbsLoans: (f) => cached(`cmbs|${JSON.stringify(f)}`, () => rpc("mm_cmbs_loans", {
     p_geo_id: f.geo, p_ptype: f.ptype, p_months: f.months, p_max_dscr: f.maxDscr, p_status: f.status, p_limit: f.limit ?? 500 })),
   peerDist: (l, y) => cached(`peers|${l}|${y}`, () => rpc("mm_peer_dist", { p_level: l, p_years: y })),

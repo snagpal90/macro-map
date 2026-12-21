@@ -264,6 +264,12 @@ sources:
     schedule: daily
     lag: "Daily; only cases someone has pulled from PACER, so big cases show up and small ones may not"
     stale_after_days: 100000
+  fdic_banks:
+    name: FDIC BankFind Suite (call report data for every insured bank)
+    agency: Federal Deposit Insurance Corporation
+    homepage: https://banks.data.fdic.gov/bankfind-suite/financialreporting
+    schedule: daily
+    lag: "Quarterly; call reports post about 8 weeks after quarter-end (late Feb, May, Aug, Nov). Bank status rechecked weekly"
   sec_cmbs:
     name: SEC Form ABS-EE CMBS loan data (public deals)
     agency: U.S. Securities and Exchange Commission (EDGAR)
