@@ -99,7 +99,22 @@ def main(argv=None) -> int:
     geo.add_argument("--year", type=int)
     geo.add_argument("--levels", default="state,cbsa,county,tract")
     geo.add_argument("--if-empty", action="store_true", help="skip if boundaries are already loaded")
+    sd = sub.add_parser("submit-deal", help="seal a finished underwriting into deals/inbox/ for the deals workflow")
+    sd.add_argument("deal_json")
+    sd.add_argument("--file", action="append", default=[], help="a file to attach (model, memo, OM); repeatable")
+    sd.add_argument("--dry-run", action="store_true", help="validate only")
+    sub.add_parser("deals-load", help="load deals/inbox/ into the database (deals workflow)")
     args = ap.parse_args(argv)
+
+    if args.cmd == "submit-deal":
+        from . import deals
+        deals.submit(args.deal_json, args.file, args.dry_run)
+        return 0
+    if args.cmd == "deals-load":
+        from . import deals
+        with db.connect() as conn:
+            print(json.dumps(deals.load_inbox(conn, storage.Archive())))
+        return 0
 
     reg = registry.load()
     if args.cmd == "check":

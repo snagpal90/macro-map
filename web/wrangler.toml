@@ -3,7 +3,8 @@ name = "macro-map"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
 
-# Map tile archives (.pmtiles) live in R2 under tiles/ and are served by functions/tiles/[[path]].ts
+# The project R2 bucket. Map tile archives (.pmtiles) under tiles/ are served by functions/tiles/[[path]].ts;
+# private deal files under deals/ by functions/api/deal-file.ts (owner only).
 [[r2_buckets]]
 binding = "TILES"
 bucket_name = "macro-map-raw"

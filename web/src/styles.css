@@ -773,3 +773,36 @@ tbody tr:hover, .watch-row:hover { background: var(--fill); }
 .cycle-tag.contrarian { background: color-mix(in srgb, var(--navy) 12%, transparent); color: var(--navy); }
 .cycle-tag.watch { background: color-mix(in srgb, var(--down) 12%, transparent); color: var(--down); }
 .cycle-tag.wait { background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--bad); }
+
+/* ---- Deals (owner only) ---- */
+.deals { padding: 0 4px; overflow: auto; }
+.deals .table-wrap { overflow: visible; flex: none; }
+.deals .deal-stages { margin: 6px 0 10px; flex-wrap: wrap; }
+.deals-table tr.clickable { cursor: pointer; }
+.deals-table tr.clickable:hover { background: var(--accent-soft); }
+.deals-table tr.on { background: var(--accent-soft); }
+.deals-table th.sortable { cursor: pointer; user-select: none; }
+.deals-table td { vertical-align: top; }
+.tag.ds-screening { background: #eef0f4; color: #4a5262; }
+.tag.ds-underwritten { background: #e6ecfb; color: #2f5bd3; }
+.tag.ds-pursue, .tag.ds-offer, .tag.ds-under-contract { background: var(--accent-soft); color: var(--accent); }
+.tag.ds-closed { background: #e2f3e8; color: #1f8a4c; }
+.tag.ds-pass, .tag.ds-dead { background: #f1f1f1; color: #8b909b; }
+.tag.dd-pursue { background: var(--accent-soft); color: var(--accent); }
+.tag.dd-watch { background: #fbf1dc; color: #8a5a00; }
+.tag.dd-pass { background: #f1f1f1; color: #6b7080; }
+.tag.owner-tag { margin-left: 6px; }
+.note-ok { color: var(--accent); padding: 4px 0; }
+.deal-edit { border: 1px solid var(--line, #dde1e7); border-radius: 10px; padding: 14px 16px; margin: 0 0 14px; background: var(--card, #fff); }
+.deal-edit-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.deal-edit-h h3 { margin: 0; font-size: 16px; }
+.deal-edit-h .spacer, .deal-actions .spacer { flex: 1; }
+.deal-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 14px; }
+.deal-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted, #6b7080); }
+.deal-form label .input, .deal-form label select { font-size: 13px; color: inherit; }
+.deal-form label > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deal-form .wide { grid-column: 1 / -1; }
+.deal-files ul { list-style: none; padding: 0; margin: 4px 0 8px; }
+.deal-files li { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
+.deal-files > span { font-size: 11.5px; color: var(--muted, #6b7080); }
+.deal-actions { display: flex; align-items: center; gap: 12px; }

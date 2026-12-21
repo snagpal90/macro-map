@@ -71,6 +71,9 @@ def migrate(conn) -> list[str]:
     with conn.cursor() as cur:
         # Supabase switches an over-quota free database to read-only; migrations that shrink it must still run
         cur.execute("set session characteristics as transaction read write")
+        # two workflows can start at once after a merge (nightly, deals, places): the second waits here, then
+        # sees what the first applied
+        cur.execute("select pg_advisory_xact_lock(7340801)")
         cur.execute("create table if not exists public.schema_migrations (name text primary key, applied_at timestamptz default now())")
         cur.execute("select name from public.schema_migrations")
         done = {r[0] for r in cur.fetchall()}

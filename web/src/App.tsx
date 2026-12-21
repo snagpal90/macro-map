@@ -12,6 +12,8 @@ import Projections from "./Projections";
 import Screen from "./Screen";
 import HowItWorks from "./HowItWorks";
 import Sites from "./Sites";
+import Deals from "./Deals";
+import type { Deal } from "./types";
 import StartHere, { START_VIEWS, type StartView } from "./StartHere";
 import Ask from "./Ask";
 import Login, { ChangePassword } from "./Login";
@@ -27,7 +29,7 @@ const boundaries = DEMO ? demoBoundaries : liveBoundaries;
 
 type GeoChoice = "auto" | Level;
 type Mode = "level" | "growth";
-type Tab = "map" | "sites" | "screen" | "rankings" | "distress" | "banks" | "projections" | "reits" | "ideas" | "data" | "how";
+type Tab = "map" | "sites" | "deals" | "screen" | "rankings" | "distress" | "banks" | "projections" | "reits" | "ideas" | "data" | "how";
 
 const START_IDS: Record<string, string> = Object.fromEntries(START_VIEWS.map((v) => [v.id, v.metric]));
 
@@ -88,6 +90,10 @@ function Main({ email }: { email: string | null }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [menu, setMenu] = useState(false);
+  // Sites and Deals are private to the app's owner (mm_whoami); others never see the tabs
+  const [owner, setOwner] = useState(false);
+  useEffect(() => { api.whoami().then((w) => setOwner(w.owner)).catch(() => setOwner(false)); }, []);
+  const [dealDraft, setDealDraft] = useState<Partial<Deal> | null>(null);
   const [themeId, setThemeId] = useState(() => localStorage.getItem("overlay.theme.v2") ?? DEFAULT_THEME);
   useEffect(() => localStorage.setItem("overlay.theme.v2", themeId), [themeId]);
   const [view, setView] = useState<{ threeD: boolean; dark: boolean; smooth: boolean; grid: boolean; freight: boolean; flows: boolean; towers: boolean; reits: boolean }>(() => {
@@ -447,9 +453,10 @@ function Main({ email }: { email: string | null }) {
           <header className="bar brandbar">
             <div className="brand"><img src="/icon.svg" alt="" width={26} height={26} /><span>Overlay</span>{api.demo && <span className="tag held">Demo</span>}</div>
             <nav className="tabs">
-              {(["map", "sites", "screen", "rankings", "distress", "banks", "projections", "reits", "ideas", "data", "how"] as Tab[]).map((t) => (
+              {(["map", "sites", "deals", "screen", "rankings", "distress", "banks", "projections", "reits", "ideas", "data", "how"] as Tab[])
+                .filter((t) => owner || (t !== "sites" && t !== "deals")).map((t) => (
                 <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-                  {t === "map" ? "Map" : t === "sites" ? "Sites" : t === "screen" ? "Screen" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "banks" ? "Banks" : t === "projections" ? "Projections" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? "Data" : "How it works"}
+                  {t === "map" ? "Map" : t === "sites" ? "Sites" : t === "deals" ? "Deals" : t === "screen" ? "Screen" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "banks" ? "Banks" : t === "projections" ? "Projections" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? "Data" : "How it works"}
                 </button>
               ))}
             </nav>
@@ -473,7 +480,7 @@ function Main({ email }: { email: string | null }) {
               <button className="avatar" onClick={() => setMenu((x) => !x)} aria-label="Account">{(email ?? "?").slice(0, 1).toUpperCase()}</button>
               {menu && (
                 <div className="menu">
-                  {email && <div className="muted small pad">{email}</div>}
+                  {email && <div className="muted small pad">{email}{owner && <span className="tag owner-tag">Owner</span>}</div>}
                   <div className="menu-label">Map colors</div>
                   <div className="themes">
                     {THEMES.map((t) => (
@@ -492,7 +499,7 @@ function Main({ email }: { email: string | null }) {
           </div>
         </div>
 
-        <section className={"bar layercard" + (tab === "sites" || tab === "screen" || tab === "ideas" || tab === "data" || tab === "distress" || tab === "banks" || tab === "projections" || tab === "reits" || tab === "how" ? " hidden" : "")}>
+        <section className={"bar layercard" + (tab === "sites" || tab === "deals" || tab === "screen" || tab === "ideas" || tab === "data" || tab === "distress" || tab === "banks" || tab === "projections" || tab === "reits" || tab === "how" ? " hidden" : "")}>
           <div className="layer-head">
             {metric && <div className="eyebrow layer-eyebrow">{groupOf(metric)}{isOverlayCalc(metric.metric_id) && <span className="excl" title={CALC_TIP}>Overlay Calc</span>}</div>}
             <div className="title-select-wrap">
@@ -703,7 +710,10 @@ function Main({ email }: { email: string | null }) {
         {tab === "banks" && <Banks api={api} />}
         {tab === "projections" && <Projections api={api} />}
         {tab === "reits" && <Reits api={api} onShowOnMap={(t) => { setReitFilter(t); setView((v) => ({ ...v, reits: true })); setTab("map"); }} />}
-        {tab === "sites" && <Sites api={api} at={siteAt} onAt={setSiteAt} />}
+        {tab === "sites" && owner && <Sites api={api} at={siteAt} onAt={setSiteAt} onSaveDeal={(d) => { setDealDraft(d); setTab("deals"); }} />}
+        {tab === "deals" && owner && <Deals api={api} draft={dealDraft} onDraftUsed={() => setDealDraft(null)}
+          onOpenSite={(lat, lon, label, tract) => { setSiteAt({ lat, lon, label, tract }); setTab("sites"); }} />}
+        {(tab === "sites" || tab === "deals") && !owner && <div className="muted pad">This part of Overlay is private.</div>}
         {tab === "ideas" && <Ideas api={api} />}
         {tab === "how" && <HowItWorks api={api} />}
         {tab === "data" && <Directory api={api} onShow={(id) => { setMetricId(id); setTab("map"); }} />}

@@ -68,3 +68,15 @@ Never commit keys to the code.
 - Values are append-only. A new release adds rows only where a value is new or revised.
 - A release that fails validation is recorded as `held` and does not reach the map.
 - Geography ids look like `county:36061`, `cbsa:35620`, `state:36`, `tract:36061000100`.
+
+## Deals tab (owner only)
+
+A private log of every deal screened: stage, decision, reviewed-on date, the underwriting numbers and the files
+(model, memo, OM). Only the owner sees Sites and Deals (`core.app_owner`, seeded with the oldest Supabase account;
+`core.is_owner()` checks the request's user). Files live in R2 under `deals/<deal_id>/` and download through
+`web/functions/api/deal-file.ts` after the same check.
+
+A finished underwriting arrives as a packet: `deal.json` (fields in `pipeline/deals.py`) plus its files. Submit it in
+the app ("Submit packet"), or from a cloud session with `python -m pipeline submit-deal deal.json --file model.xlsx`,
+which seals it for `deals/inbox/` (see `deals/README.md`); the Deals inbox workflow loads it. Every change keeps the
+previous row in `core.deal_version`.
