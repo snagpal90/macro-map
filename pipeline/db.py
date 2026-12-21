@@ -109,6 +109,27 @@ def latest_values(conn, metric_ids: list[str], periods: list) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["metric_id", "geo_id", "period", "value"])
 
 
+def place_counts(conn, metric_ids: list[str]) -> dict:
+    """{metric_id: {level: number of places}} in each metric's latest loaded period, per level."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """with x as (
+                   select m.metric_id, g.level, o.period, count(distinct o.geo_key) as n
+                   from core.observation o
+                   join core.release r using (release_id)
+                   join core.metric m on m.metric_key = o.metric_key
+                   join core.geography g on g.geo_key = o.geo_key
+                   where r.status = 'loaded' and m.metric_id = any(%s) and o.value is not null
+                   group by 1, 2, 3)
+               select distinct on (metric_id, level) metric_id, level, n from x order by metric_id, level, period desc""",
+            (metric_ids,),
+        )
+        out: dict = {}
+        for mid, level, n in cur.fetchall():
+            out.setdefault(mid, {})[level] = int(n)
+    return out
+
+
 def upsert_geographies(conn, geos: pd.DataFrame) -> None:
     if geos.empty:
         return
