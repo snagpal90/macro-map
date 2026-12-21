@@ -166,6 +166,31 @@ export interface Api {
   peerDist(level: Level, years: number): Promise<PeerDist>;
   geocode(q: string): Promise<GeoMatch[]>;
   site(lat: number, lon: number, tract: string | null): Promise<Site>;
+  whoami(): Promise<{ owner: boolean }>;
+  deals(): Promise<Deal[]>;
+  deal(id: number): Promise<Deal | null>;
+  saveDeal(d: Partial<Deal>): Promise<Deal>;
+  deleteDeal(id: number): Promise<string[]>;
+  dealFile(op: "get", d: { key: string }): Promise<Blob>;
+  dealFile(op: "put", d: { deal: number; file: File }): Promise<DealFile[]>;
+  dealFile(op: "delete", d: { deal: number; key: string }): Promise<DealFile[]>;
+}
+
+export const DEAL_STATUS = ["screening", "underwritten", "pursue", "offer", "under contract", "closed", "pass", "dead"] as const;
+export type DealStatus = (typeof DEAL_STATUS)[number];
+export const DEAL_DECISION = ["pursue", "watch", "pass"] as const;
+export interface DealFile { name: string; key: string; size: number; added: string }
+/** One screened deal. Field names match the deal.json packet (pipeline/deals.py). Rates are fractions. */
+export interface Deal {
+  deal_id: number; slug: string | null; name: string; address: string | null; city: string | null; state: string | null;
+  lat: number | null; lon: number | null; tract: string | null; asset_type: string; subtype: string | null; status: DealStatus;
+  asking_price: number | null; our_price: number | null; size: number | null; size_unit: string | null; year_built: number | null;
+  occupancy: number | null; noi_inplace: number | null; our_noi: number | null; broker_cap: number | null; our_cap: number | null;
+  exit_cap: number | null; levered_irr: number | null; unlevered_irr: number | null; equity_multiple: number | null;
+  dscr_year1: number | null; walt_years: number | null; anchors: string | null; broker: string | null; received: string | null;
+  reviewed_on: string | null; decision: string | null; decision_reason: string | null; memo_url: string | null;
+  model_url: string | null; notes: string | null; data?: Record<string, unknown>; files: DealFile[];
+  created_at: string; updated_at: string; updated_by: string | null; versions?: number;
 }
 
 export interface ReitSummary { ticker: string; name: string; sector: string; filed: string; properties: number; located: number }

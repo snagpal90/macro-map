@@ -1,6 +1,7 @@
 """Sites tab: LODES jobs loader, Overture place categories, and the mm_site database call."""
 import gzip
 import io
+import json
 from datetime import date
 
 import pandas as pd
@@ -184,7 +185,19 @@ def offset(lat, lon, north_mi=0.0, east_mi=0.0):
     return lat + north_mi * MI / 111_320, lon + east_mi * MI / (111_320 * math.cos(math.radians(lat)))
 
 
+OWNER = "00000000-0000-0000-0000-00000000000a"
+
+
+def as_user(conn, sub, owner=False):
+    with conn.cursor() as cur:
+        if owner:
+            cur.execute("insert into core.app_owner (user_id) values (%s) on conflict do nothing", (sub,))
+        cur.execute("select set_config('request.jwt.claims', %s, false)", (json.dumps({"sub": sub, "email": "me@x"}),))
+    conn.commit()
+
+
 def test_mm_site(conn):
+    as_user(conn, OWNER, owner=True)
     lat0, lon0 = 33.92, -84.34
     tracts = {"13089000001": 1.0, "13089000002": 4.0, "13089000003": 8.0, "13089000004": 12.0}   # miles east
     with conn.cursor() as cur:

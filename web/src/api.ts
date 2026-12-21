@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Api, Boundaries, GeoMatch } from "./types";
+import type { Api, Boundaries, DealFile, GeoMatch } from "./types";
 
 export const DEMO = import.meta.env.VITE_DEMO === "1";
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -61,7 +61,30 @@ export const liveApi: Api = {
   geocode: (q) => cached(`geocode|${q.toLowerCase()}`, () => geocode(q)),
   site: (lat, lon, tract) => cached(`site|${lat.toFixed(5)}|${lon.toFixed(5)}|${tract ?? ""}`,
     () => rpc("mm_site", { p_lat: lat, p_lon: lon, p_tract: tract })),
+  whoami: () => cached("whoami", () => rpc("mm_whoami")),
+  deals: () => rpc("mm_deals"),
+  deal: (id) => rpc("mm_deal", { p_id: id }),
+  saveDeal: (d) => rpc("mm_deal_save", { p: d }),
+  deleteDeal: (id) => rpc("mm_deal_delete", { p_id: id }),
+  dealFile: dealFile as Api["dealFile"],
 };
+
+/** Deal files go through the app's own server function (functions/api/deal-file.ts), owner only */
+async function dealFile(op: "get" | "put" | "delete", d: { key?: string; deal?: number; file?: File }): Promise<Blob | DealFile[]> {
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token;
+  const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
+  let r: Response;
+  if (op === "get") r = await fetch(`/api/deal-file?key=${encodeURIComponent(d.key!)}`, { headers });
+  else if (op === "put") {
+    r = await fetch(`/api/deal-file?deal=${d.deal}&name=${encodeURIComponent(d.file!.name)}`,
+      { method: "POST", body: d.file, headers: { ...headers, "content-type": d.file!.type || "application/octet-stream" } });
+  } else r = await fetch(`/api/deal-file?deal=${d.deal}&key=${encodeURIComponent(d.key!)}`, { method: "DELETE", headers });
+  if (!r.ok) {
+    const e = (await r.json().catch(() => ({}))) as { error?: string };
+    throw new Error(e.error ?? `File request failed (${r.status})`);
+  }
+  return op === "get" ? r.blob() : ((await r.json()) as { files: DealFile[] }).files;
+}
 
 /** Address lookup through the app's own server function (functions/api/geocode.ts) */
 async function geocode(q: string): Promise<GeoMatch[]> {

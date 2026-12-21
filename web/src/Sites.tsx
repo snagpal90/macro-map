@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import { fmtPeriod, fmtValue, ordinal } from "./format";
 import { pctOf, primaryStat } from "./scorecard";
-import type { Api, CmbsLoanList, GeoMatch, Metric, PeerDist, Place, PoiNear, Site } from "./types";
+import type { Deal, Api, CmbsLoanList, GeoMatch, Metric, PeerDist, Place, PoiNear, Site } from "./types";
 
 const RINGS = [3, 5, 10] as const;
 const LIGHT = (import.meta.env.VITE_BASEMAP as string | undefined) ?? "https://tiles.openfreemap.org/styles/positron";
@@ -79,9 +79,11 @@ interface Props {
   /** where to start (from the page link): "lat,lon" plus the label and tract the geocoder gave */
   at: { lat: number; lon: number; label: string; tract: string | null } | null;
   onAt: (at: { lat: number; lon: number; label: string; tract: string | null } | null) => void;
+  /** start a deal record for this address (Deals tab) */
+  onSaveDeal?: (d: Partial<Deal>) => void;
 }
 
-export default function Sites({ api, at, onAt }: Props) {
+export default function Sites({ api, at, onAt, onSaveDeal }: Props) {
   const [q, setQ] = useState(at?.label ?? "");
   const [matches, setMatches] = useState<GeoMatch[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -133,6 +135,14 @@ export default function Sites({ api, at, onAt }: Props) {
         <input className="input" placeholder="Street address, city, state (or lat, lon)" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={!at} />
         <button className="btn primary" disabled={busy}>{busy ? "Looking up…" : "Get market sheet"}</button>
         {data && <button type="button" className="btn" onClick={() => window.print()}>Print or save PDF</button>}
+        {data && onSaveDeal && at && (
+          <button type="button" className="btn" onClick={() => {
+            const parts = at.label.split(",").map((x) => x.trim());
+            const st = parts.find((x) => /^[A-Z]{2}( \d{5})?$/.test(x))?.slice(0, 2) ?? null;
+            onSaveDeal({ name: parts[0] || at.label, address: at.label, city: parts.length > 2 ? parts[1] : null, state: st,
+              lat: data.site.lat, lon: data.site.lon, tract: data.site.tract?.split(":")[1] ?? at.tract, status: "screening" });
+          }}>Save as deal</button>
+        )}
         {matches && (
           <ul className="hits sites-hits">
             {matches.map((m, i) => <li key={i}><button type="button" onClick={() => pick(m)}><span>{m.label}</span><span className="muted small">{m.source === "census" ? "Census" : "OpenStreetMap"}</span></button></li>)}

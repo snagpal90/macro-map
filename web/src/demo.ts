@@ -1,5 +1,5 @@
 // Made-up data for trying the app without a database. Every number here is synthetic.
-import type { Api, Boundaries, CmbsLoan, Frame, Idea, Level, Metric, PeerStat, Place, PoiCount, PoiNear, Site } from "./types";
+import type { Deal, Api, Boundaries, CmbsLoan, Frame, Idea, Level, Metric, PeerStat, Place, PoiCount, PoiNear, Site } from "./types";
 
 const years = Array.from({ length: 16 }, (_, i) => `${2010 + i}-07-01`);
 const levelsOf = (lv: Level[]) => Object.fromEntries(lv.map((l) => [l, years])) as Metric["levels"];
@@ -55,6 +55,27 @@ async function codes(level: Level) {
 }
 
 const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 60));
+
+function blankDeal(): Deal {
+  const n = null;
+  return { deal_id: 0, slug: n, name: "", address: n, city: n, state: n, lat: n, lon: n, tract: n, asset_type: "retail", subtype: n,
+    status: "screening", asking_price: n, our_price: n, size: n, size_unit: "sf", year_built: n, occupancy: n, noi_inplace: n,
+    our_noi: n, broker_cap: n, our_cap: n, exit_cap: n, levered_irr: n, unlevered_irr: n, equity_multiple: n, dscr_year1: n,
+    walt_years: n, anchors: n, broker: n, received: n, reviewed_on: n, decision: n, decision_reason: n, memo_url: n, model_url: n,
+    notes: n, data: {}, files: [], created_at: "2026-12-21T20:00:00Z", updated_at: "2026-12-21T20:00:00Z", updated_by: "demo" };
+}
+const demoDeals: Deal[] = [
+  { ...blankDeal(), deal_id: 2, slug: "demo-garden-apartments", name: "Demo Garden Apartments", city: "Chesapeake", state: "VA",
+    asset_type: "multifamily", subtype: "garden", status: "pass", asking_price: 18500000, size: 120, size_unit: "units",
+    occupancy: 0.94, broker_cap: 0.055, our_cap: 0.051, levered_irr: 0.083, reviewed_on: "2026-12-10", decision: "pass",
+    decision_reason: "Negative leverage at ask", updated_at: "2026-12-10T15:00:00Z" },
+  { ...blankDeal(), deal_id: 1, slug: "demo-neighborhood-center", name: "Demo Neighborhood Center", address: "100 Demo Pkwy, Virginia Beach, VA 23453",
+    city: "Virginia Beach", state: "VA", lat: 33.9235, lon: -84.3411, subtype: "grocery-anchored", status: "underwritten",
+    asking_price: 5750000, size: 50838, occupancy: 1, noi_inplace: 486144, our_noi: 471898, broker_cap: 0.0845, our_cap: 0.0821,
+    exit_cap: 0.0895, levered_irr: 0.12, unlevered_irr: 0.094, equity_multiple: 2.77, dscr_year1: 1.55, walt_years: 2.8,
+    anchors: "Demo grocer (34k SF, 2029)", files: [{ name: "Demo_UW.xlsx", key: "deals/1/demo-Demo_UW.xlsx", size: 41112, added: "2026-12-21T20:15:00Z" }],
+    updated_at: "2026-12-21T20:15:00Z", versions: 1 },
+];
 
 export const demoApi: Api = {
   demo: true,
@@ -257,6 +278,24 @@ export const demoApi: Api = {
   },
   geocode: (q) => delay([{ label: `Demo match for "${q}"`, lat: 33.9235, lon: -84.3411, tract: null, source: "census" as const }]),
   site: (lat, lon) => delay(demoSite(lat, lon)),
+  whoami: () => delay({ owner: true }),
+  deals: () => delay(demoDeals.map(({ data: _d, ...r }) => ({ ...r, files: [...r.files] }))),
+  deal: (id) => delay(demoDeals.find((d) => d.deal_id === id) ?? null),
+  saveDeal: (p) => {
+    const i = demoDeals.findIndex((d) => d.deal_id === p.deal_id || (p.slug && d.slug === p.slug));
+    const base = i >= 0 ? demoDeals[i] : { ...blankDeal(), deal_id: demoDeals.length + 1, created_at: new Date().toISOString() };
+    const d = { ...base, ...p, deal_id: base.deal_id, updated_at: new Date().toISOString() } as Deal;
+    if (i >= 0) demoDeals[i] = d; else demoDeals.unshift(d);
+    return delay(d);
+  },
+  deleteDeal: (id) => { const i = demoDeals.findIndex((d) => d.deal_id === id); const k = i >= 0 ? demoDeals[i].files.map((f) => f.key) : []; if (i >= 0) demoDeals.splice(i, 1); return delay(k); },
+  dealFile: ((op: string, d: { deal?: number; key?: string; file?: File }) => {
+    if (op === "get") return delay(new Blob(["demo file"]));
+    const deal = demoDeals.find((x) => x.deal_id === d.deal)!;
+    if (op === "put") deal.files = [...deal.files, { name: d.file!.name, key: `deals/${deal.deal_id}/demo-${d.file!.name}`, size: d.file!.size, added: new Date().toISOString() }];
+    else deal.files = deal.files.filter((f) => f.key !== d.key);
+    return delay(deal.files);
+  }) as Api["dealFile"],
   cmbsLoans: (f) => {
     const horizon = (m: number) => { const d = new Date(); d.setMonth(d.getMonth() + m); return d.toISOString().slice(0, 10); };
     const geoOk = (l: CmbsLoan) => !f.geo || f.geo === "nation:US" || l.geo_id === f.geo
