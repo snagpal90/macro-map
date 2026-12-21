@@ -82,6 +82,8 @@ def run(conn) -> dict:
     out.update(compute(conn, reg))
     from . import scorecard
     out["_scorecard"] = scorecard.run(conn, changed)
+    from . import market_cycle
+    out["_market_cycle"] = market_cycle.run(conn)
     with conn.cursor() as cur:
         cur.execute("select core.refresh_coverage()")
         out["_coverage_layers_refreshed"] = cur.fetchone()[0]

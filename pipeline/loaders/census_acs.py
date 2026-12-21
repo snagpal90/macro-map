@@ -33,6 +33,7 @@ CHUNK = 45   # the API takes at most 50 variables per call
 VARS = {
     "acs_median_hh_income": "B19013_001", "acs_median_gross_rent": "B25064_001", "acs_median_home_value": "B25077_001",
     "acs_pop": "B01003_001", "acs_median_age": "B01002_001", "acs_avg_hh_size": "B25010_001",
+    "acs_housing_units": "B25001_001",
 }
 SEX = r"(Male|Female)"
 # metric -> (table, numerator label pattern, how many variables it must match). Denominator is the table's "Total",
