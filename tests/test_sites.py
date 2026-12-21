@@ -10,7 +10,7 @@ import pytest
 from pipeline import db, registry
 from pipeline.loaders.base import RawFile
 from pipeline.loaders.lodes import LodesLoader, tract_totals
-from pipeline.loaders.overture_places import (MIN_ROWS, OverturePlacesLoader, Place, categorise, classify,
+from pipeline.loaders.overture_places import (MIN_ROWS, OverturePlacesLoader, Place, airports, categorise, classify,
                                               in_us_box)
 
 
@@ -58,14 +58,24 @@ def P(name, tax=None, basic=None, brand=None, conf=0.9):
     (P("Piedmont Hospital", "hospital"), ("hospital", None)),
     (P("Ashford Animal Hospital", "hospital"), None),
     (P("Montgomery Elementary School", "elementary_school"), ("school", "elementary")),
-    (P("Hartsfield-Jackson Atlanta International Airport", "airport"), ("airport", None)),
-    (P("Bob's Airstrip", "airport"), None),
+    (P("Hartsfield-Jackson Atlanta International Airport", "airport"), None),   # airports come from OurAirports
     (P("Dunwoody", "light_rail_and_subway_station", basic="public_transit_facility_or_service"), ("rail", None)),
     (P("Blackburn Park", "park", conf=0.3), None),                 # low confidence
     (P("", "park"), None),
 ])
 def test_classify(place, expected):
     assert classify(place) == expected
+
+
+def test_airports():
+    csv = ('"id","ident","type","name","latitude_deg","longitude_deg","iso_country","scheduled_service","iata_code"\n'
+           '1,"KLGA","large_airport","LaGuardia Airport",40.77,-73.87,"US","yes","LGA"\n'
+           '2,"KPDK","medium_airport","DeKalb Peachtree Airport",33.87,-84.30,"US","yes","PDK"\n'
+           '3,"00A","heliport","Total RF Heliport",40.07,-74.93,"US","no",""\n'
+           '4,"CYYZ","large_airport","Toronto Pearson",43.68,-79.63,"CA","yes","YYZ"\n')
+    a = airports(csv.encode())
+    assert list(a["name"]) == ["LaGuardia Airport (LGA)", "DeKalb Peachtree Airport (PDK)"]
+    assert list(a["flag"]) == ["large", "medium"]
 
 
 def test_us_box():

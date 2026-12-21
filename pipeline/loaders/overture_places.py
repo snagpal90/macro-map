@@ -4,7 +4,7 @@ Overture publishes every place on earth as GeoParquet files on a public S3 bucke
 each file is split into row groups with a bounding box, so row groups that don't touch the US are skipped
 without being downloaded, and only eight small columns are read from the rest (a few hundred MB per release).
 
-Each place is sorted into one of the categories below, or dropped. The deal sheet counts each category within
+Each place is sorted into one of the categories below, or dropped. Airports come from OurAirports (see AIRPORTS). The deal sheet counts each category within
 3, 5 and 10 miles of an address and lists the nearest few by name. Closed places and low-confidence matches are
 dropped. Restaurants and coffee shops are only counted, so their names aren't stored.
 
@@ -41,8 +41,9 @@ BIGBOX = [("Target", re.compile(r"^target( store)?$", re.I)),
           ("Home Depot", re.compile(r"^(the )?home depot$", re.I)),
           ("Lowe's", re.compile(r"^lowe'?s( home improvement)?$", re.I)),
           ("Best Buy", re.compile(r"^best buy$", re.I))]
-AIRPORT = re.compile(r"international|laguardia|love field|national airport|hobby airport|john wayne|burbank|"
-                     r"midway|long beach airport", re.I)
+# Overture's airport records are noisy (gates, shops and canoe clubs tagged as the airport), so airports come from
+# OurAirports instead: US airports with scheduled passenger service, large and medium (public domain).
+AIRPORTS = "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv"
 HOSPITAL = re.compile(r"hospital|medical center|medical centre|health system", re.I)
 COLLEGE = re.compile(r"universit|college|institute of technology|polytechnic", re.I)
 RAIL = {"train_station", "light_rail_and_subway_station", "metro_station"}
@@ -90,11 +91,19 @@ def classify(p: Place) -> tuple[str, str | None] | None:
         return "school", SCHOOLS[tax]
     if tax in RAIL:
         return "rail", None
-    if tax == "airport" and AIRPORT.search(name):
-        return "airport", None
     if tax == "park" and p.conf >= 0.6:
         return "park", None
     return None
+
+
+def airports(data: bytes) -> pd.DataFrame:
+    """OurAirports CSV -> US commercial airports, flag large/medium, name with its code: 'LaGuardia Airport (LGA)'."""
+    a = pd.read_csv(io.BytesIO(data), dtype=str, keep_default_na=False)
+    a = a[(a["iso_country"] == "US") & a["type"].isin(["large_airport", "medium_airport"]) & (a["scheduled_service"] == "yes")]
+    name = a["name"] + a["iata_code"].map(lambda c: f" ({c})" if c else "")
+    return pd.DataFrame({"cat": "airport", "flag": a["type"].str.replace("_airport", "", regex=False).values,
+                         "name": name.values, "conf": 1.0, "lon": pd.to_numeric(a["longitude_deg"]).round(6).values,
+                         "lat": pd.to_numeric(a["latitude_deg"]).round(6).values})
 
 
 def in_us_box(xmin: float, xmax: float, ymin: float, ymax: float) -> bool:
@@ -131,14 +140,12 @@ def categorise(t) -> pd.DataFrame:
 
 def dedupe(df: pd.DataFrame) -> pd.DataFrame:
     """Overture often lists one place several times from different sources. Keep the most confident record per
-    category and name within about 100 m (malls, colleges and hospitals: about 2 km, airports about 12 km, since
-    their records scatter across a campus)."""
+    category and name within about 100 m (malls, colleges and hospitals: about 2 km, since their records scatter
+    across a campus)."""
     if df.empty:
         return df
-    step = df["cat"].map({"airport": 0.12, "mall": 0.02, "college": 0.02, "hospital": 0.02}).fillna(0.001)
+    step = df["cat"].map({"mall": 0.02, "college": 0.02, "hospital": 0.02}).fillna(0.001)
     key = df["name"].fillna("").str.lower().str.replace(r"[^a-z0-9]", "", regex=True).str[:24]
-    if "airport" in set(df["cat"]):   # "Hilo International Airport (ITO)" and "Hilo Airport" are one airport
-        key = key.where(df["cat"] != "airport", "")
     cell = (df["lon"] / step).round().astype("int64").astype(str) + ":" + (df["lat"] / step).round().astype("int64").astype(str)
     df = df.assign(_k=df["cat"] + "|" + key + "|" + cell).sort_values("conf", ascending=False)
     keep = df["name"].isna() | ~df.duplicated("_k")          # unnamed places (restaurants, cafes) can't be told apart; keep all
@@ -206,6 +213,7 @@ class OverturePlacesLoader(Loader):
         with ThreadPoolExecutor(max_workers=8) as pool:
             frames = list(pool.map(self._read_file, keys))
         df = dedupe(pd.concat([f for f in frames if not f.empty], ignore_index=True))
+        df = pd.concat([df, airports(self.get(AIRPORTS).content)], ignore_index=True)
         buf = io.BytesIO()
         df.to_parquet(buf, index=False)
         return [RawFile(dataset=release, data=buf.getvalue(), ext="parquet",
