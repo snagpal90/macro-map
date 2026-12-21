@@ -27,13 +27,27 @@ Do any of Overlay's layers forecast a metro's rent growth over the next three ye
   25-44. Share aged 65+ is consistently positive. Gross rent yield carried no growth penalty.
 - ZORI leads CPI rent by about a year (correlation 0.86).
 
-## Proposed score
-Percentile rank of each input among the metros that year, weighted: rent growth 12 months +35%; 5+ unit permits
-over 3 years per 1,000 people -20%; for-sale listings vs a year ago -15%; income per person -15%; share aged 25-44
--15%. Backtest (2016-2023 starts): average IC 0.46 vs 0.35 for momentum; worst year +0.05 vs -0.35.
+## Score (a supply-risk filter, not a forecast)
+Percentile rank of each input among the metros that year, equal weights: rent growth 12 months +20%; 5+ unit
+permits over 3 years per 1,000 people -20%; for-sale listings vs a year ago -20%; income per person -20%; share
+aged 25-44 -20%.
+
+| Backtest (metros 250k+) | Score, equal weights | First proposal (fitted) | Momentum alone |
+|---|---|---|---|
+| Next 3 years, 2016-2023 starts (overlapping) | 0.43, worst +0.20 | 0.46, worst +0.05 | 0.35, worst -0.35 |
+| Next 12 months, 2016-2025 starts (separate) | 0.39, worst +0.13 | 0.45, worst +0.19 | 0.43, worst +0.01 |
+
+The first proposal (+35% momentum, -20% permits, -15% each for the rest) was fitted after seeing the results,
+so the app uses equal weights. On separate 1-year windows the score has no edge over momentum (better in 4 of 10
+years); what it buys is milder bad years, mostly by avoiding the 2021-22 supply wave.
+
+**Net absorption test (added Dec 2026, after the main study).** Proxy: households implied by 3-year population
+growth (people / 2.5) minus 3 years of permits, over the 2021 housing stock. Average IC +0.29 on 3-year targets
+(positive 7 of 8 years) vs -0.01 for population growth alone (worst -0.54): netting out supply fixes the post-2021
+sign flip. As a sixth input it lifts the score to 0.48 (3y) / 0.44 (1y), but it is not added: another post-hoc choice.
 
 ## Caveats
-- The inputs and weights were picked after seeing the results, so the backtest flatters the score.
+- The inputs were picked after seeing the results, so even the equal-weight backtest flatters the score.
 - Eight start years with overlapping 3-year windows: roughly three independent periods. One rate cycle.
 - ZORI measures asking rents on new leases, weighted to listed units, not in-place rents.
 - Rent growth is not return: no cap rates, pricing or liquidity.
