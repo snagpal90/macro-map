@@ -8,6 +8,7 @@ import Directory from "./Directory";
 import Distress, { type DistressView } from "./Distress";
 import Reits from "./Reits";
 import HowItWorks from "./HowItWorks";
+import Sites from "./Sites";
 import StartHere, { START_VIEWS, type StartView } from "./StartHere";
 import Ask from "./Ask";
 import Login, { ChangePassword } from "./Login";
@@ -23,7 +24,7 @@ const boundaries = DEMO ? demoBoundaries : liveBoundaries;
 
 type GeoChoice = "auto" | Level;
 type Mode = "level" | "growth";
-type Tab = "map" | "rankings" | "distress" | "reits" | "ideas" | "data" | "how";
+type Tab = "map" | "sites" | "rankings" | "distress" | "reits" | "ideas" | "data" | "how";
 
 const START_IDS: Record<string, string> = Object.fromEntries(START_VIEWS.map((v) => [v.id, v.metric]));
 
@@ -69,6 +70,11 @@ function Main({ email }: { email: string | null }) {
   const [period, setPeriod] = useState<string | null>(h0.p ?? null);
   const [selected, setSelected] = useState<string | null>(h0.sel ?? null);
   const [distressView, setDistressView] = useState<DistressView>(h0.dv === "cmbs" ? "cmbs" : "ch11");
+  // Sites tab: the address being looked at, kept in the link as at=lat,lon (+ addr label and geocoder tract)
+  const [siteAt, setSiteAt] = useState<{ lat: number; lon: number; label: string; tract: string | null } | null>(() => {
+    const m = (h0.at ?? "").match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/);
+    return m ? { lat: Number(m[1]), lon: Number(m[2]), label: h0.addr ?? `${m[1]}, ${m[2]}`, tract: h0.tr ?? null } : null;
+  });
   const [place, setPlace] = useState<Place | null>(null);
   const [placeLoading, setPlaceLoading] = useState(false);
   const [hover, setHover] = useState<HoverInfo | null>(null);
@@ -200,8 +206,13 @@ function Main({ email }: { email: string | null }) {
     if (period) p.set("p", period);
     if (selected) p.set("sel", selected);
     if (tab === "distress" && distressView === "cmbs") p.set("dv", "cmbs");
+    if (tab === "sites" && siteAt) {
+      p.set("at", `${siteAt.lat},${siteAt.lon}`);
+      p.set("addr", siteAt.label);
+      if (siteAt.tract) p.set("tr", siteAt.tract);
+    }
     history.replaceState(null, "", "#" + p.toString());
-  }, [metric, metricId, mode, geo, tab, years, win, period, selected, distressView]);
+  }, [metric, metricId, mode, geo, tab, years, win, period, selected, distressView, siteAt]);
 
   // Colors
   const rowByCode = useMemo(() => new Map((rows ?? []).map((r) => [r.code, r])), [rows]);
@@ -433,9 +444,9 @@ function Main({ email }: { email: string | null }) {
           <header className="bar brandbar">
             <div className="brand"><img src="/icon.svg" alt="" width={26} height={26} /><span>Overlay</span>{api.demo && <span className="tag held">Demo</span>}</div>
             <nav className="tabs">
-              {(["map", "rankings", "distress", "reits", "ideas", "data", "how"] as Tab[]).map((t) => (
+              {(["map", "sites", "rankings", "distress", "reits", "ideas", "data", "how"] as Tab[]).map((t) => (
                 <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-                  {t === "map" ? "Map" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? "Data" : "How it works"}
+                  {t === "map" ? "Map" : t === "sites" ? "Sites" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? "Data" : "How it works"}
                 </button>
               ))}
             </nav>
@@ -478,7 +489,7 @@ function Main({ email }: { email: string | null }) {
           </div>
         </div>
 
-        <section className={"bar layercard" + (tab === "ideas" || tab === "data" || tab === "distress" || tab === "reits" || tab === "how" ? " hidden" : "")}>
+        <section className={"bar layercard" + (tab === "sites" || tab === "ideas" || tab === "data" || tab === "distress" || tab === "reits" || tab === "how" ? " hidden" : "")}>
           <div className="layer-head">
             {metric && <div className="eyebrow layer-eyebrow">{groupOf(metric)}{isOverlayCalc(metric.metric_id) && <span className="excl" title={CALC_TIP}>Overlay Calc</span>}</div>}
             <div className="title-select-wrap">
@@ -686,6 +697,7 @@ function Main({ email }: { email: string | null }) {
         {tab === "distress" && <Distress api={api} onShowLayer={(id) => { setMetricId(id); setTab("map"); }}
           view={distressView} onView={setDistressView} place={place ? { geo_id: place.geo_id, name: place.name } : null} onPlace={setSelected} />}
         {tab === "reits" && <Reits api={api} onShowOnMap={(t) => { setReitFilter(t); setView((v) => ({ ...v, reits: true })); setTab("map"); }} />}
+        {tab === "sites" && <Sites api={api} at={siteAt} onAt={setSiteAt} />}
         {tab === "ideas" && <Ideas api={api} />}
         {tab === "how" && <HowItWorks api={api} />}
         {tab === "data" && <Directory api={api} onShow={(id) => { setMetricId(id); setTab("map"); }} />}
