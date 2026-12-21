@@ -36,10 +36,23 @@ SEGMENTS = {
 STEMS = ["REMULT", "RENROT", "RECONS"]
 LOAN_FIELDS = [f"{p}{s}" for s in STEMS for p in ("LN", "P3", "P9", "NA", "NT")]
 FIELDS = ["CERT", "REPDTE", "NAME", "CITY", "STALP", "ASSET", "LNLSGR", "EQ", "RBCT1J", "RBC1AAJ", "RBCRWAJ",
-          "LNATRES", "NCLNLS", "ROA", *LOAN_FIELDS]
+          "LNATRES", "NCLNLS", "ROA", "LIAB", "BRO", "OTHBFHLB", "SCAA", "SCAF", "SCHA", "SCHF", *LOAN_FIELDS]
 TREND_FIELDS = ["CERT", "NAME", *[f"{p}{s}" for s in STEMS for p in ("LN", "P3", "P9", "NA")]]
 INST_FIELDS = ["CERT", "NAME", "CITY", "STALP", "NAMEHCR", "WEBADDR", "REGAGNT", "CBSA", "ACTIVE"]
 REFRESH_DAYS = 7     # re-pull status between quarters this often
+TREND_QUARTERS = 9   # quarters on the Banks tab's trend chart
+GROWTH_Q = 12        # CRE growth is measured over 12 quarters (the regulators' 36 months)
+
+# Forward-looking warnings: things that tend to come before CRE losses rather than after. Bank-level, not per
+# loan type. The first two are the regulators' 2006 CRE concentration guidance; the rest are Overlay thresholds,
+# set so each flags a few hundred banks or fewer (Q3-26: 98, 265, ~490, ~180, ~250).
+WARN = {
+    "cre_conc": "All CRE at 3x+ capital and up 50%+ in 3 years",
+    "cons_conc": "Construction loans at 1x+ capital",
+    "unreal": "Unrealized securities losses 35%+ of Tier 1 capital",
+    "wholesale": "FHLB advances plus brokered deposits 25%+ of liabilities",
+    "pd_rising": "CRE 30-89 day past dues up 1pp+ in a quarter, to 1%+",
+}
 
 
 def quarter_ends(latest: str, n: int) -> list[str]:
@@ -94,6 +107,11 @@ def score_segment(fin: dict[str, pd.DataFrame], seg: str, cap: pd.Series, loans:
     o["nc_rate"] = (cur.p9 + cur.na) / nz(cur.bal)
     o["nc_rate_yr"] = rate(q_yr)
     o["nc_chg_q"] = o.nc_rate - rate(q_prev)
+    if q_prev in fin:
+        sp = seg_sums(fin[q_prev], seg)
+        o["pd_chg_q"] = o.pd_rate - (sp.p3 / nz(sp.bal)).reindex(cur.index)
+    else:
+        o["pd_chg_q"] = np.nan
     o["nc_chg_yoy"] = o.nc_rate - o.nc_rate_yr
     o["nco_rate"] = (cur.nt * 12 / month) / nz(cur.bal)          # year-to-date, annualized
     o["bal_chg_yoy"] = (cur.bal / nz(seg_sums(fin[q_yr], seg).bal.reindex(cur.index)) - 1) if q_yr in fin else np.nan
@@ -114,6 +132,33 @@ def score_segment(fin: dict[str, pd.DataFrame], seg: str, cap: pd.Series, loans:
                    (ncr.ge(0.01) | pdr.ge(0.02)) & c.ge(cfg["conc_hi"]), c.ge(cfg["conc_vhi"])], [1, 2, 3, 4], 5)
     o["tier"] = np.where(elig, t, 0)
     return o
+
+
+def forward(fin: dict[str, pd.DataFrame], cur: pd.DataFrame, cap: pd.Series, segs: dict[str, pd.DataFrame]) -> dict:
+    """Bank-level early-warning measures and the list of WARN keys each bank trips. cur is the latest quarter by CERT."""
+    q_old = quarter_ends(max(fin), GROWTH_Q + 1)[GROWTH_Q]
+    all_now = segs["all"].bal / 1e3
+    if q_old in fin:
+        old = seg_sums(fin[q_old], "all").bal.reindex(cur.index)
+        growth = all_now / nz(old) - 1
+    else:
+        growth = pd.Series(np.nan, index=cur.index)
+    col = lambda c: cur[c] if c in cur else pd.Series(0.0, index=cur.index)
+    unreal = (col("SCAA") - col("SCAF")) + (col("SCHA") - col("SCHF"))
+    unreal_t1 = unreal / nz(cur.RBCT1J)
+    wholesale = (col("BRO") + col("OTHBFHLB")) / nz(col("LIAB"))
+    a, c = segs["all"], segs["cons"]
+    book = a.bal >= 10e6
+    flags = {
+        "cre_conc": (a.pct_cap >= 3) & (growth >= 0.5),
+        "cons_conc": (c.pct_cap >= 1) & (c.bal >= 1e6),
+        "unreal": unreal_t1 >= 0.35,
+        "wholesale": wholesale >= 0.25,
+        "pd_rising": book & (a.pd_rate >= 0.01) & (a.pd_chg_q >= 0.01),
+    }
+    warn = [[k for k, f in flags.items() if bool(f.get(i, False))] for i in cur.index]
+    return {"cre_growth_3y": growth, "unreal_loss": unreal * 1e3, "unreal_pct_t1": unreal_t1,
+            "wholesale_pct": wholesale, "warn": warn}
 
 
 def score(fin: dict[str, pd.DataFrame], inst: pd.DataFrame, failures: pd.DataFrame, notes: dict) -> pd.DataFrame:
@@ -141,6 +186,8 @@ def score(fin: dict[str, pd.DataFrame], inst: pd.DataFrame, failures: pd.DataFra
     o["roa"] = cur.ROA / 100
 
     segs = {k: score_segment(fin, k, cap, cur.LNLSGR, lev) for k in SEGMENTS}
+    for k, v in forward(fin, cur, cap, segs).items():
+        o[k] = v
     o["nyc"] = o.metro.str.startswith("New York-Newark") & (segs["mf"].pct_loans >= 0.15) & (segs["mf"].bal >= 50e6)
     o["seg"] = [{k: {c: (None if pd.isna(v) else (int(v) if c == "tier" else float(v))) for c, v in segs[k].loc[i].items()}
                  for k in SEGMENTS} for i in o.index]
@@ -185,7 +232,7 @@ def clean(v):
         return bool(v)
     if isinstance(v, np.integer):
         return int(v)
-    if isinstance(v, dict):
+    if isinstance(v, (dict, list)):
         return json.dumps(v)
     return v
 
@@ -205,13 +252,16 @@ class FdicBanksLoader(Loader):
             with self.ctx.conn.cursor() as cur:
                 cur.execute("select to_regclass('core.bank') is not null")
                 if cur.fetchone()[0]:
-                    cur.execute("select max(repdte), max(updated_at) > now() - make_interval(days => %s) from core.bank", (REFRESH_DAYS,))
+                    cur.execute("select max(repdte), max(updated_at) > now() - make_interval(days => %s) and bool_and(warn is not null) "
+                                "from core.bank", (REFRESH_DAYS,))
                     have, fresh = cur.fetchone()
                     if have and have.strftime("%Y%m%d") == latest and fresh:
                         return []
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-            for i, q in enumerate(quarter_ends(latest, 9)):
+            for i, q in enumerate(quarter_ends(latest, GROWTH_Q + 1)):
+                if TREND_QUARTERS <= i < GROWTH_Q:
+                    continue
                 full = i in (0, 1, 4)
                 rows = self.api("financials", filters=f"REPDTE:{q}", fields=",".join(FIELDS if full else TREND_FIELDS), limit=10000)
                 if rows:
@@ -244,7 +294,8 @@ class FdicBanksLoader(Loader):
         if len(banks) < self.min_banks:
             raise ValueError(f"only {len(banks)} banks in the latest quarter; expected 4,000+")
         top2 = {seg: banks.assign(_nc=banks.seg.map(lambda s, k=seg: s[k]["nc"] or 0)).nlargest(2, "_nc") for seg in SEGMENTS}
-        tr = trend(fin, {seg: t.cert.tolist() for seg, t in top2.items()})
+        recent = set(quarter_ends(max(fin), TREND_QUARTERS))
+        tr = trend({q: f for q, f in fin.items() if q in recent}, {seg: t.cert.tolist() for seg, t in top2.items()})
         meta = {"repdte": str(banks.repdte.iloc[0]), "quarter": qlabel(max(fin)),
                 "ex_names": {seg: t.name.tolist() for seg, t in top2.items()}}
 
@@ -253,7 +304,8 @@ class FdicBanksLoader(Loader):
         last = tr[tr.repdte == tr.repdte.max()].set_index("segment")
         p.notes = {"quarter": meta["quarter"], "banks": len(banks),
                    **{f"flagged_{s}": int(banks.seg.map(lambda x, k=s: 1 <= x[k]["tier"] <= 3).sum()) for s in SEGMENTS},
-                   **{f"noncurrent_bn_{s}": round(last.loc[s, "nc"] / 1e9, 2) for s in SEGMENTS}}
+                   **{f"noncurrent_bn_{s}": round(last.loc[s, "nc"] / 1e9, 2) for s in SEGMENTS},
+                   **{f"warn_{k}": int(banks.warn.map(lambda w, k=k: k in w).sum()) for k in WARN}}
 
         cols = [c for c in banks.columns if c != "seg"] + ["seg"]
 

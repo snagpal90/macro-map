@@ -14,6 +14,13 @@ How this loader works:
        cmbs_late_pct           ... including loans late but under 30 days and matured balloons still performing
        cmbs_maturing_12m_pct   share of balance maturing in the next 12 months (the refinancing wall)
        cmbs_dscr               balance-weighted DSCR (NOI basis), loans reporting one between 0 and 10
+       cmbs_dscr_below_115_pct share of balance (loans reporting DSCR) under 1.15x
+       cmbs_debt_yield_pct     balance-weighted debt yield: annualized most recent NOI / current loan balance
+       cmbs_refi_gap_pct       share of balance maturing in 12 months with a debt yield under 8% (hard to refinance)
+DSCR, NOI and valuations sit inside each <property> element, not on the loan. Properties are placed in a county by
+ZIP (Census ZCTA-to-county file, largest land-area share), falling back to the reported county name.
+The tape does not name the borrower or sponsor; it does name the originator and primary servicer, and dates the
+latest transfer to special servicing.
 SEC asks automated clients to identify themselves with a contact email: set the SEC_USER_AGENT secret, e.g.
 "Overlay research you@example.com". Without it the loader does nothing.
 """
@@ -46,6 +53,8 @@ MAX_FILINGS_PER_RUN = 600
 PAUSE = 0.15                  # SEC allows 10 requests a second; stay well under
 DQ_CODES = {"1", "2", "3", "5", "6"}        # 30-59, 60-89, 90-119, non-performing matured balloon, 120+
 LATE_CODES = DQ_CODES | {"A", "B", "4"}     # plus in grace, under 30 days late, performing matured balloon
+ZCTA_COUNTY = "https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_county20_natl.txt"
+REFI_DY = 0.08                # debt yield under this at maturity is hard to refinance at today's lending terms
 PTYPE = {"MF": "Multifamily", "RT": "Retail", "OF": "Office", "IN": "Industrial", "LO": "Lodging",
          "MU": "Mixed use", "HC": "Healthcare", "SS": "Self storage", "WH": "Warehouse", "MH": "Manufactured housing",
          "CH": "Cooperative housing", "OT": "Other", "SE": "Securities", "ZZ": "Missing"}
@@ -91,6 +100,17 @@ def to_date(v) -> date | None:
             return None
 
 
+def annual_noi(p: dict) -> float | None:
+    """Most recent NOI, annualized when the servicer reports a partial-year period (e.g. 6 months year to date)."""
+    noi = num(p.get("mostrecentnetoperatingincomeamount"))
+    if noi is None:
+        return None
+    a, b = to_date(p.get("mostrecentfinancialsstartdate")), to_date(p.get("mostrecentfinancialsenddate"))
+    if a and b and 60 <= (b - a).days < 330:
+        noi = noi * 365 / ((b - a).days + 1)
+    return noi
+
+
 def property_rows(loans: list[dict], trust_cik: str) -> pd.DataFrame:
     rows = []
     for ln in loans:
@@ -99,8 +119,14 @@ def property_rows(loans: list[dict], trust_cik: str) -> pd.DataFrame:
             continue
         props = ln["_props"] or [{}]
         share = bal / len(props)
-        dscr = num(ln.get("mostrecentdebtservicecoveragenetoperatingincomepercentage"))
-        for p in props:
+        nois = [annual_noi(p) for p in props]
+        dy = sum(n for n in nois if n is not None) / bal if any(n is not None for n in nois) else None
+        dy = dy if dy is not None and -0.5 < dy < 1 else None
+        ss_in, ss_out = to_date(ln.get("mostrecentspecialservicertransferdate")), to_date(ln.get("mostrecentmasterservicerreturndate"))
+        for p, noi in zip(props, nois):
+            dscr = num(p.get("mostrecentdebtservicecoveragenetoperatingincomepercentage")
+                       or ln.get("mostrecentdebtservicecoveragenetoperatingincomepercentage"))
+            val = num(p.get("mostrecentvaluationamount")) or num(p.get("valuationsecuritizationamount"))
             rows.append({
                 "trust_cik": trust_cik, "asset_number": ln.get("assetnumber"),
                 "report_end": to_date(ln.get("reportingperiodenddate")),
@@ -112,6 +138,15 @@ def property_rows(loans: list[dict], trust_cik: str) -> pd.DataFrame:
                 "dscr": dscr if dscr is not None and 0 < dscr < 10 else None,
                 "occupancy": num(p.get("mostrecentphysicaloccupancypercentage") or ln.get("mostrecentphysicaloccupancypercentage")),
                 "modified": (ln.get("modifiedindicator") or "").lower() == "true",
+                "address": (p.get("propertyaddress") or "")[:200] or None,
+                "units": num(p.get("unitsbedsroomsnumber")), "sqft": num(p.get("netrentablesquarefeetnumber")),
+                "noi": round(noi, 2) if noi is not None else None,
+                "value": val if val and val > 0 else None,
+                "debt_yield": round(dy, 4) if dy is not None else None,
+                "originator": (ln.get("originatorname") or "")[:120] or None,
+                "servicer": (ln.get("primaryservicername") or "")[:120] or None,
+                "ss_since": ss_in if ss_in and (ss_out is None or ss_out < ss_in) else None,
+                "workout": (ln.get("workoutstrategycode") or "").strip() or None,
             })
     return pd.DataFrame(rows)
 
@@ -135,8 +170,14 @@ def rollup(props: pd.DataFrame, period: date, today: date, members: dict[str, li
     x["bal_mat"] = x["balance"] * x["mat12"]
     x["dscr_w"] = x["balance"] * x["dscr"]
     x["bal_dscr"] = x["balance"] * x["dscr"].notna()
+    dy = pd.to_numeric(x["debt_yield"], errors="coerce") if "debt_yield" in x else pd.Series(float("nan"), index=x.index)
+    x["bal_weak"] = x["balance"] * (x["dscr"] < 1.15)
+    x["dy_w"] = (x["balance"] * dy).fillna(0)
+    x["bal_dy"] = x["balance"] * dy.notna()
+    x["bal_gap"] = x["balance"] * (x["mat12"] & (dy < REFI_DY))
     g = x.groupby("agg").agg(bal=("balance", "sum"), dq=("bal_dq", "sum"), late=("bal_late", "sum"),
                              mat=("bal_mat", "sum"), dw=("dscr_w", "sum"), bd=("bal_dscr", "sum"),
+                             weak=("bal_weak", "sum"), yw=("dy_w", "sum"), by=("bal_dy", "sum"), gap=("bal_gap", "sum"),
                              loans=("asset_number", "nunique"))
     out = {
         "cmbs_balance_usd": g["bal"].round(0),
@@ -144,6 +185,9 @@ def rollup(props: pd.DataFrame, period: date, today: date, members: dict[str, li
         "cmbs_late_pct": (100 * g["late"] / g["bal"]).round(2),
         "cmbs_maturing_12m_pct": (100 * g["mat"] / g["bal"]).round(2),
         "cmbs_dscr": (g["dw"] / g["bd"]).where(g["bd"] > 0).round(2),
+        "cmbs_dscr_below_115_pct": (100 * g["weak"] / g["bd"]).where(g["bd"] > 0).round(2),
+        "cmbs_debt_yield_pct": (100 * g["yw"] / g["by"]).where(g["by"] > 0).round(2),
+        "cmbs_refi_gap_pct": (100 * g["gap"] / g["bal"]).where(g["by"] > 0).round(2),
     }
     frames = []
     for mid, s in out.items():
@@ -246,6 +290,33 @@ class SecCmbsLoader(Loader):
             cur.execute("select geo_id, name, state_fips from core.geography where level = 'county'")
             return {(st, norm(str(n).split(",")[0])): gid for gid, n, st in cur.fetchall()}
 
+    def zip_lookup(self) -> dict[str, str]:
+        """5-digit ZIP -> county geo_id, from core.zip_county (filled from the Census ZCTA file on first use)."""
+        with self.ctx.conn.cursor() as cur:
+            cur.execute("select zip, geo_id from core.zip_county")
+            got = dict(cur.fetchall())
+            if got:
+                return got
+            r = self.http.get(ZCTA_COUNTY, timeout=120)
+            r.raise_for_status()
+            z = pd.read_csv(io.StringIO(r.content.decode("utf-8-sig")), sep="|", dtype=str)
+            z = z.dropna(subset=["GEOID_ZCTA5_20", "GEOID_COUNTY_20"])
+            z["land"] = pd.to_numeric(z["AREALAND_PART"], errors="coerce").fillna(0)
+            z = z.sort_values("land", ascending=False).drop_duplicates("GEOID_ZCTA5_20")
+            with cur.copy("copy core.zip_county (zip, geo_id) from stdin") as cp:
+                for zz, c in zip(z["GEOID_ZCTA5_20"], z["GEOID_COUNTY_20"]):
+                    cp.write_row([zz, f"county:{c}"])
+            return {zz: f"county:{c}" for zz, c in zip(z["GEOID_ZCTA5_20"], z["GEOID_COUNTY_20"])}
+
+    def place(self, book: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+        """County geo_id per property row: by ZIP first, then by state + reported county name."""
+        zips, names = self.zip_lookup(), self.county_lookup()
+        known = set(names.values())
+        by_zip = [zips.get(str(z).zfill(5)[:5]) if isinstance(z, str) and z.strip().isdigit() else None for z in book["zip"]]
+        by_zip = [g if g in known else None for g in by_zip]
+        by_name = [names.get((STATE_FIPS.get(s or ""), norm(c or ""))) for s, c in zip(book["state"], book["county"])]
+        return pd.Series([a or b for a, b in zip(by_zip, by_name)], index=book.index), pd.Series(by_zip, index=book.index).notna()
+
     def members(self) -> dict[str, list[str]]:
         out: dict[str, list[str]] = {}
         with self.ctx.conn.cursor() as cur:
@@ -266,11 +337,14 @@ class SecCmbsLoader(Loader):
         notes = {"new_property_rows": int(len(new)), "new_filings": int(new["accession"].nunique()) if len(new) else 0}
         if self.ctx:
             book = self.store_and_read(new)
-            lookup = self.county_lookup()
-            book["geo_id"] = [lookup.get((STATE_FIPS.get(s or ""), norm(c or ""))) for s, c in zip(book["state"], book["county"])]
+            book["geo_id"], via_zip = self.place(book)
             self.store_places(book)
             notes["trusts"] = int(book["trust_cik"].nunique())
             notes["placed_in_county_share"] = round(float(book["geo_id"].notna().mean()), 4) if len(book) else 0
+            notes["placed_by_zip_share"] = round(float(via_zip.mean()), 4) if len(book) else 0
+            notes["unplaced_balance_share"] = round(float(book.loc[book["geo_id"].isna(), "balance"].sum() / max(book["balance"].sum(), 1)), 4)
+            if notes["placed_in_county_share"] < 0.9:
+                print(f"::warning::sec_cmbs: only {notes['placed_in_county_share']:.0%} of property rows placed in a county")
             notes["by_status"] = book["status"].value_counts().head(12).to_dict()
             obs = rollup(book, period, today, self.members())
             obs = self.keep_declared_levels(obs) if len(obs) else obs
@@ -284,27 +358,33 @@ class SecCmbsLoader(Loader):
         """Write each property row's county (and state) back to core.cmbs_loan for the app's loan list."""
         if not len(book):
             return
-        pairs = book[["state", "county", "geo_id"]].drop_duplicates(subset=["state", "county"])
+        def blank(v):
+            return None if v is None or (isinstance(v, float) and pd.isna(v)) or v == "" else v
+        pairs = book[["state", "county", "zip", "geo_id"]].drop_duplicates(subset=["state", "county", "zip"])
         with self.ctx.conn.cursor() as cur:
-            cur.execute("create temp table cmbs_place (state text, county text, geo_id text, state_fips text) on commit drop")
-            with cur.copy("copy cmbs_place (state, county, geo_id, state_fips) from stdin") as cp:
-                for st, co, gid in pairs.itertuples(index=False):
-                    st = None if st is None or (isinstance(st, float) and pd.isna(st)) or st == "" else st
-                    co = None if co is None or (isinstance(co, float) and pd.isna(co)) or co == "" else co
+            cur.execute("create temp table cmbs_place (state text, county text, zip text, geo_id text, state_fips text) on commit drop")
+            with cur.copy("copy cmbs_place (state, county, zip, geo_id, state_fips) from stdin") as cp:
+                for st, co, zp, gid in pairs.itertuples(index=False):
+                    st, co, zp = blank(st), blank(co), blank(zp)
                     gid = gid if isinstance(gid, str) else None
-                    cp.write_row([st, co, gid, STATE_FIPS.get(st or "")])
+                    cp.write_row([st, co, zp, gid, STATE_FIPS.get(st or "")])
             cur.execute("""update core.cmbs_loan l set geo_id = t.geo_id, state_fips = t.state_fips
                            from cmbs_place t
                            where l.state is not distinct from t.state and l.county is not distinct from t.county
+                             and l.zip is not distinct from t.zip
                              and (l.geo_id is distinct from t.geo_id or l.state_fips is distinct from t.state_fips)""")
             cur.execute("drop table if exists cmbs_place")
 
     def store_and_read(self, new: pd.DataFrame) -> pd.DataFrame:
         """Replace each trust's rows with its newest report, then return the whole current book."""
         cols = ["trust_cik", "asset_number", "report_end", "property_name", "city", "state", "zip", "county", "ptype",
-                "balance", "maturity", "status", "dscr", "occupancy", "modified"]
+                "balance", "maturity", "status", "dscr", "occupancy", "modified",
+                "address", "units", "sqft", "noi", "value", "debt_yield", "originator", "servicer", "ss_since", "workout"]
         with self.ctx.conn.cursor() as cur:
             if len(new):
+                for c in cols:
+                    if c not in new:
+                        new[c] = None
                 for acc, sub in new.groupby("accession"):
                     cik = sub["trust_cik"].iloc[0]
                     rep = sub["report_end"].dropna().max()
@@ -323,6 +403,7 @@ class SecCmbsLoader(Loader):
             book = pd.DataFrame(cur.fetchall(), columns=cols)
         book["balance"] = pd.to_numeric(book["balance"], errors="coerce").fillna(0)
         book["dscr"] = pd.to_numeric(book["dscr"], errors="coerce")
+        book["debt_yield"] = pd.to_numeric(book["debt_yield"], errors="coerce")
         book["maturity"] = book["maturity"].map(lambda v: v if isinstance(v, date) else to_date(v) if v else None)
         book["status"] = book["status"].fillna("").astype(str)
         return book

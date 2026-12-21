@@ -12,16 +12,23 @@ XML = b"""<?xml version="1.0"?>
   <maturityDate>06-01-2027</maturityDate>
   <reportPeriodEndActualBalanceAmount>100000000.00</reportPeriodEndActualBalanceAmount>
   <paymentStatusLoanCode>3</paymentStatusLoanCode>
-  <mostRecentDebtServiceCoverageNetOperatingIncomePercentage>0.85</mostRecentDebtServiceCoverageNetOperatingIncomePercentage>
-  <property><propertyName>One Tower</propertyName><propertyCity>New York</propertyCity><propertyState>NY</propertyState>
-   <propertyCounty>New York</propertyCounty><propertyZip>10001</propertyZip><propertyTypeCode>OF</propertyTypeCode></property>
+  <originatorName>Big Lender</originatorName><primaryServicerName>Servicer Co</primaryServicerName>
+  <mostRecentSpecialServicerTransferDate>2026-08-01</mostRecentSpecialServicerTransferDate>
+  <mostRecentMasterServicerReturnDate>2024-01-01</mostRecentMasterServicerReturnDate><workoutStrategyCode>5</workoutStrategyCode>
+  <property><propertyName>One Tower</propertyName><propertyAddress>1 Main St</propertyAddress><propertyCity>New York</propertyCity><propertyState>NY</propertyState>
+   <propertyCounty>New York</propertyCounty><propertyZip>10001</propertyZip><propertyTypeCode>OF</propertyTypeCode>
+   <mostRecentValuationAmount>125000000</mostRecentValuationAmount>
+   <mostRecentFinancialsStartDate>2026-01-01</mostRecentFinancialsStartDate><mostRecentFinancialsEndDate>2026-06-30</mostRecentFinancialsEndDate>
+   <mostRecentNetOperatingIncomeAmount>2975000</mostRecentNetOperatingIncomeAmount>
+   <mostRecentDebtServiceCoverageNetOperatingIncomePercentage>0.85</mostRecentDebtServiceCoverageNetOperatingIncomePercentage></property>
  </assets>
  <assets>
   <assetNumber>2</assetNumber><reportingPeriodEndDate>2026-10-31</reportingPeriodEndDate><maturityDate>2031-01-01</maturityDate>
   <reportPeriodEndActualBalanceAmount>50000000</reportPeriodEndActualBalanceAmount><paymentStatusLoanCode>0</paymentStatusLoanCode>
   <mostRecentDebtServiceCoverageNetOperatingIncomePercentage>1.9</mostRecentDebtServiceCoverageNetOperatingIncomePercentage>
-  <property><propertyName>A</propertyName><propertyState>NY</propertyState><propertyCounty>Kings</propertyCounty><propertyTypeCode>MF</propertyTypeCode></property>
-  <property><propertyName>B</propertyName><propertyState>NY</propertyState><propertyCounty>Kings</propertyCounty><propertyTypeCode>MF</propertyTypeCode></property>
+  <property><propertyName>A</propertyName><propertyState>NY</propertyState><propertyCounty>Kings</propertyCounty><propertyTypeCode>MF</propertyTypeCode>
+   <mostRecentNetOperatingIncomeAmount>4500000</mostRecentNetOperatingIncomeAmount></property>
+  <property><propertyName>B</propertyName><mostRecentNetOperatingIncomeAmount>4500000</mostRecentNetOperatingIncomeAmount><propertyState>NY</propertyState><propertyCounty>Kings</propertyCounty><propertyTypeCode>MF</propertyTypeCode></property>
  </assets>
 </assetData>"""
 
@@ -32,6 +39,12 @@ def test_parse_and_rollup():
     props = property_rows(loans, "123")
     assert len(props) == 3 and props["balance"].tolist() == [100e6, 25e6, 25e6]
     assert props["report_end"].iloc[0] == date(2026, 10, 31)
+    one = props.iloc[0]
+    assert one.dscr == 0.85                                                   # property-level DSCR
+    assert abs(one.noi - 2975000 * 365 / 181) < 1 and abs(one.debt_yield - 0.06) < 1e-4   # half-year NOI annualized
+    assert one.ss_since == date(2026, 8, 1) and one.workout == "5" and one.servicer == "Servicer Co" and one.value == 125e6
+    assert props.iloc[1].dscr == 1.9 and abs(props.iloc[1].debt_yield - 0.18) < 1e-9       # loan-level DSCR fallback; 9M / 50M
+    assert props.iloc[1].ss_since is None
     props["geo_id"] = ["county:36061", "county:36047", "county:36047"]
     members = {"county:36061": ["cbsa:35620", "state:36", "nation:US"], "county:36047": ["cbsa:35620", "state:36", "nation:US"]}
     obs = rollup(props, date(2026, 12, 1), date(2026, 12, 6), members)
@@ -43,14 +56,17 @@ def test_parse_and_rollup():
 
 def test_rollup_ratios():
     rows = []
-    for i, (st, bal, mat) in enumerate([("3", 100, date(2027, 3, 1)), ("0", 300, date(2032, 1, 1)), ("B", 100, date(2030, 1, 1))]):
-        rows.append({"asset_number": str(i), "geo_id": "county:1", "balance": bal, "status": st, "maturity": mat, "dscr": 1.0 + i})
+    for i, (st, bal, mat, dy) in enumerate([("3", 100, date(2027, 3, 1), 0.05), ("0", 300, date(2032, 1, 1), 0.10), ("B", 100, date(2030, 1, 1), None)]):
+        rows.append({"asset_number": str(i), "geo_id": "county:1", "balance": bal, "status": st, "maturity": mat, "dscr": 1.0 + i, "debt_yield": dy})
     obs = rollup(pd.DataFrame(rows), date(2026, 12, 1), date(2026, 12, 6), {"county:1": ["nation:US"]})
     v = obs.set_index(["metric_id", "geo_id"])["value"]
     assert v[("cmbs_dq_pct", "county:1")] == 20.0
     assert v[("cmbs_late_pct", "county:1")] == 40.0
     assert v[("cmbs_maturing_12m_pct", "nation:US")] == 20.0
     assert v[("cmbs_dscr", "county:1")] == round((100 * 1 + 300 * 2 + 100 * 3) / 500, 2)
+    assert v[("cmbs_dscr_below_115_pct", "county:1")] == 20.0                  # DSCR 1.0 on 100 of 500
+    assert v[("cmbs_debt_yield_pct", "county:1")] == round(100 * (100 * 0.05 + 300 * 0.10) / 400, 2)
+    assert v[("cmbs_refi_gap_pct", "county:1")] == 20.0                        # matures Mar 2027 at 5%
 
 
 def test_names():
@@ -106,3 +122,31 @@ def test_loan_list(conn):
     assert q(None, None, None, 1.0, None)["summary"]["properties"] == 1          # DSCR 0.85 only
     assert q(None, None, None, None, "dq")["summary"]["dq"] == 100e6
     assert q(None, None, 1200, None, None)["summary"]["properties"] == 3
+
+    def qn(**kw):
+        with conn.cursor() as cur:
+            casts = {"p_max_dy": "real", "p_special": "boolean"}
+            cur.execute("select public.mm_cmbs_loans(" + ", ".join(f"{k} => %({k})s::{casts[k]}" for k in kw) + ")", kw)
+            return cur.fetchone()[0]
+    assert qn(p_max_dy=0.08)["summary"]["properties"] == 1                       # One Tower at 6%
+    sp = qn(p_special=True)
+    assert sp["summary"]["special"] == 100e6 and sp["rows"][0]["servicer"] == "Servicer Co" and sp["rows"][0]["address"] == "1 Main St"
+    allr = qn()["summary"]
+    assert allr["refi_gap"] == 100e6 and allr["dscr_below_115"] == 100e6 and abs(allr["debt_yield"] - (100 * 0.06 + 50 * 0.18) / 150) < 1e-3
+
+
+def test_place_by_zip(conn):
+    from pipeline import db, registry
+    from pipeline.loaders.base import Context
+    from pipeline.loaders.sec_cmbs import SecCmbsLoader
+    db.upsert_geographies(conn, pd.DataFrame([("county:36061", "county", "36061", "New York County, New York", "36"),
+                                              ("county:36047", "county", "36047", "Kings County, New York", "36")],
+                                             columns=db.GEO_COLUMNS))
+    with conn.cursor() as cur:
+        cur.execute("insert into core.zip_county (zip, geo_id) values ('10001', 'county:36061'), ('11201', 'county:36047')")
+    ld = SecCmbsLoader(registry.load().metrics_for("sec_cmbs"), context=Context(conn))
+    book = pd.DataFrame({"zip": ["11201", "99999", None, "10001"], "state": ["NY", "NY", "NY", "NJ"],
+                         "county": ["New York", "Kings", "Atlantis", None]})
+    gid, via_zip = ld.place(book)
+    assert gid.tolist() == ["county:36047", "county:36047", None, "county:36061"]   # ZIP beats a wrong county name
+    assert via_zip.tolist() == [True, False, False, True]
