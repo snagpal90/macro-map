@@ -1,0 +1,36 @@
+name: Places update (Overture Maps)
+
+# Points of interest for the Sites tab. Overture posts a new release about once a month; reading the US part takes
+# several minutes, so this runs on its own instead of inside the nightly job. A release already loaded is skipped
+# after one quick listing call.
+on:
+  schedule:
+    - cron: "0 12 * * 1"     # Mondays 12:00 UTC (7 AM New York)
+  workflow_dispatch:
+
+concurrency:
+  group: places
+  cancel-in-progress: false
+
+jobs:
+  places:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pipeline migrate
+      - run: python -m pipeline run --source overture_places
+      - name: Database report
+        if: always()
+        run: python -m pipeline report

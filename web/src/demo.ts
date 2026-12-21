@@ -1,5 +1,5 @@
 // Made-up data for trying the app without a database. Every number here is synthetic.
-import type { Api, Boundaries, CmbsLoan, Frame, Idea, Level, Metric, PeerStat, Place } from "./types";
+import type { Api, Boundaries, CmbsLoan, Frame, Idea, Level, Metric, PeerStat, Place, PoiCount, PoiNear, Site } from "./types";
 
 const years = Array.from({ length: 16 }, (_, i) => `${2010 + i}-07-01`);
 const levelsOf = (lv: Level[]) => Object.fromEntries(lv.map((l) => [l, years])) as Metric["levels"];
@@ -44,6 +44,7 @@ function value(metric: string, code: string, period: string): number {
 
 const names = new Map<string, string>();
 async function loadNames(level: Level) {
+  if (level !== "state" && level !== "county") return;   // demo boundaries exist for these two only
   if ([...names.keys()].some((k) => k.startsWith(level + ":"))) return;
   const fc = await (await fetch(`/demo/${level}.geojson`)).json();
   for (const f of fc.features) names.set(`${level}:${f.properties.GEOID}`, f.properties.NAME);
@@ -89,6 +90,7 @@ export const demoApi: Api = {
     await loadNames(level);
     const series: Place["series"] = {};
     for (const m of METRICS) series[m.metric_id] = years.map((p) => [p, value(m.metric_id, code, p)]);
+    Object.assign(series, siteSeries(level, code));
     const state = level === "county" ? names.get(`state:${code.slice(0, 2)}`) : undefined;
     return { geo_id: geoId, name: names.get(geoId) ?? code, level, code, bbox: null,
       metros: state ? [{ geo_id: `state:${code.slice(0, 2)}`, name: state }] : [], series };
@@ -182,6 +184,8 @@ export const demoApi: Api = {
     }
     return delay({ level, floor: level === "state" ? null : 250000, layers });
   },
+  geocode: (q) => delay([{ label: `Demo match for "${q}"`, lat: 33.9235, lon: -84.3411, tract: null, source: "census" as const }]),
+  site: (lat, lon) => delay(demoSite(lat, lon)),
   cmbsLoans: (f) => {
     const horizon = (m: number) => { const d = new Date(); d.setMonth(d.getMonth() + m); return d.toISOString().slice(0, 10); };
     const geoOk = (l: CmbsLoan) => !f.geo || f.geo === "nation:US" || l.geo_id === f.geo
@@ -246,6 +250,62 @@ function rank<T>(rows: T[], key: (r: T) => number) {
   const sorted = [...rows].sort((a, b) => key(b) - key(a));
   const n = sorted.length;
   return sorted.map((r, i) => ({ ...r, rank: i + 1, percentile: n > 1 ? Math.round((1000 * (n - 1 - i)) / (n - 1)) / 10 : 100, places_ranked: n }));
+}
+
+// ---- Sites tab demo: one made-up address with rings and points of interest around it ----
+const months = Array.from({ length: 72 }, (_, i) => { const d = new Date(Date.UTC(2021, i, 1)); return d.toISOString().slice(0, 10); });
+function siteSeries(level: Level, code: string): Place["series"] {
+  const r = hash(code + "site"), big = level === "nation" ? 1000 : level === "state" ? 40 : level === "cbsa" ? 6 : 1;
+  const annual = (base: number, g: number) => years.map((p, t) => [p, Math.round(base * Math.pow(1 + g, t))] as [string, number]);
+  const monthly = (base: number, g: number) => months.map((p, t) => [p, Math.round(base * Math.pow(1 + g, t / 12))] as [string, number]);
+  const acs = (v: number) => [["2022-01-01", v * 0.95], ["2024-01-01", v]] as [string, number][];
+  return {
+    ces_payroll_jobs: monthly(450000 * big * (0.6 + r), 0.012 + r * 0.01),
+    qcew_employment: annual(400000 * big * (0.6 + r), 0.015),
+    zori: monthly(1450 + r * 700, 0.02 + r * 0.02),
+    permits_units_5plus: annual(2500 * big * (0.5 + r), 0.03),
+    acs_pop: acs(1.1e6 * big * (0.6 + r)), acs_median_hh_income: acs(72000 + r * 30000), acs_median_gross_rent: acs(1350 + r * 500),
+    acs_median_home_value: acs(310000 + r * 200000), acs_renter_share: acs(33 + r * 15), acs_bachelors_plus_pct: acs(30 + r * 20),
+    acs_median_age: acs(36 + r * 4), acs_hh_income_100k_plus_pct: acs(30 + r * 15), lodes_jobs: acs(500000 * big * (0.6 + r)),
+    lodes_office_jobs: acs(150000 * big * (0.6 + r)),
+  };
+}
+
+const DEMO_CATS: [string, string | null, string[], number][] = [
+  ["grocery", "chain", ["Grocer A", "Grocer B", "Grocer C"], 18], ["grocery", "premium", ["Specialty Grocer A", "Specialty Grocer B"], 4],
+  ["grocery", null, [], 30], ["bigbox", "Target", ["Target"], 3], ["bigbox", "Costco", ["Costco"], 1], ["bigbox", "Home Depot", ["Home Depot"], 2],
+  ["mall", null, ["Demo Town Center", "Demo Plaza"], 9], ["dining", null, [], 900], ["coffee", null, [], 120],
+  ["hospital", null, ["Demo Regional Hospital", "Demo Medical Center"], 4], ["college", null, ["Demo State University", "Demo Community College"], 3],
+  ["school", "elementary", ["Demo Elementary", "Oak Elementary"], 40], ["school", "middle", ["Demo Middle School"], 14], ["school", "high", ["Demo High School"], 9],
+  ["rail", null, ["Demo Station", "Center Station"], 5], ["airport", "large", ["Demo International Airport (DMO)"], 1], ["park", null, ["Demo Park", "River Park"], 60],
+];
+
+function demoSite(lat: number, lon: number): Site {
+  const rnd = (k: string) => hash(`${lat.toFixed(3)}:${lon.toFixed(3)}:${k}`);
+  const counts: PoiCount[] = [];
+  const near: PoiNear[] = [];
+  for (const [cat, flag, nm, n] of DEMO_CATS) {
+    const n10 = Math.max(nm.length, Math.round(n * (0.6 + rnd(cat + flag))));
+    counts.push([cat, flag, Math.round(n10 * 0.12), Math.round(n10 * 0.3), n10]);
+    nm.forEach((name, i) => {
+      const d = 0.6 + i * 1.7 + rnd(name) * 3, a = rnd(name + "a") * 2 * Math.PI;
+      near.push({ cat, flag, name, mi: Math.round(d * 100) / 100, lat: lat + (d / 69) * Math.sin(a), lon: lon + (d / (69 * Math.cos((lat * Math.PI) / 180))) * Math.cos(a) });
+    });
+  }
+  const ringVals = (k: number) => {
+    const pop = [95000, 240000, 820000][k], jobs = [130000, 310000, 760000][k];
+    const v = (value: number, s0?: number) => ({ value, tracts: [24, 61, 190][k], same_start: s0 ?? null, same_end: s0 != null ? value : null });
+    return { acs_pop: v(pop, pop * 0.96), lodes_jobs: v(jobs, jobs * 0.91), lodes_office_jobs: v(jobs * 0.34), acs_median_hh_income: v([118000, 104000, 88000][k]),
+      acs_median_gross_rent: v([1720, 1610, 1480][k]), acs_median_home_value: v([560000, 490000, 410000][k]), acs_renter_share: v([52, 46, 41][k]),
+      acs_bachelors_plus_pct: v([63, 57, 47][k]), acs_median_age: v([35.1, 36.0, 36.8][k]), acs_hh_income_100k_plus_pct: v([56, 51, 44][k]) };
+  };
+  return {
+    lat, lon, tract: "tract:13089021201", county: "county:13089", cbsa: "cbsa:12060", state: "state:13",
+    names: { "county:13089": "Demo County", "cbsa:12060": "Demo Metro", "state:13": "Demo State", "tract:13089021201": "Census Tract 212.01" },
+    rings: [3, 5, 10].map((miles, k) => ({ miles, tracts: [24, 61, 190][k], values: ringVals(k) })),
+    ring_periods: { acs_pop: { start: "2022-01-01", end: "2024-01-01" }, lodes_jobs: { start: "2019-01-01", end: "2024-01-01" } },
+    poi_counts: counts, poi_near: near.sort((a, b) => a.mi - b.mi), poi_release: "demo",
+  };
 }
 
 export const demoBoundaries: Boundaries = {

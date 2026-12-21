@@ -160,6 +160,8 @@ export interface Api {
   reitPoints(): Promise<ReitPoint[]>;
   cmbsLoans(f: CmbsFilter): Promise<CmbsLoanList>;
   peerDist(level: Level, years: number): Promise<PeerDist>;
+  geocode(q: string): Promise<GeoMatch[]>;
+  site(lat: number, lon: number, tract: string | null): Promise<Site>;
 }
 
 export interface ReitSummary { ticker: string; name: string; sector: string; filed: string; properties: number; located: number }
@@ -220,3 +222,21 @@ export interface CmbsLoanList {
 
 export interface PeerStat { stat: "level" | "growth" | "per1k"; years: number; end: string; start: string | null; peers: number; q: number[] }
 export interface PeerDist { level: Level; floor: number | null; layers: Record<string, PeerStat[]> }
+
+// ---- Sites tab (one address) ----
+export interface GeoMatch { label: string; lat: number; lon: number; tract: string | null; source: "census" | "osm" | "coords" }
+export interface RingValue { value: number | null; tracts: number; same_start: number | null; same_end: number | null }
+export interface SiteRing { miles: number; tracts: number; values: Record<string, RingValue> }
+/** [category, flag, count within 3 mi, 5 mi, 10 mi] */
+export type PoiCount = [string, string | null, number, number, number];
+export interface PoiNear { cat: string; flag: string | null; name: string; lat: number; lon: number; mi: number }
+export interface Site {
+  lat: number; lon: number;
+  tract: string | null; county: string | null; cbsa: string | null; state: string | null;
+  names: Record<string, string>;
+  rings: SiteRing[];
+  ring_periods: Record<string, { start: string | null; end: string | null }>;
+  poi_counts: PoiCount[];
+  poi_near: PoiNear[];
+  poi_release: string | null;
+}

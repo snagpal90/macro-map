@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Api, Boundaries } from "./types";
+import type { Api, Boundaries, GeoMatch } from "./types";
 
 export const DEMO = import.meta.env.VITE_DEMO === "1";
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -52,7 +52,19 @@ export const liveApi: Api = {
   health: (g) => cached(`health|${g}`, () => rpc("mm_health", { p_geo_id: g })),
   trade: (g) => cached(`trade|${g}`, () => rpc("mm_trade", { p_geo_id: g })),
   flows: (g, y) => cached(`flows|${g}|${y ?? ""}`, () => rpc("mm_flows", { p_geo_id: g, p_year: y ?? null })),
+  geocode: (q) => cached(`geocode|${q.toLowerCase()}`, () => geocode(q)),
+  site: (lat, lon, tract) => cached(`site|${lat.toFixed(5)}|${lon.toFixed(5)}|${tract ?? ""}`,
+    () => rpc("mm_site", { p_lat: lat, p_lon: lon, p_tract: tract })),
 };
+
+/** Address lookup through the app's own server function (functions/api/geocode.ts) */
+async function geocode(q: string): Promise<GeoMatch[]> {
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token;
+  const r = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const d = (await r.json().catch(() => ({}))) as { matches?: GeoMatch[]; error?: string };
+  if (!r.ok) throw new Error(d.error ?? `Address lookup failed (${r.status})`);
+  return d.matches ?? [];
+}
 
 export const liveBoundaries: Boundaries = {
   kind: "pmtiles",
