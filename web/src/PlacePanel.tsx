@@ -1,6 +1,7 @@
 import Chart from "./Chart";
 import { CALC_TIP, fmtGrowth, fmtPeriod, fmtValue, isOverlayCalc, LEVEL_SINGULAR, ordinal } from "./format";
-import type { FlowsInfo, HealthInfo, Metric, Place, TradeInfo, TradeItem } from "./types";
+import { primaryStat, type Score, type Stat } from "./scorecard";
+import type { CmbsLoanList, FlowsInfo, HealthInfo, Metric, Place, TradeInfo, TradeItem } from "./types";
 
 interface Props {
   place: Place | null;
@@ -17,6 +18,34 @@ interface Props {
   health?: HealthInfo | null;
   /** The nation, for "vs US" comparisons */
   us?: Place | null;
+  /** CMBS totals for this place, with a link to the loan list */
+  cmbs?: CmbsLoanList | null;
+  onCmbs?: () => void;
+  /** Peer percentiles per layer (scorecard), and who the peers are */
+  scores?: Map<string, Partial<Record<Stat, Score>>>;
+  peers?: { label: string; years: number } | null;
+}
+
+const windowName = (y: number) => (y < 1 ? `${Math.round(y * 12)}-month` : `${y}-year`);
+const statName = (s: Score) => (s.stat === "level" ? "latest level" : s.stat === "per1k" ? "per 1,000 residents" : `${windowName(s.years)} growth`);
+function statValue(s: Score, m: Metric): string {
+  if (s.stat === "level") return fmtValue(s.x, m.unit, true);
+  if (s.stat === "per1k") return `${s.x > 0 ? "+" : ""}${s.x.toFixed(1)} per 1k`;
+  if (m.growth === "diff" && m.unit !== "percent") return `${s.x > 0 ? "+" : ""}${fmtValue(s.x, m.unit, true)}`;
+  return fmtGrowth(s.x, m, m.growth !== "diff");
+}
+const ord = (p: number) => ordinal(Math.round(p));
+
+/** A 0-100 track with the place's dot: where it sits among its peers */
+function PctBar({ s, m, peers }: { s: Score; m: Metric; peers?: string }) {
+  const p = Math.round(s.pct);
+  return (
+    <span className={"pct" + (p >= 90 || p <= 10 ? " edge" : "")}
+      title={`${ord(p)} percentile on ${statName(s)} (${statValue(s, m)}) among ${s.peers.toLocaleString()} ${peers ?? "peers"}`}>
+      <i className="pct-track"><i className="pct-dot" style={{ left: `${p}%` }} /></i>
+      <span className="pct-n">{ord(p)}</span>
+    </span>
+  );
 }
 
 function nearest(points: [string, number][], date: string) {
@@ -62,7 +91,7 @@ function Spark({ pts }: { pts: [string, number][] }) {
 const ROLE_TITLES: Record<string, string> = { outcome: "Housing", driver: "Drivers", context: "Context" };
 const sideClass = (s: number) => (s > 0 ? "up" : s < 0 ? "down" : "");
 
-export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows, trade, health, us }: Props) {
+export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows, trade, health, us, cmbs, onCmbs, scores, peers }: Props) {
   if (!place && !loading) return null;
   const cur = metrics.find((m) => m.metric_id === current);
   const curPts = cur && place ? place.series[cur.metric_id] : undefined;
@@ -109,6 +138,7 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
           <div className="hero-meta">
             {curCh && <span className={"pill " + sideClass(curCh[1])}>{curCh[1] > 0 ? "▲" : curCh[1] < 0 ? "▼" : ""} {curCh[0]}</span>}
             {rank && <span className="pill">{ordinal(rank.rank)} of {rank.of} · {Math.round(rank.percentile)}th pct</span>}
+            {(() => { const sc = cur && scores?.get(cur.metric_id)?.[primaryStat(cur)]; return sc ? <span className="pill quiet" title={`Among ${sc.peers.toLocaleString()} ${peers?.label ?? "peers"}, on ${statName(sc)}`}>{ord(sc.pct)} pct vs peers</span> : null; })()}
             {curUs && <span className="pill quiet">US {curUs.ch ? curUs.ch[0] : fmtValue(curUs.last[1], cur.unit, true)}</span>}
           </div>
           <Chart points={curPts} metric={cur} window={window} />
@@ -184,6 +214,48 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
         </section>
       )}
 
+      {place && scores && scores.size > 0 && (() => {
+        const out = metrics.flatMap((m) => {
+          const s = scores.get(m.metric_id)?.[primaryStat(m)];
+          return s && m.metric_id !== current && (s.pct >= 90 || s.pct <= 10) ? [{ m, s }] : [];
+        }).sort((a, b) => Math.abs(b.s.pct - 50) - Math.abs(a.s.pct - 50)).slice(0, 10);
+        return (
+          <section className="standout">
+            <h3>Stands out</h3>
+            {peers && <div className="muted small standout-note">Percentiles compare with {peers.label}. Growth is over {windowName(peers.years)} windows, following the map.</div>}
+            {out.length === 0 ? <div className="muted small standout-note">Nothing in the top or bottom 10% of its peers.</div> : (
+              <ul className="watch">
+                {out.map(({ m, s }) => (
+                  <li key={m.metric_id}>
+                    <button className="watch-row standout-row" onClick={() => onPickMetric(m.metric_id)} title="Show on the map">
+                      <div>
+                        <div className="watch-name">{m.name}</div>
+                        <div className="watch-sub">{statName(s)} · {fmtPeriod(s.end, m.frequency)}</div>
+                      </div>
+                      <div className="watch-val">{statValue(s, m)}</div>
+                      <PctBar s={s} m={m} peers={peers?.label} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })()}
+
+      {place && cmbs && cmbs.summary.properties > 0 && (
+        <section className="flows cmbs-here">
+          <h3>CMBS loans here</h3>
+          <div className="cmbs-here-row">
+            <div><b>{cmbs.summary.properties.toLocaleString()}</b><span className="muted small">properties</span></div>
+            <div><b>{fmtValue(cmbs.summary.balance, "usd", true)}</b><span className="muted small">balance</span></div>
+            <div><b>{fmtValue(cmbs.summary.maturing_12m, "usd", true)}</b><span className="muted small">matures in 12 months</span></div>
+            <div><b>{fmtValue(cmbs.summary.dq, "usd", true)}</b><span className="muted small">30+ days late</span></div>
+          </div>
+          {onCmbs && <button className="linkish" onClick={onCmbs}>See the loans →</button>}
+        </section>
+      )}
+
       {place && groups.map(({ role, items }) => items.length > 0 && (
         <section key={role}>
           <h3>{ROLE_TITLES[role]}</h3>
@@ -205,6 +277,7 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
                       <div className="watch-val">{fmtValue(last[1], m.unit, true)}</div>
                       {ch && <div className={"watch-ch " + sideClass(ch[1])}>{ch[0]}</div>}
                       {u && <div className="watch-us">US {u.ch ? u.ch[0] : fmtValue(u.last[1], m.unit, true)}</div>}
+                      {(() => { const sc = scores?.get(m.metric_id)?.[primaryStat(m)]; return sc ? <PctBar s={sc} m={m} peers={peers?.label} /> : null; })()}
                     </div>
                   </button>
                 </li>

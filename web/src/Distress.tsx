@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import CmbsLoans from "./CmbsLoans";
 import type { Api, BankruptcyList } from "./types";
 
 const CATS = ["Real estate owner", "Multifamily", "Office & coworking", "Retail", "Restaurant", "Hotel",
@@ -10,7 +11,39 @@ function fmtDate(s: string | null) {
 }
 
 /** Chapter 11 watchlist: new cases whose debtor names point to real estate owners, operators and big tenants. */
-export default function Distress({ api, onShowLayer }: { api: Api; onShowLayer: (metricId: string) => void }) {
+export type DistressView = "ch11" | "cmbs";
+
+interface Props {
+  api: Api;
+  onShowLayer: (metricId: string) => void;
+  view: DistressView;
+  onView: (v: DistressView) => void;
+  place: { geo_id: string; name: string } | null;
+  onPlace: (geoId: string | null) => void;
+}
+
+function ViewSwitch({ view, onView }: { view: DistressView; onView: (v: DistressView) => void }) {
+  return (
+    <div className="seg distress-switch">
+      <button className={view === "ch11" ? "on" : ""} onClick={() => onView("ch11")}>Chapter 11 cases</button>
+      <button className={view === "cmbs" ? "on" : ""} onClick={() => onView("cmbs")}>CMBS loans</button>
+    </div>
+  );
+}
+
+export default function Distress(props: Props) {
+  if (props.view === "cmbs") {
+    return (
+      <div className="rankings distress">
+        <ViewSwitch view={props.view} onView={props.onView} />
+        <CmbsLoans api={props.api} place={props.place} onPlace={props.onPlace} />
+      </div>
+    );
+  }
+  return <Chapter11 {...props} />;
+}
+
+function Chapter11({ api, onShowLayer, view, onView }: Props) {
   const [days, setDays] = useState(90);
   const [all, setAll] = useState(false);
   const [cat, setCat] = useState<string | null>(null);
@@ -36,9 +69,10 @@ export default function Distress({ api, onShowLayer }: { api: Api; onShowLayer: 
 
   return (
     <div className="rankings distress">
+      <ViewSwitch view={view} onView={onView} />
       <div className="rank-toolbar">
         <div>
-          <h2>Distress</h2>
+          <h2>Chapter 11 cases</h2>
           <div className="muted small">
             New Chapter 11 cases whose names point to property owners, operators and big tenants. Source: CourtListener's
             free copy of court dockets, which catches large cases well and misses some small ones. County filing counts are
