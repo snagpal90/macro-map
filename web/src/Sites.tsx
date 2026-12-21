@@ -275,7 +275,12 @@ function RingTable({ d }: { d: Loaded }) {
     { label: "Jobs per resident", ring: (m) => fmtValue(ratio(v(m, "lodes_jobs")?.value ?? null, v(m, "acs_pop")?.value ?? null), "ratio") },
   ];
   const cols: [string, Place | null][] = [["County", d.county], ["Metro", d.cbsa], ["US", d.us]];
+  // some states post a LODES year late; their tracts then show their latest earlier year
+  const jobsEnd = per.lodes_jobs?.end ? year(per.lodes_jobs.end) : null;
+  const jobsOldest = site.rings.map((r) => r.values.lodes_jobs?.oldest).filter((x): x is string => !!x).sort()[0];
+  const lag = jobsEnd && jobsOldest && year(jobsOldest) !== jobsEnd ? year(jobsOldest) : null;
   return (
+    <>
     <table className="ts-table">
       <thead><tr><th />{RINGS.map((m) => <th key={m} className="num">{m} mi</th>)}{cols.map(([k]) => <th key={k} className="num cmp">{k}</th>)}</tr></thead>
       <tbody>
@@ -289,6 +294,8 @@ function RingTable({ d }: { d: Loaded }) {
         <tr className="muted tiny-row"><td>Census tracts counted</td>{RINGS.map((m) => <td key={m} className="num">{site.rings.find((r) => r.miles === m)?.tracts ?? 0}</td>)}<td colSpan={3} /></tr>
       </tbody>
     </table>
+    {lag && <div className="muted small ts-note">Jobs for some tracts here are from {lag}: their state has not posted {jobsEnd} yet.</div>}
+    </>
   );
 }
 
