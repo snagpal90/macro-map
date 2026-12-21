@@ -18,6 +18,19 @@ Plan and architecture: see the plan doc shared in the project.
 | Raw archive | Cloudflare R2 | Untouched copy of every downloaded file. |
 | Web app | Cloudflare Pages (phase 2) | Map, rankings, correlations. |
 
+## Sites tab (one address)
+
+Type an address and get a market sheet: rings of 3, 5 and 10 miles built from census tracts (ACS 5-year, LODES jobs),
+points of interest nearby (Overture Maps places, OurAirports), and the county, metro and US numbers Overlay already loads.
+
+| Piece | Where |
+| --- | --- |
+| Address lookup | `web/functions/api/geocode.ts` (Census Geocoder, then OpenStreetMap Nominatim) |
+| Everything for one point | `public.mm_site(lat, lon, tract)` in `db/migrations/024_sites.sql` |
+| Jobs by workplace | `pipeline/loaders/lodes.py` (nightly; loads the newest year and the year five before) |
+| Points of interest | `pipeline/loaders/overture_places.py`, run by `.github/workflows/places.yml` (weekly check, monthly data) |
+| Page | `web/src/Sites.tsx` |
+
 ## Adding a layer
 
 1. If the source already has a loader, add an entry to `registry/metrics.yaml` with `status: live`.

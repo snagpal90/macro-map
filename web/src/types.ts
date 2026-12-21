@@ -159,6 +159,10 @@ export interface Api {
   reit(ticker: string): Promise<ReitDetail | null>;
   reitPoints(): Promise<ReitPoint[]>;
   banks(): Promise<BankData>;
+  cmbsLoans(f: CmbsFilter): Promise<CmbsLoanList>;
+  peerDist(level: Level, years: number): Promise<PeerDist>;
+  geocode(q: string): Promise<GeoMatch[]>;
+  site(lat: number, lon: number, tract: string | null): Promise<Site>;
 }
 
 export interface ReitSummary { ticker: string; name: string; sector: string; filed: string; properties: number; located: number }
@@ -199,7 +203,7 @@ export type Boundaries =
 
 /** FDIC call report CRE screen (Banks tab). Dollars are whole dollars; rates are fractions. */
 export type BankSeg = "mf" | "cre" | "cons" | "all";
-/** Order of the values in each Bank.seg array (matches mm_banks in db/migrations/022_banks.sql). */
+/** Order of the values in each Bank.seg array (matches mm_banks in db/migrations/026_banks.sql). */
 export const BANK_SEG_FIELDS = ["bal", "pct_loans", "pct_cap", "pd30", "nc", "pd_rate", "nc_rate", "nc_rate_yr", "nc_chg_q",
   "nc_chg_yoy", "nco_rate", "bal_chg_yoy", "score", "tier"] as const;
 export type BankSegField = typeof BANK_SEG_FIELDS[number];
@@ -213,4 +217,44 @@ export interface BankData {
   meta: { repdte: string; quarter: string; ex_names: Record<BankSeg, string[]>; updated_at: string } | null;
   trend: BankTrendRow[];
   banks: Bank[];
+}
+export interface CmbsFilter {
+  geo: string | null;
+  ptype: string | null;
+  months: number | null;
+  maxDscr: number | null;
+  status: "dq" | "late" | null;
+  limit?: number;
+}
+export interface CmbsLoan {
+  property_name: string | null; city: string | null; state: string | null; geo_id: string | null; ptype: string | null;
+  balance: number; maturity: string | null; status: string | null; dscr: number | null; occupancy: number | null;
+  modified: boolean | null; report_end: string | null; trust_cik: string; asset_number: string | null; deal: string | null;
+}
+export interface CmbsLoanList {
+  as_of: string | null;
+  summary: { properties: number; loans: number; balance: number; maturing_12m: number; dq: number };
+  by_type: { ptype: string; properties: number; balance: number }[];
+  rows: CmbsLoan[];
+}
+
+export interface PeerStat { stat: "level" | "growth" | "per1k"; years: number; end: string; start: string | null; peers: number; q: number[] }
+export interface PeerDist { level: Level; floor: number | null; layers: Record<string, PeerStat[]> }
+
+// ---- Sites tab (one address) ----
+export interface GeoMatch { label: string; lat: number; lon: number; tract: string | null; source: "census" | "osm" | "coords" }
+export interface RingValue { value: number | null; tracts: number; oldest?: string | null; same_start: number | null; same_end: number | null }
+export interface SiteRing { miles: number; tracts: number; values: Record<string, RingValue> }
+/** [category, flag, count within 3 mi, 5 mi, 10 mi] */
+export type PoiCount = [string, string | null, number, number, number];
+export interface PoiNear { cat: string; flag: string | null; name: string; lat: number; lon: number; mi: number }
+export interface Site {
+  lat: number; lon: number;
+  tract: string | null; county: string | null; cbsa: string | null; state: string | null;
+  names: Record<string, string>;
+  rings: SiteRing[];
+  ring_periods: Record<string, { start: string | null; end: string | null }>;
+  poi_counts: PoiCount[];
+  poi_near: PoiNear[];
+  poi_release: string | null;
 }

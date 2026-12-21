@@ -71,3 +71,38 @@ def test_store(conn):
     assert len(book) == 3 and book["balance"].sum() == 150e6
     book2 = ld.store_and_read(pd.DataFrame())
     assert len(book2) == 3
+
+
+def test_loan_list(conn):
+    from pipeline import db, registry
+    from pipeline.loaders.base import Context
+    from pipeline.loaders.sec_cmbs import SecCmbsLoader
+    db.upsert_geographies(conn, pd.DataFrame([("county:36061", "county", "36061", "New York County, New York", "36"),
+                                              ("county:36047", "county", "36047", "Kings County, New York", "36")],
+                                             columns=db.GEO_COLUMNS))
+    with conn.cursor() as cur:
+        cur.execute("""insert into core.geography (geo_id, level, code, name) values ('cbsa:35620', 'cbsa', '35620', 'New York metro')
+                       on conflict do nothing""")
+        cur.execute("""insert into core.geo_crosswalk (from_geo, to_geo, weight, method) values
+                       ('county:36061', 'cbsa:35620', 1, 'membership'), ('county:36047', 'cbsa:35620', 1, 'membership')""")
+    props = property_rows(parse_assets(XML), "123")
+    props["accession"], props["company"], props["filed"] = "0001-26-000001", "BANK 2026-BNK1", "2026-11-20"
+    ld = SecCmbsLoader(registry.load().metrics_for("sec_cmbs"), context=Context(conn))
+    book = ld.store_and_read(props.astype(str).replace({"None": None, "nan": None, "NaT": None}))
+    book["geo_id"] = ["county:36061", "county:36047", "county:36047"]
+    ld.store_places(book)
+
+    def q(*args):
+        with conn.cursor() as cur:
+            cur.execute("select public.mm_cmbs_loans(%s::text, %s::text, %s::int, %s::real, %s::text)", args)
+            return cur.fetchone()[0]
+
+    r = q(None, None, None, None, None)
+    assert r["summary"]["properties"] == 3 and r["summary"]["loans"] == 2 and r["rows"][0]["deal"] == "BANK 2026-BNK1"
+    assert q("cbsa:35620", None, None, None, None)["summary"]["balance"] == 150e6
+    assert q("county:36047", None, None, None, None)["summary"]["properties"] == 2
+    assert q("state:36", "OF", None, None, None)["rows"][0]["property_name"] == "One Tower"
+    assert q("state:36", None, None, None, None)["by_type"][0]["ptype"] == "OF"
+    assert q(None, None, None, 1.0, None)["summary"]["properties"] == 1          # DSCR 0.85 only
+    assert q(None, None, None, None, "dq")["summary"]["dq"] == 100e6
+    assert q(None, None, 1200, None, None)["summary"]["properties"] == 3

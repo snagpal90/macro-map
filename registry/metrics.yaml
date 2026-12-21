@@ -1301,3 +1301,22 @@ metrics:
     levels: [nation, state, cbsa, county]
     growth: diff
     status: live
+  # ---- Jobs by workplace (Census LODES) ----
+  lodes_jobs:
+    name: Jobs located here (LODES)
+    description: "All jobs counted at their place of work (Census LEHD LODES, workplace file). Used for jobs within 3, 5 and 10 miles of an address on the Sites tab. Yearly, about two years behind."
+    unit: jobs
+    source: lodes
+    role: driver
+    frequency: annual
+    levels: [county, tract]
+    status: live
+  lodes_office_jobs:
+    name: Office-sector jobs located here (LODES)
+    description: "Jobs at their place of work in information, finance and insurance, real estate, professional services and management of companies (NAICS 51-55). Census LEHD LODES."
+    unit: jobs
+    source: lodes
+    role: driver
+    frequency: annual
+    levels: [county, tract]
+    status: live

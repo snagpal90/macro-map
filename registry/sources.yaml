@@ -277,3 +277,18 @@ sources:
     schedule: daily
     lag: "Monthly; each trust files about 2-4 weeks after its reporting period. Public deals since late 2016 only (no 144A, no CRE CLOs)"
     stale_after_days: 70
+  lodes:
+    name: LEHD Origin-Destination Employment Statistics (LODES), jobs by workplace
+    agency: U.S. Census Bureau (Longitudinal Employer-Household Dynamics)
+    homepage: https://lehd.ces.census.gov/data/
+    schedule: weekly
+    lag: "Yearly, about two years after the reference year; states post on different schedules"
+    stale_after_days: 1100
+  overture_places:
+    name: Overture Maps places (points of interest)
+    agency: Overture Maps Foundation
+    homepage: https://docs.overturemaps.org/guides/places/
+    terms_note: "Open data (CDLA Permissive 2.0 / Apache 2.0 by source); attribution: Overture Maps Foundation"
+    schedule: monthly
+    lag: "Monthly releases; places are compiled from Meta, Microsoft, Foursquare and others, so closures can lag"
+    stale_after_days: 120

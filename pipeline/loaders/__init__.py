@@ -34,6 +34,8 @@ from .lbnl_queues import LbnlQueuesLoader
 from .fred import FredLoader
 from .irs_migration import IrsMigrationLoader
 from .zillow import ZillowLoader
+from .lodes import LodesLoader
+from .overture_places import OverturePlacesLoader
 
 # source_id -> loader class. A source without an entry here has only "planned" metrics.
 LOADERS = {
@@ -74,4 +76,6 @@ LOADERS = {
     "uscourts_bankruptcy": UsCourtsBankruptcyLoader,
     "courtlistener": CourtListenerCh11Loader,
     "sec_cmbs": SecCmbsLoader,
+    "lodes": LodesLoader,
+    "overture_places": OverturePlacesLoader,
 }
