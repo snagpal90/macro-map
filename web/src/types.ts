@@ -208,11 +208,14 @@ export type Boundaries =
 export type BankSeg = "mf" | "cre" | "cons" | "all";
 /** Order of the values in each Bank.seg array (matches mm_banks in db/migrations/026_banks.sql). */
 export const BANK_SEG_FIELDS = ["bal", "pct_loans", "pct_cap", "pd30", "nc", "pd_rate", "nc_rate", "nc_rate_yr", "nc_chg_q",
-  "nc_chg_yoy", "nco_rate", "bal_chg_yoy", "score", "tier"] as const;
+  "nc_chg_yoy", "nco_rate", "bal_chg_yoy", "score", "tier", "pd_chg_q"] as const;
+export type BankWarn = "cre_conc" | "cons_conc" | "unreal" | "wholesale" | "pd_rising";
 export type BankSegField = typeof BANK_SEG_FIELDS[number];
 export interface Bank {
   cert: number; name: string; city: string | null; state: string; metro: string | null; holding_co: string | null; website: string | null;
   status: string; assets: number | null; lev: number | null; nyc: boolean | null; note: string | null; note_as_of: string | null;
+  cre_growth_3y?: number | null; unreal_loss?: number | null; unreal_pct_t1?: number | null; wholesale_pct?: number | null;
+  warn?: BankWarn[];
   seg: Record<BankSeg, (number | null)[] | null>;
 }
 export interface BankTrendRow { repdte: string; segment: BankSeg; banks: number; bal: number; nc: number; pd30: number; bal_ex: number; nc_ex: number }
@@ -227,16 +230,22 @@ export interface CmbsFilter {
   months: number | null;
   maxDscr: number | null;
   status: "dq" | "late" | null;
+  maxDy?: number | null;
+  special?: boolean | null;
   limit?: number;
 }
 export interface CmbsLoan {
   property_name: string | null; city: string | null; state: string | null; geo_id: string | null; ptype: string | null;
   balance: number; maturity: string | null; status: string | null; dscr: number | null; occupancy: number | null;
   modified: boolean | null; report_end: string | null; trust_cik: string; asset_number: string | null; deal: string | null;
+  address?: string | null; zip?: string | null; units?: number | null; sqft?: number | null; debt_yield?: number | null;
+  noi?: number | null; value?: number | null; originator?: string | null; servicer?: string | null; ss_since?: string | null;
+  workout?: string | null; accession?: string | null;
 }
 export interface CmbsLoanList {
   as_of: string | null;
-  summary: { properties: number; loans: number; balance: number; maturing_12m: number; dq: number };
+  summary: { properties: number; loans: number; balance: number; maturing_12m: number; dq: number;
+    dscr_reported?: number; dscr_below_115?: number; dy_reported?: number; debt_yield?: number | null; refi_gap?: number; special?: number };
   by_type: { ptype: string; properties: number; balance: number }[];
   rows: CmbsLoan[];
 }

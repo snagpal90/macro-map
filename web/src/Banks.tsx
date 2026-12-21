@@ -1,9 +1,19 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { BANK_SEG_FIELDS, type Api, type Bank, type BankData, type BankSeg, type BankSegField } from "./types";
+import { BANK_SEG_FIELDS, type Api, type Bank, type BankData, type BankSeg, type BankSegField, type BankWarn } from "./types";
 import { fmtValue } from "./format";
 
-type SortKey = "name" | "assets" | "lev" | BankSegField;
-type View = "flagged" | "all" | "nyc";
+type SortKey = "name" | "assets" | "lev" | "warn" | BankSegField;
+type View = "flagged" | "all" | "nyc" | "warn";
+
+/** Early warnings: things that tend to come before CRE losses. Thresholds in pipeline/loaders/fdic_banks.py (WARN). */
+const WARNS: Record<BankWarn, { short: string; long: string }> = {
+  cre_conc: { short: "CRE 3x + fast growth", long: "All CRE at 3x+ capital and up 50%+ in 3 years (the regulators' 2006 concentration test)" },
+  cons_conc: { short: "Construction 1x", long: "Construction loans at 1x+ capital (the regulators' construction threshold)" },
+  unreal: { short: "Securities losses", long: "Unrealized losses on AFS and HTM securities at 35%+ of Tier 1 capital" },
+  wholesale: { short: "Wholesale funded", long: "FHLB advances plus brokered deposits at 25%+ of liabilities" },
+  pd_rising: { short: "Past dues rising", long: "CRE 30-89 day past dues up 1pp+ in a quarter, to 1%+ of CRE loans" },
+};
+const warnsOf = (b: Bank) => b.warn ?? [];
 
 const SEGS: { k: BankSeg; label: string; long: string; conc: string }[] = [
   { k: "mf", label: "Multifamily", long: "multifamily (5+ unit) loans", conc: "Multifamily loans" },
@@ -45,11 +55,12 @@ export default function Banks({ api }: { api: Api }) {
   const states = useMemo(() => [...new Set((d?.banks ?? []).map((b) => b.state))].filter(Boolean).sort(), [d]);
   const withBook = useMemo(() => (d?.banks ?? []).filter((b) => (sv(b, seg, "bal") ?? 0) > 0), [d, seg]);
   const flagged = useMemo(() => withBook.filter((b) => tierOf(b, seg) >= 1 && tierOf(b, seg) <= 3).length, [withBook, seg]);
+  const warned = useMemo(() => withBook.filter((b) => warnsOf(b).length > 0).length, [withBook]);
   const rows = useMemo(() => {
     const ql = q.trim().toLowerCase();
     const val = (b: Bank): string | number | null => sort.k === "name" ? b.name.toLowerCase() : sort.k === "assets" ? b.assets
-      : sort.k === "lev" ? b.lev : sv(b, seg, sort.k);
-    return withBook.filter((b) => (view !== "flagged" || (tierOf(b, seg) >= 1 && tierOf(b, seg) <= 3)) && (view !== "nyc" || b.nyc)
+      : sort.k === "lev" ? b.lev : sort.k === "warn" ? warnsOf(b).length : sv(b, seg, sort.k);
+    return withBook.filter((b) => (view !== "flagged" || (tierOf(b, seg) >= 1 && tierOf(b, seg) <= 3)) && (view !== "nyc" || b.nyc) && (view !== "warn" || warnsOf(b).length > 0)
       && (tier == null || tierOf(b, seg) === tier) && (!st || b.state === st)
       && (!ql || `${b.name} ${b.city ?? ""} ${b.metro ?? ""} ${b.holding_co ?? ""}`.toLowerCase().includes(ql)))
       .sort((a, b) => {
@@ -124,6 +135,8 @@ export default function Banks({ api }: { api: Api }) {
           </div>
           <div className="chips">
             <button className={"chip-btn" + (view === "flagged" ? " on" : "")} onClick={() => { setView("flagged"); setTier(null); }}>Distress candidates · {flagged}</button>
+            <button className={"chip-btn" + (view === "warn" ? " on" : "")} onClick={() => { setView("warn"); setTier(null); setSort({ k: "warn", desc: true }); }}
+              title="Banks tripping at least one forward-looking warning: fast CRE growth at high concentration, heavy construction, securities losses, wholesale funding, rising past dues">Early warnings · {warned}</button>
             <button className={"chip-btn" + (view === "nyc" ? " on" : "")} onClick={() => setView("nyc")} title="Headquartered in the New York metro with multifamily at least 15% of loans and $50M. A proxy: call reports don't identify rent-stabilized loans.">NYC metro multifamily lenders</button>
             <button className={"chip-btn" + (view === "all" ? " on" : "")} onClick={() => setView("all")}>All banks · {withBook.length.toLocaleString()}</button>
             <span className="muted small chip-sep">Tier</span>
@@ -141,7 +154,7 @@ export default function Banks({ api }: { api: Api }) {
                 {th("nc", "Noncurrent")}{th("nc_rate", "Noncurr. %")}{th("pd_rate", "30-89 days", true, "Early-stage delinquency, % of these loans")}
                 {th("nc_chg_yoy", "Chg YoY", true, "Change in the noncurrent rate over four quarters")}
                 {th("nco_rate", "Charge-offs", true, "Year-to-date net charge-offs, annualized, % of these loans")}
-                {th("lev", "T1 leverage")}{th("assets", "Assets")}
+                {th("lev", "T1 leverage")}{th("warn", "Warnings", true, "Forward-looking warnings this bank trips (bank-wide, not per loan type). Open a row for detail.")}{th("assets", "Assets")}
               </tr></thead>
               <tbody>
                 {rows.slice(0, limit).map((b) => {
@@ -163,10 +176,11 @@ export default function Banks({ api }: { api: Api }) {
                         <td className="num">{pp(sv(b, seg, "nc_chg_yoy"))}</td>
                         <td className="num">{pct(sv(b, seg, "nco_rate"))}</td>
                         <td className="num">{pct(b.lev)}</td>
+                        <td className="num" title={warnsOf(b).map((w) => WARNS[w].long).join("\n")}>{warnsOf(b).length ? <span className="tag warn">{warnsOf(b).length}</span> : "–"}</td>
                         <td className="num">{money(b.assets)}</td>
                       </tr>
                       {open === b.cert && (
-                        <tr className="bank-detail"><td colSpan={12}>
+                        <tr className="bank-detail"><td colSpan={13}>
                           <div><b>{TIERS[t]} on {segInfo.label}.</b> {b.status !== "Active" ? `${b.status}. ` : ""}
                             {b.holding_co ? `Holding company: ${b.holding_co}. ` : ""}{b.metro ? `${b.metro}. ` : ""}
                             {segInfo.label} is {pct(sv(b, seg, "pct_loans"))} of loans. Noncurrent rate a year ago {pct(sv(b, seg, "nc_rate_yr"))};
@@ -175,6 +189,12 @@ export default function Banks({ api }: { api: Api }) {
                               `${s.label} ${money(sv(b, s.k, "bal"))} (${pct(sv(b, s.k, "nc_rate"))} noncurrent, tier ${tierOf(b, s.k) || "n/a"})`).join("; ") || "none"}.
                             {" "}<a href={`https://banks.data.fdic.gov/bankfind-suite/bankfind/details/${b.cert}`} target="_blank" rel="noreferrer">FDIC record</a>
                             {b.website ? <> · <a href={b.website.startsWith("http") ? b.website : `https://${b.website}`} target="_blank" rel="noreferrer">website</a></> : null}</div>
+                          <div className="bank-fwd"><span className="muted small">Forward signals (whole bank):</span>{" "}
+                            All CRE {b.cre_growth_3y == null ? "growth n/a" : `${b.cre_growth_3y >= 0 ? "up" : "down"} ${pct(Math.abs(b.cre_growth_3y), 0)} in 3 years`} at {mult(sv(b, "all", "pct_cap"))} capital;
+                            {" "}construction {mult(sv(b, "cons", "pct_cap"))} capital; unrealized securities losses {money(b.unreal_loss)} ({pct(b.unreal_pct_t1, 0)} of Tier 1);
+                            {" "}FHLB plus brokered {pct(b.wholesale_pct, 0)} of liabilities; CRE 30-89 day rate {pp(sv(b, "all", "pd_chg_q"))} last quarter.
+                            {warnsOf(b).length > 0 && <div className="chips">{warnsOf(b).map((w) => <span key={w} className="tag warn" title={WARNS[w].long}>{WARNS[w].short}</span>)}</div>}
+                          </div>
                           {b.note && <div className="bank-note"><span className="muted small">Note on multifamily{b.note_as_of ? ` (written on ${b.note_as_of} data${b.note_as_of !== d.meta!.quarter ? ", may be out of date" : ""})` : ""}:</span> {b.note}</div>}
                         </td></tr>
                       )}
@@ -190,6 +210,8 @@ export default function Banks({ api }: { api: Api }) {
               Investor CRE means loans on non-owner-occupied nonfarm nonresidential property; call reports don't split it by property type.
               Noncurrent means 90+ days past due or nonaccrual, which is not the same as a loss. Small books are lumpy.
               Score and tiers are Overlay Calc (construction counts as concentrated from 0.5x capital, all CRE from 3x, the regulators' guideline); notes are written by hand.
+              Early warnings: the CRE and construction tests follow the regulators' 2006 guidance; the securities-loss, wholesale-funding and past-due thresholds are ours.
+              Unrealized losses compare amortized cost to fair value; most banks under $700B don't count AFS losses against regulatory capital, and none count HTM.
             </div>
           </div>
         </>

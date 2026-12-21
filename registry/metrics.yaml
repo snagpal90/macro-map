@@ -1246,6 +1246,36 @@ metrics:
     levels: [nation, state, cbsa, county]
     growth: diff
     status: live
+  cmbs_dscr_below_115_pct:
+    name: "CMBS loans under 1.15x DSCR (%)"
+    description: "Share of CMBS balance (loans reporting a DSCR) where the most recent NOI covers debt service less than 1.15 times: thin coverage, a common lender trigger for cash sweeps."
+    unit: percent
+    source: sec_cmbs
+    role: outcome
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  cmbs_debt_yield_pct:
+    name: "CMBS debt yield (%)"
+    description: "Balance-weighted debt yield: the most recent NOI the servicer reported (annualized when it covers part of a year) divided by today's loan balance. Lenders typically want 8-10%+ to refinance."
+    unit: percent
+    source: sec_cmbs
+    role: outcome
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
+  cmbs_refi_gap_pct:
+    name: "CMBS refi gap: maturing, debt yield under 8% (%)"
+    description: "Share of CMBS balance that matures in the next 12 months with a debt yield under 8%: loans that likely can't refinance at their current balance without new equity. Overlay Calc; 8% is our threshold."
+    unit: percent
+    source: sec_cmbs
+    role: outcome
+    frequency: monthly
+    levels: [nation, state, cbsa, county]
+    growth: diff
+    status: live
 
   # ---- Towers & wireless ----
   towers_standing:

@@ -168,7 +168,7 @@ export const demoApi: Api = {
     }));
     // [bal, pct_loans, pct_cap, pd30, nc, pd_rate, nc_rate, nc_rate_yr, nc_chg_q, nc_chg_yoy, nco_rate, bal_chg_yoy, score, tier]
     const row = (bal: number, capx: number, rate: number, tier: number, score: number) =>
-      [bal, 0.25, capx, bal * 0.01, bal * rate, 0.01, rate, rate * 0.5, 0.002, rate * 0.5, 0.004, -0.05, score, tier];
+      [bal, 0.25, capx, bal * 0.01, bal * rate, 0.01, rate, rate * 0.5, 0.002, rate * 0.5, 0.004, -0.05, score, tier, 0.004];
     return delay({
       meta: { repdte: "2026-09-30", quarter: "Q3-26", updated_at: "2026-12-15T10:00:00Z",
         ex_names: { mf: ["Demo Savings Bank", "Sample Federal"], cre: ["Big National Bank", "Demo Savings Bank"], cons: ["Big National Bank", "Sample Federal"], all: ["Demo Savings Bank", "Big National Bank"] } },
@@ -176,9 +176,11 @@ export const demoApi: Api = {
       banks: [
         { cert: 1, name: "Demo Savings Bank", city: "New York", state: "NY", metro: "New York-Newark-Jersey City, NY-NJ", holding_co: "Demo Bancorp", website: "",
           status: "Active", assets: 8.7e10, lev: 0.093, nyc: true, note: "Sample note.", note_as_of: "Q3-26",
+          cre_growth_3y: 0.12, unreal_loss: 2.1e9, unreal_pct_t1: 0.27, wholesale_pct: 0.31, warn: ["cre_conc", "wholesale"],
           seg: { mf: row(2.6e10, 2.9, 0.084, 1, 77), cre: row(4.3e9, 0.5, 0.07, 1, 55), cons: row(1.3e9, 0.15, 0.09, 1, 52), all: row(3.2e10, 3.5, 0.082, 1, 80) } },
         { cert: 2, name: "Sample Community Bank", city: "Austin", state: "TX", metro: "Austin-Round Rock-San Marcos, TX", holding_co: "", website: "",
           status: "Active", assets: 2.1e9, lev: 0.11, nyc: false, note: null, note_as_of: null,
+          cre_growth_3y: 0.64, unreal_loss: 4e7, unreal_pct_t1: 0.18, wholesale_pct: 0.08, warn: ["cre_conc"],
           seg: { mf: row(3.1e8, 1.4, 0.023, 3, 52), cre: row(6e8, 2.6, 0.004, 4, 30), cons: null, all: row(9.1e8, 4.0, 0.011, 4, 41) } },
       ],
     });
@@ -263,6 +265,8 @@ export const demoApi: Api = {
     const base = DEMO_LOANS.filter((l) => geoOk(l)
       && (f.months == null || (l.maturity ?? "9999") <= horizon(f.months))
       && (f.maxDscr == null || (l.dscr != null && l.dscr < f.maxDscr))
+      && (f.maxDy == null || (l.debt_yield != null && l.debt_yield < f.maxDy))
+      && (!f.special || l.ss_since != null)
       && (!f.status || (f.status === "dq" ? DQ : LATE).includes(l.status ?? "")));
     const rows = base.filter((l) => !f.ptype || l.ptype === f.ptype).sort((a, b) => b.balance - a.balance);
     const sum = (xs: CmbsLoan[]) => xs.reduce((a, l) => a + l.balance, 0);
@@ -271,7 +275,11 @@ export const demoApi: Api = {
     return delay({
       as_of: "2026-11-30",
       summary: { properties: rows.length, loans: rows.length, balance: sum(rows),
-        maturing_12m: sum(rows.filter((l) => (l.maturity ?? "9999") <= horizon(12))), dq: sum(rows.filter((l) => DQ.includes(l.status ?? ""))) },
+        maturing_12m: sum(rows.filter((l) => (l.maturity ?? "9999") <= horizon(12))), dq: sum(rows.filter((l) => DQ.includes(l.status ?? ""))),
+        dscr_reported: sum(rows.filter((l) => l.dscr != null)), dscr_below_115: sum(rows.filter((l) => l.dscr != null && l.dscr < 1.15)),
+        dy_reported: sum(rows), debt_yield: rows.length ? rows.reduce((a, l) => a + l.balance * (l.debt_yield ?? 0), 0) / sum(rows) : null,
+        refi_gap: sum(rows.filter((l) => (l.maturity ?? "9999") <= horizon(12) && (l.debt_yield ?? 1) < 0.08)),
+        special: sum(rows.filter((l) => l.ss_since != null)) },
       by_type: [...types.entries()].map(([ptype, xs]) => ({ ptype, properties: xs.length, balance: sum(xs) })).sort((a, b) => b.balance - a.balance),
       rows: rows.slice(0, f.limit ?? 500),
     });
@@ -397,5 +405,8 @@ const DEMO_LOANS: CmbsLoan[] = Array.from({ length: 60 }, (_, i) => {
     ptype: types[Math.floor(r(6) * types.length)], balance: Math.round(5e6 + Math.pow(r(7), 2) * 2.5e8),
     maturity: `${y}-${String(m).padStart(2, "0")}-01`, status, dscr: Math.round((0.6 + r(8) * 2.2) * 100) / 100,
     occupancy: Math.round(60 + r(9) * 40), modified: r(10) < 0.08, report_end: "2026-11-30", trust_cik: "1000",
-    asset_number: String(i + 1), deal: `DEMO 20${17 + Math.floor(r(11) * 8)}-C${Math.floor(r(12) * 30)}` };
+    asset_number: String(i + 1), deal: `DEMO 20${17 + Math.floor(r(11) * 8)}-C${Math.floor(r(12) * 30)}`,
+    address: `${100 + i * 7} Main St`, zip: "00000", units: null, sqft: null, debt_yield: Math.round((0.04 + r(13) * 0.1) * 1000) / 1000,
+    noi: null, value: Math.round(8e6 + Math.pow(r(7), 2) * 3.5e8), originator: "Demo Lender", servicer: "Demo Servicing",
+    ss_since: status === "3" || status === "5" ? "2026-06-15" : null, workout: null, accession: null };
 });

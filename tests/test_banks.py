@@ -5,9 +5,10 @@ import zipfile
 
 import pandas as pd
 
-from pipeline.loaders.fdic_banks import FIELDS, qlabel, quarter_ends, score, trend
+from pipeline.loaders.fdic_banks import FIELDS, WARN, qlabel, quarter_ends, score, trend
 
-BASE = {"ASSET": 1e6, "LNLSGR": 8e5, "EQ": 1e5, "RBCT1J": 9e4, "RBC1AAJ": 9.0, "RBCRWAJ": 13.0, "LNATRES": 1e4, "NCLNLS": 4e4, "ROA": 0.5}
+BASE = {"ASSET": 1e6, "LNLSGR": 8e5, "EQ": 1e5, "RBCT1J": 9e4, "RBC1AAJ": 9.0, "RBCRWAJ": 13.0, "LNATRES": 1e4, "NCLNLS": 4e4, "ROA": 0.5,
+        "LIAB": 9e5, "BRO": 0, "OTHBFHLB": 0, "SCAA": 0, "SCAF": 0, "SCHA": 0, "SCHF": 0}
 
 
 def bank(cert, name, city, st, q, mf=(0, 0, 0, 0, 0), cre=(0, 0, 0, 0, 0), cons=(0, 0, 0, 0, 0), **kw):
@@ -82,4 +83,24 @@ def test_write_and_read(conn):
     b = out["banks"][0]
     assert b["nyc"] is True and b["note"] == "hi"
     mf = b["seg"]["mf"]                  # [bal, pct_loans, pct_cap, pd30, nc, ..., score, tier]
-    assert mf[0] == 4e8 and mf[4] == 32e6 and mf[-1] == 1 and b["seg"]["cre"] is None
+    assert mf[0] == 4e8 and mf[4] == 32e6 and mf[13] == 1 and b["seg"]["cre"] is None
+    assert b["warn"] == [] and "unreal_pct_t1" in b
+
+
+def test_forward_warnings():
+    q, p, old = "20260930", "20260630", "20230930"
+    big = dict(cre=(2.4e5, 5e3, 0, 0, 0), cons=(1.2e5, 0, 0, 0, 0))             # all CRE 3.6x capital (1e5), construction 1.2x
+    fin = fins({
+        q: [bank(1, "BANK A", "X", "NY", q, mf=(0, 0, 0, 0, 0), **big, SCAA=5e4, SCAF=3e4, SCHA=2e4, SCHF=1.5e4, BRO=2e5, OTHBFHLB=5e4),
+            bank(2, "BANK B", "Y", "TX", q, cre=(1e5, 0, 0, 0, 0))],
+        p: [bank(1, "BANK A", "X", "NY", p, **dict(big, cre=(2.4e5, 0, 0, 0, 0))), bank(2, "BANK B", "Y", "TX", p, cre=(1e5, 0, 0, 0, 0))],
+        old: [bank(1, "BANK A", "X", "NY", old, cre=(1.5e5, 0, 0, 0, 0), cons=(5e4, 0, 0, 0, 0)), bank(2, "BANK B", "Y", "TX", old, cre=(1e5, 0, 0, 0, 0))],
+    })
+    b = score(fin, pd.DataFrame(), pd.DataFrame(), {}).set_index("cert")
+    a = b.loc[1]
+    assert abs(a.cre_growth_3y - 0.8) < 1e-9                                      # 3.6e5 vs 2.0e5
+    assert a.unreal_loss == 25e6 and abs(a.unreal_pct_t1 - 25e3 / 9e4) < 1e-9
+    assert abs(a.wholesale_pct - 2.5e5 / 9e5) < 1e-9
+    assert set(a.warn) == {"cre_conc", "cons_conc", "wholesale", "pd_rising"}     # unrealized 28% of T1: under 35%
+    assert b.loc[2].warn == [] and abs(b.loc[2].cre_growth_3y) < 1e-9
+    assert set(WARN) >= set(a.warn)
