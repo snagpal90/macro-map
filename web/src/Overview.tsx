@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { fmtPeriod, fmtValue } from "./format";
 import { PctBar, Spark } from "./PlacePanel";
-import { buildFacts, buildRows, COUNTY_METRICS, countyChange, periodOf, shortPlace, signed, STORY_METROS, unsourced, yearAgo, type OverviewData, type OverviewDoc, type StoryBlock } from "./overviewData";
+import { buildFacts, buildRows, COUNTY_METRICS, countyChange, periodOf, shortPlace, signed, unsourced, yearAgo, type OverviewData, type OverviewDoc, type StoryBlock } from "./overviewData";
 import { clearJob, jobFor, onJobs, writeStory } from "./overviewWriter";
 import type { Api, MarketNote, MarketOverview, MetroCounty, Metric, Place } from "./types";
 
@@ -228,7 +228,7 @@ export default function Overview({ api, geoId, metrics, us, onClose, onPickMetri
     mig && migM && ["Net moves from the rest of the US", fmtValue(mig[mig.length - 1][1], "people"), "people", periodOf(migM, mig[mig.length - 1][0])],
   ].filter(Boolean) as string[][];
   const go = (id: string) => top.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  const canWrite = !!story && !story.private && STORY_METROS.has(geoId);
+  const canWrite = !!story && !story.private;
   const start = () => writeStory(api, geoId, place.name, facts, story?.notes ?? []);
   const secs = job ? Math.round((Date.now() - job.started) / 1000) : 0;
 
@@ -285,7 +285,7 @@ export default function Overview({ api, geoId, metrics, us, onClose, onPickMetri
         </section>
 
         {!story ? <div className="muted">Loading the story…</div> : story.private ? <div className="ov-empty">The written story and notes are private to Overlay's owner.</div>
-          : !doc ? <div className="ov-empty">{canWrite ? "No story has been written for this metro yet." : "The written story is being tried on Virginia Beach-Norfolk first. It isn't switched on for this metro yet."}{writer}</div> : <>
+          : !doc ? <div className="ov-empty">No story has been written for this metro yet. Claude can research and write one from this metro's numbers, recent news and your notes.{writer}</div> : <>
             <section id="ov-news" className="ov-sec">
               <h2>What's happening</h2>
               <p className="ov-lead">Dated news, each item linked to where it came from. The colored label is our read of what it means for apartment owners.</p>

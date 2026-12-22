@@ -30,9 +30,6 @@ export interface OverviewDoc extends StoryDraft {
   searches: number | null;
 }
 
-/** Metros where the written story is switched on. Virginia Beach-Norfolk is the pilot; add ids here to extend it. */
-export const STORY_METROS = new Set(["cbsa:47260"]);
-
 // ---- The numbers ----
 export const GROUPS: { title: string; metrics: string[]; cycle?: (keyof typeof CYCLE)[] }[] = [
   { title: "Rents and home prices", metrics: ["zori_mf", "zori", "zhvi", "rdc_active_listings", "rdc_days_on_market", "rdc_price_cut_share"], cycle: ["mf_rent_6m", "rent_vs_peak", "gross_yield"] },
