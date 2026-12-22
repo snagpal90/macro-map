@@ -74,6 +74,9 @@ function Main({ email }: { email: string | null }) {
   const [win, setWin] = useState<[string, string] | null>(h0.s && h0.e ? [h0.s, h0.e] : null);
   const [period, setPeriod] = useState<string | null>(h0.p ?? null);
   const [selected, setSelected] = useState<string | null>(h0.sel ?? null);
+  const [screenEnc, setScreenEnc] = useState<string | null>(h0.scr ?? null);
+  // Screen results colored on the map until cleared
+  const [screenMap, setScreenMap] = useState<{ level: Level; codes: Set<string>; label: string } | null>(null);
   const [distressView, setDistressView] = useState<DistressView>(h0.dv === "cmbs" ? "cmbs" : "ch11");
   // Sites tab: the address being looked at, kept in the link as at=lat,lon (+ addr label and geocoder tract)
   const [siteAt, setSiteAt] = useState<{ lat: number; lon: number; label: string; tract: string | null } | null>(() => {
@@ -214,6 +217,7 @@ function Main({ email }: { email: string | null }) {
     if (win) { p.set("s", win[0]); p.set("e", win[1]); }
     if (period) p.set("p", period);
     if (selected) p.set("sel", selected);
+    if (tab === "screen" && screenEnc) p.set("scr", screenEnc);
     if (tab === "distress" && distressView === "cmbs") p.set("dv", "cmbs");
     if (tab === "sites" && siteAt) {
       p.set("at", `${siteAt.lat},${siteAt.lon}`);
@@ -221,7 +225,7 @@ function Main({ email }: { email: string | null }) {
       if (siteAt.tract) p.set("tr", siteAt.tract);
     }
     history.replaceState(null, "", "#" + p.toString());
-  }, [metric, metricId, mode, geo, tab, years, win, period, selected, distressView, siteAt]);
+  }, [metric, metricId, mode, geo, tab, years, win, period, selected, screenEnc, distressView, siteAt]);
 
   // Colors
   const rowByCode = useMemo(() => new Map((rows ?? []).map((r) => [r.code, r])), [rows]);
@@ -365,6 +369,14 @@ function Main({ email }: { email: string | null }) {
   useEffect(() => setHover(null), [level, metric]);
 
   const emptyBins = useMemo(() => new Map<string, number>(), []);
+  const screenOn = !!screenMap && level === screenMap.level;
+  const screenBins = useMemo(() => {
+    if (!screenMap) return null;
+    const top = theme.sequential.length - 1;
+    const bins = new Map<string, number>(), tv = new Map<string, number>();
+    for (const c of screenMap.codes) { bins.set(c, top); tv.set(c, 1); }
+    return { bins, tvals: tv };
+  }, [screenMap, theme]);
 
   function pickStart(v: StartView) {
     setStartId(v.id);
@@ -575,13 +587,26 @@ function Main({ email }: { email: string | null }) {
       </div>
       <main className="stage">
         <div className="map-wrap">
-          <MapView boundaries={boundaries} level={level ?? "state"} bins={flowScale?.bins ?? scale?.bins ?? emptyBins} tvals={flowScale?.tvals ?? tvals} colors={flowScale?.colors ?? scale?.colors ?? SEQUENTIAL}
+          <MapView boundaries={boundaries} level={level ?? "state"}
+            bins={screenOn ? screenBins!.bins : flowScale?.bins ?? scale?.bins ?? emptyBins}
+            tvals={screenOn ? screenBins!.tvals : flowScale?.tvals ?? tvals}
+            colors={screenOn ? theme.sequential : flowScale?.colors ?? scale?.colors ?? SEQUENTIAL}
             smooth={view.smooth} threeD={view.threeD} dark={view.dark} grid={view.grid} gridUrl={DEMO ? undefined : "/tiles/grid.pmtiles"}
             freight={view.freight} flows={view.flows} freightUrl={DEMO ? undefined : "/tiles/freight.pmtiles"}
             towers={view.towers} towersUrl={DEMO ? undefined : "/tiles/towers.pmtiles"}
             reits={view.reits ? reitPts : null} reitFilter={reitFilter}
             selected={selected} fitTo={fitTo} onHover={setHover} onSelect={(g) => selectPlace(g)} onZoom={setZoom} blankBasemap={api.demo} />
-          {metric && flowScale && flows && (
+          {screenOn && screenMap && (
+            <div className="legend screen-legend">
+              <div className="legend-title">Screen: <b>{screenMap.label}</b></div>
+              <div className="muted small">{screenMap.codes.size.toLocaleString()} {LEVEL_NAMES[screenMap.level].toLowerCase()} pass, shaded; the rest are blank.</div>
+              <div className="row gap" style={{ marginTop: 8 }}>
+                <button className="btn small-btn" onClick={() => setTab("screen")}>Back to screen</button>
+                <button className="btn small-btn" onClick={() => setScreenMap(null)}>Clear</button>
+              </div>
+            </div>
+          )}
+          {!screenOn && metric && flowScale && flows && (
             <div className="legend">
               <div className="legend-title">Net moves with {selName}<span className="muted"> · {flows.year ?? ""}</span></div>
               <div className={"ramp" + (view.smooth ? " smooth" : "")}
@@ -595,7 +620,7 @@ function Main({ email }: { email: string | null }) {
               <div className="legend-foot">IRS tax-return moves between named county pairs. Click a county elsewhere to switch.</div>
             </div>
           )}
-          {metric && !flowScale && (
+          {!screenOn && metric && !flowScale && (
             <div className="legend">
               <div className="legend-title">
                 {growthMode ? (metric.growth === "none" ? perCapLabel(metric) : "Growth percentile") : (period_ ? fmtPeriod(period_, metric.frequency) : "")}
@@ -706,7 +731,9 @@ function Main({ email }: { email: string | null }) {
         )}
         {tab === "distress" && <Distress api={api} onShowLayer={(id) => { setMetricId(id); setTab("map"); }}
           view={distressView} onView={setDistressView} place={place ? { geo_id: place.geo_id, name: place.name } : null} onPlace={setSelected} />}
-        {tab === "screen" && <Screen api={api} metrics={mapMetrics} onOpenPlace={(g) => selectPlace(g)} />}
+        {tab === "screen" && <Screen api={api} metrics={mapMetrics} onOpenPlace={(g) => selectPlace(g)}
+          initial={screenEnc} onState={setScreenEnc}
+          onShowOnMap={(lv, codes, label) => { setScreenMap({ level: lv, codes: new Set(codes), label }); setGeo(lv); setTab("map"); }} />}
         {tab === "banks" && <Banks api={api} />}
         {tab === "projections" && <Projections api={api} />}
         {tab === "reits" && <Reits api={api} onShowOnMap={(t) => { setReitFilter(t); setView((v) => ({ ...v, reits: true })); setTab("map"); }} />}
