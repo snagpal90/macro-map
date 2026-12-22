@@ -92,6 +92,7 @@ def main(argv=None) -> int:
     sub.add_parser("sync-studies")
     sub.add_parser("report")
     sub.add_parser("derive")
+    sub.add_parser("changes", help="work out what the newest releases changed (the app's What's new page)")
     run = sub.add_parser("run")
     run.add_argument("--source", action="append", help="source_id; repeatable. Default: every source with a loader")
     run.add_argument("--dry-run", action="store_true")
@@ -138,6 +139,11 @@ def main(argv=None) -> int:
         from . import derive
         with db.connect() as conn:
             print(json.dumps({"derived_rows": derive.run(conn)}))
+        return 0
+    if args.cmd == "changes":
+        from . import changes
+        with db.connect() as conn:
+            print(json.dumps(changes.run(conn)))
         return 0
     if args.cmd == "report":
         with db.connect() as conn, conn.cursor() as cur:

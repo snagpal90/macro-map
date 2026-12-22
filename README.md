@@ -31,6 +31,13 @@ points of interest nearby (Overture Maps places, OurAirports), and the county, m
 | Points of interest | `pipeline/loaders/overture_places.py`, run by `.github/workflows/places.yml` (weekly check, monthly data) |
 | Page | `web/src/Sites.tsx` |
 
+## What's new (Data tab)
+
+What each update changed: layers with a newer period, the places whose growth swung most, revisions to older values and
+files held back by a quality check. After every load `python -m pipeline changes` compares the values before and after
+that day's releases (the value store keeps every vintage) and saves a summary to `core.data_change` (migration 032). The
+page reads it through `mm_data_changes` and `mm_data_change`. How swings are measured: top of `pipeline/changes.py`.
+
 ## Studies and the Projections tab
 
 Research built on the data lives in `studies/<name>/` (code, results and a README). A study that the app shows
