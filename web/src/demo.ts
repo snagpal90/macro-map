@@ -1,5 +1,5 @@
 // Made-up data for trying the app without a database. Every number here is synthetic.
-import type { Deal, Api, Boundaries, CmbsLoan, Frame, Idea, Level, Metric, PeerStat, Place, PoiCount, PoiNear, Site } from "./types";
+import type { ChangeDetail, DataChange, DataChanges, Swing, Deal, Api, Boundaries, CmbsLoan, Frame, Idea, Level, Metric, PeerStat, Place, PoiCount, PoiNear, Site } from "./types";
 
 const years = Array.from({ length: 16 }, (_, i) => `${2010 + i}-07-01`);
 const levelsOf = (lv: Level[]) => Object.fromEntries(lv.map((l) => [l, years])) as Metric["levels"];
@@ -77,6 +77,32 @@ const demoDeals: Deal[] = [
     updated_at: "2026-12-21T20:15:00Z", versions: 1 },
 ];
 
+const demoDay = (ago: number) => new Date(Date.now() - ago * 864e5).toISOString().slice(0, 10);
+const swing = (geo_id: string, name: string, value: number, chg: number, prev_chg: number): Swing =>
+  ({ geo_id, name, value, prev: value / (1 + chg / 1200), chg, prev_chg, swing: chg - prev_chg });
+const demoUp = [swing("state:48", "Texas", 312400, 4.1, 2.9), swing("state:39", "Ohio", 228900, 5.6, 4.8)];
+const demoDown = [swing("state:12", "Florida", 384100, -2.2, -0.9), swing("state:04", "Arizona", 421700, 0.4, 1.2)];
+function demoChanges(): DataChanges {
+  const base = { frequency: "monthly" as const, is_flow: false, source: "Demo data", level: "state" as const, new_periods: 1, new_values: 51, revised_places: 0, revised_values: 0 };
+  const rows: DataChange[] = [
+    { ...base, day: demoDay(0), metric_id: "zhvi", name: "Home value (Zillow ZHVI)", unit: "usd", growth: "pct", kind: "new_period", latest_period: "2026-11-01", prev_period: "2026-10-01",
+      revised_values: 214, revised_places: 48, summary: { method: "swing", compared: 51, typical_revision: 0.2, up: demoUp[0], down: demoDown[0] } },
+    { ...base, day: demoDay(0), level: "nation", metric_id: "zhvi", name: "Home value (Zillow ZHVI)", unit: "usd", growth: "pct", kind: "new_period", latest_period: "2026-11-01", prev_period: "2026-10-01",
+      new_values: 1, summary: { us: { value: 366100, prev: 365400, chg: 1.4, prev_chg: 1.2, swing: 0.2 } } },
+    { ...base, day: demoDay(0), metric_id: "laus_unemployment_rate", name: "Unemployment rate", unit: "percent", growth: "diff", kind: "revised", latest_period: "2026-10-01", prev_period: "2026-10-01",
+      new_periods: 0, new_values: 0, revised_values: 37, revised_places: 22, summary: { typical_revision: 0.1 } },
+    { ...base, day: demoDay(6), metric_id: "pop_total", name: "Population", unit: "people", frequency: "annual", growth: "pct", kind: "new_layer", latest_period: "2025-07-01", prev_period: null,
+      new_periods: 16, new_values: 816, summary: { first_period: "2010-07-01", places: 51 } },
+  ];
+  return { last_checked: new Date().toISOString(), days: [{ day: demoDay(0), updated_at: new Date().toISOString() }, { day: demoDay(6), updated_at: demoDay(6) + "T10:00:00Z" }],
+    changes: rows, held: [{ source: "Demo data", dataset: "demo-quarterly", fetched_at: new Date().toISOString(), reason: "cbsa: 373 places, expected at least 380" }] };
+}
+function demoChangeDetail(m: string): { level: Level; detail: ChangeDetail }[] {
+  const rev = m === "laus_unemployment_rate" ? { old: 4.2, new: 4.4, chg: 0.2 } : { old: 311200, new: 312100, chg: 0.3 };
+  return [{ level: "state", detail: { ...(m === "zhvi" ? { method: "swing", up: demoUp, down: demoDown } : {}),
+    revisions: [{ geo_id: "state:48", name: "Texas", period: "2026-10-01", ...rev }] } }];
+}
+
 export const demoApi: Api = {
   demo: true,
   metrics: () => delay(METRICS),
@@ -126,6 +152,9 @@ export const demoApi: Api = {
   releases: () => delay([
     { fetched_at: new Date().toISOString(), source: "Demo data", dataset: "demo", status: "loaded", rows: 0 },
   ]),
+  lastDataChange: () => delay(demoDay(0)),
+  dataChanges: () => delay(demoChanges()),
+  dataChange: (_day, m) => delay(demoChangeDetail(m)),
   ideas: () => delay([...demoIdeas]),
   async saveIdea(d) {
     const now = new Date().toISOString();

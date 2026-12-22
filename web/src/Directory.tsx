@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Api, DirEntry, Level, Metric, Release } from "./types";
+import type { Api, DirEntry, Level, Metric } from "./types";
 import { CALC, CALC_TIP, fmtPeriod, groupOf, isOverlayCalc, LEVEL_NAMES } from "./format";
 import WhatsNew from "./WhatsNew";
 
@@ -17,17 +17,14 @@ function howRanked(e: DirEntry) {
   return "Growth mode ranks the annual growth rate over your window.";
 }
 
-export default function Directory({ api, onShow }: { api: Api; onShow: (metricId: string) => void }) {
+export type DataView = "layers" | "updates";
+export default function Directory({ api, view, setView, onShow, onPlace }: { api: Api; view: DataView; setView: (v: DataView) => void;
+  onShow: (metricId: string) => void; onPlace: (geoId: string) => void }) {
   const [rows, setRows] = useState<DirEntry[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [view, setView] = useState<"layers" | "updates">("layers");
-  const [releases, setReleases] = useState<Release[] | null>(null);
 
   useEffect(() => { api.directory().then(setRows).catch((e) => setErr(String(e.message ?? e))); }, [api]);
-  useEffect(() => {
-    if (view === "updates" && !releases) api.releases().then(setReleases).catch((e) => setErr(String(e.message ?? e)));
-  }, [view, releases, api]);
 
   const filtered = useMemo(() => {
     const ql = q.trim().toLowerCase();
@@ -37,8 +34,8 @@ export default function Directory({ api, onShow }: { api: Api; onShow: (metricId
   if (view === "updates") {
     return (
       <div className="dir-wrap">
-        <div className="dir-switch seg"><button onClick={() => setView("layers")}>Layers</button><button className="on">Recent updates</button></div>
-        <WhatsNew rows={releases} error={err} />
+        <div className="dir-switch seg"><button onClick={() => setView("layers")}>Layers</button><button className="on">What's new</button></div>
+        <WhatsNew api={api} onShow={onShow} onPlace={onPlace} />
       </div>
     );
   }
@@ -51,7 +48,7 @@ export default function Directory({ api, onShow }: { api: Api; onShow: (metricId
           <div className="muted small">Every layer on the map: what it measures, where it comes from, how fresh it is and what to watch out for.</div>
         </div>
         <div className="row gap">
-          <div className="seg"><button className="on">Layers</button><button onClick={() => setView("updates")}>Recent updates</button></div>
+          <div className="seg"><button className="on">Layers</button><button onClick={() => setView("updates")}>What's new</button></div>
           <input className="input" placeholder="Filter layers" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>

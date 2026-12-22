@@ -4,7 +4,7 @@ import MapView, { REIT_KEY, TOWER_KEY, type HoverInfo } from "./MapView";
 import Rankings from "./Rankings";
 import PlacePanel from "./PlacePanel";
 import Ideas from "./Ideas";
-import Directory from "./Directory";
+import Directory, { type DataView } from "./Directory";
 import Distress, { type DistressView } from "./Distress";
 import Reits from "./Reits";
 import Banks from "./Banks";
@@ -69,6 +69,17 @@ function Main({ email }: { email: string | null }) {
   const [geo, setGeo] = useState<GeoChoice>((h0.g as GeoChoice) ?? "auto");
   const [mode, setMode] = useState<Mode>((h0.mode as Mode) ?? "growth");
   const [tab, setTab] = useState<Tab>(h0.tab === "new" ? "data" : ((h0.tab as Tab) ?? "map"));
+  // Data tab: the layer list or What's new (link: tab=new). A dot marks the tab until the newest update has been opened
+  const [dataView, setDataView] = useState<DataView>(h0.tab === "new" ? "updates" : "layers");
+  const [lastChange, setLastChange] = useState<string | null>(null);
+  const [seenChange, setSeenChange] = useState(() => localStorage.getItem("overlay.seen_change") ?? "");
+  useEffect(() => { api.lastDataChange().then(setLastChange).catch(() => setLastChange(null)); }, []);
+  const unseen = !!lastChange && lastChange > seenChange;
+  useEffect(() => {
+    if (tab !== "data" || dataView !== "updates" || !lastChange) return;
+    setSeenChange(lastChange);
+    localStorage.setItem("overlay.seen_change", lastChange);
+  }, [tab, dataView, lastChange]);
   const [zoom, setZoom] = useState(3.4);
   const [years, setYears] = useState<number>(Number(h0.y ?? 5));
   const [win, setWin] = useState<[string, string] | null>(h0.s && h0.e ? [h0.s, h0.e] : null);
@@ -210,7 +221,7 @@ function Main({ email }: { email: string | null }) {
 
   // Shareable link
   useEffect(() => {
-    const p = new URLSearchParams({ m: metric?.metric_id ?? metricId, mode, g: geo, tab, y: String(years) });
+    const p = new URLSearchParams({ m: metric?.metric_id ?? metricId, mode, g: geo, tab: tab === "data" && dataView === "updates" ? "new" : tab, y: String(years) });
     if (win) { p.set("s", win[0]); p.set("e", win[1]); }
     if (period) p.set("p", period);
     if (selected) p.set("sel", selected);
@@ -221,7 +232,7 @@ function Main({ email }: { email: string | null }) {
       if (siteAt.tract) p.set("tr", siteAt.tract);
     }
     history.replaceState(null, "", "#" + p.toString());
-  }, [metric, metricId, mode, geo, tab, years, win, period, selected, distressView, siteAt]);
+  }, [metric, metricId, mode, geo, tab, dataView, years, win, period, selected, distressView, siteAt]);
 
   // Colors
   const rowByCode = useMemo(() => new Map((rows ?? []).map((r) => [r.code, r])), [rows]);
@@ -455,8 +466,8 @@ function Main({ email }: { email: string | null }) {
             <nav className="tabs">
               {(["map", "sites", "deals", "screen", "rankings", "distress", "banks", "projections", "reits", "ideas", "data", "how"] as Tab[])
                 .filter((t) => owner || (t !== "sites" && t !== "deals")).map((t) => (
-                <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-                  {t === "map" ? "Map" : t === "sites" ? "Sites" : t === "deals" ? "Deals" : t === "screen" ? "Screen" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "banks" ? "Banks" : t === "projections" ? "Projections" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? "Data" : "How it works"}
+                <button key={t} className={tab === t ? "on" : ""} onClick={() => { if (t === "data" && unseen) setDataView("updates"); setTab(t); }}>
+                  {t === "map" ? "Map" : t === "sites" ? "Sites" : t === "deals" ? "Deals" : t === "screen" ? "Screen" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "banks" ? "Banks" : t === "projections" ? "Projections" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? <>Data{unseen && <span className="new-dot" role="img" aria-label="New data" title="New data since you last looked" />}</> : "How it works"}
                 </button>
               ))}
             </nav>
@@ -716,7 +727,7 @@ function Main({ email }: { email: string | null }) {
         {(tab === "sites" || tab === "deals") && !owner && <div className="muted pad">This part of Overlay is private.</div>}
         {tab === "ideas" && <Ideas api={api} />}
         {tab === "how" && <HowItWorks api={api} />}
-        {tab === "data" && <Directory api={api} onShow={(id) => { setMetricId(id); setTab("map"); }} />}
+        {tab === "data" && <Directory api={api} view={dataView} setView={setDataView} onPlace={(g) => selectPlace(g)} onShow={(id) => { setMetricId(id); setTab("map"); }} />}
         </div>}
         <Ask open={askOpen} onClose={() => setAskOpen(false)} contextLabel={askLabel} getContext={askContext} suggestions={askSuggestions} />
         {(selected) && metrics && !askOpen && (

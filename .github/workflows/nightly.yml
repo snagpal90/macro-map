@@ -62,6 +62,9 @@ jobs:
       - name: Build metro and state totals from counties
         if: always() && steps.gate.outputs.dry == ''
         run: python -m pipeline derive
+      - name: Work out what changed (What's new page)
+        if: always() && steps.gate.outputs.dry == ''
+        run: python -m pipeline changes
       - name: Database report
         if: always() && steps.gate.outputs.dry == ''
         run: python -m pipeline report
