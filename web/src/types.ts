@@ -71,6 +71,25 @@ export interface Release {
   rows: number | null;
 }
 
+/** One place's move between the previous reading and the new one (pipeline/changes.py) */
+export interface Swing { geo_id: string; name: string; value: number | null; prev: number | null; chg: number | null; prev_chg: number | null; swing: number | null }
+export interface DataChange {
+  day: string; metric_id: string; name: string; unit: string; frequency: Metric["frequency"]; growth: Metric["growth"]; is_flow: boolean;
+  source: string; level: Level; kind: "new_layer" | "new_period" | "revised" | "filled";
+  latest_period: string | null; prev_period: string | null; new_periods: number; new_values: number; revised_values: number; revised_places: number;
+  summary: { method?: "swing" | "change" | "flow"; us?: Omit<Swing, "geo_id" | "name">; up?: Swing | null; down?: Swing | null; compared?: number; typical_revision?: number | null; first_period?: string; places?: number };
+}
+export interface DataChanges {
+  last_checked: string | null;
+  days: { day: string; updated_at: string }[];
+  changes: DataChange[];
+  held: { source: string; dataset: string; fetched_at: string; reason: string | null }[];
+}
+export interface ChangeDetail {
+  method?: "swing" | "change" | "flow"; up?: Swing[]; down?: Swing[];
+  revisions?: { geo_id: string; name: string; period: string; old: number | null; new: number | null; chg: number | null }[];
+}
+
 export type IdeaStatus = "idea" | "scoping" | "in_progress" | "live" | "parked";
 export interface Idea {
   id: number;
@@ -147,6 +166,9 @@ export interface Api {
   place(geoId: string): Promise<Place | null>;
   search(q: string): Promise<SearchHit[]>;
   releases(): Promise<Release[]>;
+  lastDataChange: () => Promise<string | null>;
+  dataChanges: () => Promise<DataChanges>;
+  dataChange: (day: string, metric: string) => Promise<{ level: Level; detail: ChangeDetail }[]>;
   ideas(): Promise<Idea[]>;
   saveIdea(d: IdeaDraft): Promise<Idea>;
   deleteIdea(id: number): Promise<void>;
