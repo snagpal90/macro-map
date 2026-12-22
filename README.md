@@ -66,7 +66,8 @@ Never commit keys to the code.
 ## Data rules
 
 - Values are append-only. A new release adds rows only where a value is new or revised.
-- A release that fails validation is recorded as `held` and does not reach the map.
+- A release that fails validation is recorded as `held` and does not reach the map. Every run checks it
+  again, and fails until it passes.
 - Geography ids look like `county:36061`, `cbsa:35620`, `state:36`, `tract:36061000100`.
 
 ## Deals tab (owner only)

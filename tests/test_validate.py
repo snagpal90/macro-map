@@ -51,3 +51,31 @@ def test_place_drop():
 def test_small_over_gap_only_warns():
     c = run_checks(obs(states(6, [52, 50], 100)), Expectations(), additive={"jobs"})   # 2% over everywhere
     assert c["ok"] and any("exceed the state" in w for w in c["warnings"])
+
+
+def _migration(pop, moved):
+    """20 states with net migration of 100, revised by `moved` people; population `pop`."""
+    ids = [f"state:{i:02d}" for i in range(1, 21)]
+    old = obs([("mig", g, 100.0) for g in ids] + [("pop", g, pop) for g in ids])
+    new = obs([("mig", g, 100.0 + moved) for g in ids] + [("pop", g, pop) for g in ids])
+    return new, old[["metric_id", "geo_id", "period", "value"]]
+
+
+def test_migration_revisions_are_judged_against_population():
+    new, old = _migration(pop=1_000_000.0, moved=80)      # 80% of the migration value, 0.008% of the population
+    assert not run_checks(new, Expectations(), old)["ok"]
+    exp = Expectations(revision_base={"mig": "pop"})
+    assert run_checks(new, exp, old)["ok"]
+    # a change that is large next to the population is still held
+    new, old = _migration(pop=1_000_000.0, moved=50_000)
+    c = run_checks(new, exp, old)
+    assert not c["ok"] and "of the base for mig" in c["hard"][0]
+    # no population in the file: fall back to the plain percentage test
+    new, old = _migration(pop=1_000_000.0, moved=80)
+    assert not run_checks(new[new["metric_id"] == "mig"], exp, old)["ok"]
+
+
+def test_population_revisions_are_still_held():
+    new, old = _migration(pop=1_000_000.0, moved=0)
+    new.loc[new["metric_id"] == "pop", "value"] *= 1.5
+    assert not run_checks(new, Expectations(revision_base={"mig": "pop"}), old)["ok"]

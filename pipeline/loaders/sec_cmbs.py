@@ -198,6 +198,7 @@ def rollup(props: pd.DataFrame, period: date, today: date, members: dict[str, li
 
 class SecCmbsLoader(Loader):
     source_id = "sec_cmbs"
+    http_retries = 0   # sec() paces and repeats its own calls
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
