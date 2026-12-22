@@ -1258,7 +1258,7 @@ metrics:
     status: live
   cmbs_debt_yield_pct:
     name: "CMBS debt yield (%)"
-    description: "Balance-weighted debt yield: the most recent NOI the servicer reported (annualized when it covers part of a year) divided by today's loan balance. Lenders typically want 8-10%+ to refinance."
+    description: "Balance-weighted debt yield: the most recent NOI the servicer reported (annualized when it covers part of a year) divided by today's loan balance. For a loan split across several deals, NOI is scaled to this deal's share. Lenders typically want 8-10%+ to refinance."
     unit: percent
     source: sec_cmbs
     role: outcome
