@@ -89,8 +89,11 @@ def migrate(conn) -> list[str]:
 
 
 def release_seen(conn, source_id: str, dataset: str, digest: str) -> bool:
+    """True when this exact file is already loaded. A held file is not 'seen': every run checks it again, so it
+    keeps failing the run until it passes and loads once the check (or the data it is compared with) changes."""
     with conn.cursor() as cur:
-        cur.execute("select 1 from core.release where source_id=%s and dataset=%s and sha256=%s",
+        cur.execute("""select 1 from core.release where source_id=%s and dataset=%s and sha256=%s
+                       and status = 'loaded'""",
                     (source_id, dataset, digest))
         return cur.fetchone() is not None
 
@@ -148,7 +151,20 @@ def upsert_geographies(conn, geos: pd.DataFrame) -> None:
 
 
 def record_release(conn, *, source_id, dataset, digest, file_key, row_count, status, checks, published_at=None) -> int:
+    """Records a file and returns its release_id. A file that was held before and is still held keeps its row and
+    first-seen date. One that now loads gets a new row, because the newest release_id decides the current value."""
     with conn.cursor() as cur:
+        if status == "loaded":   # held rows never carry observations, so this can't remove data
+            cur.execute("""delete from core.release where source_id=%s and dataset=%s and sha256=%s
+                           and status <> 'loaded'""", (source_id, dataset, digest))
+        else:
+            cur.execute("""update core.release set file_key=%s, row_count=%s, status=%s, checks=%s
+                           where source_id=%s and dataset=%s and sha256=%s and status <> 'loaded'
+                           returning release_id""",
+                        (file_key, row_count, status, json.dumps(checks, default=str), source_id, dataset, digest))
+            row = cur.fetchone()
+            if row:
+                return row[0]
         cur.execute(
             """insert into core.release (source_id, dataset, sha256, file_key, row_count, status, checks, published_at)
                values (%s, %s, %s, %s, %s, %s, %s, %s) returning release_id""",

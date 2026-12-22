@@ -294,6 +294,7 @@ def norm_place(name: str) -> str:
 
 class SecReitSched3Loader(Loader):
     source_id = "sec_reit_sched3"
+    http_retries = 0   # sec() paces and repeats its own calls
     standalone = True
 
     def __init__(self, *a, **kw):

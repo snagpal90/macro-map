@@ -59,6 +59,7 @@ def state_of(court_id: str) -> str | None:
 
 class CourtListenerCh11Loader(Loader):
     source_id = "courtlistener"
+    http_retries = 0   # stops at its first refusal and resumes the next day
     standalone = True   # writes cases, not map values
 
     def fetch(self) -> list[RawFile]:

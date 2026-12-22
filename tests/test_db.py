@@ -55,3 +55,23 @@ def test_big_loads_go_in_slices(conn, monkeypatch):
     assert n == 6
     _, n2 = _load(conn, rows, "d" * 64)
     assert n2 == 0
+
+
+def test_held_file_is_rechecked_until_it_loads(conn):
+    key = dict(source_id="census_pep", dataset="state-v2026", digest="d1")
+    rec = dict(file_key=None, row_count=3)
+    held = db.record_release(conn, **key, **rec, status="held", checks={"ok": False, "hard": ["first"]})
+    assert not db.release_seen(conn, "census_pep", "state-v2026", "d1")
+
+    # still held the next night: same row, fresh checks
+    assert db.record_release(conn, **key, **rec, status="held", checks={"ok": False, "hard": ["second"]}) == held
+    # another file loads in between, then the held one passes: it must rank as the newest vintage
+    _, n = _load(conn, [("pop_total", "state:01", date(2026, 7, 1), 100.0)], "between")
+    assert n == 1
+    loaded = db.record_release(conn, **key, **rec, status="loaded", checks={"ok": True})
+    assert loaded > held and db.release_seen(conn, "census_pep", "state-v2026", "d1")
+    with conn.cursor() as cur:
+        cur.execute("select release_id, status from core.release where dataset = 'state-v2026'")
+        assert cur.fetchall() == [(loaded, "loaded")]
+        cur.execute("select max(release_id) from core.release")
+        assert cur.fetchone()[0] == loaded

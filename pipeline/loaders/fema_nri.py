@@ -39,6 +39,7 @@ COLS = {
 
 class FemaNriLoader(Loader):
     source_id = "fema_nri"
+    http_retries = 0   # FEMA refuses GitHub's servers outright; trying again only adds minutes
 
     def candidates(self) -> list[str]:
         urls = list(URLS)

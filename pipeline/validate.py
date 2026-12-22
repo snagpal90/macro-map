@@ -16,6 +16,11 @@ class Expectations:
     revision_tolerance: float = 0.10
     # hold the release if more than this share of overlapping values got a big revision
     max_big_revision_share: float = 0.05
+    # metrics with small or near-zero values (net migration, births in small counties), where a minor revision is a
+    # huge percentage: judge the change as a share of another metric for the same place and period,
+    # e.g. {"pop_net_intl_mig": "pop_total"}
+    revision_base: dict[str, str] = field(default_factory=dict)
+    base_tolerance: float = 0.005   # "big" for those metrics: a change over 0.5% of the base
     # place-count drop vs the metric's latest loaded period, per level: warn above warn share, hold above max
     warn_place_drop: float = 0.05
     max_place_drop: float = 0.50
@@ -116,18 +121,29 @@ def run_checks(obs: pd.DataFrame, exp: Expectations, previous: pd.DataFrame | No
 
     if previous is not None and not previous.empty and len(obs):
         m = obs.merge(previous, on=["metric_id", "geo_id", "period"], suffixes=("", "_prev"))
-        m = m[m["value_prev"].abs() > 0]
+        m["scale"], m["limit"] = m["value_prev"].abs(), exp.revision_tolerance
+        for mid, base in exp.revision_base.items():
+            b = (obs[obs["metric_id"] == base].drop_duplicates(["geo_id", "period"])
+                 .set_index(["geo_id", "period"])["value"])
+            mine = m["metric_id"] == mid
+            scale = pd.Series(b.reindex(pd.MultiIndex.from_frame(m.loc[mine, ["geo_id", "period"]])).to_numpy(),
+                              index=m.index[mine], dtype=float)
+            ok = scale[scale.abs() > 0].index      # no base value: keep the plain percentage test
+            m.loc[ok, "scale"], m.loc[ok, "limit"] = scale[ok].abs(), exp.base_tolerance
+        m = m[m["scale"] > 0]
         if len(m):
-            rel = (m["value"] - m["value_prev"]).abs() / m["value_prev"].abs()
-            big = rel > exp.revision_tolerance
+            rel = (m["value"] - m["value_prev"]).abs() / m["scale"]
+            big = rel > m["limit"]
             share = float(big.mean())
+            note = (f" ({exp.base_tolerance:.1%} of the base for {', '.join(sorted(exp.revision_base))})"
+                    if exp.revision_base else "")
             stats["overlap_rows"] = int(len(m))
             stats["revised_rows"] = int((rel > 1e-9).sum())
             stats["big_revision_share"] = round(share, 4)
             if share > exp.max_big_revision_share:
-                hard.append(f"{share:.1%} of existing values moved more than {exp.revision_tolerance:.0%}")
+                hard.append(f"{share:.1%} of existing values moved more than {exp.revision_tolerance:.0%}{note}")
             elif big.any():
-                warn.append(f"{int(big.sum())} values revised by more than {exp.revision_tolerance:.0%}")
+                warn.append(f"{int(big.sum())} values revised by more than {exp.revision_tolerance:.0%}{note}")
 
     if additive and len(obs):
         h, w, rs = reconcile(obs, additive, exp)
