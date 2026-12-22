@@ -25,10 +25,14 @@ FILES = {
     "county": ["/counties/totals/co-est{v}-alldata.csv", "/counties/totals/CO-EST{v}-ALLDATA.csv"],
     "cbsa": ["/metro/totals/cbsa-est{v}-alldata.csv", "/metro/totals/CBSA-EST{v}-ALLDATA.csv"],
 }
+# Net migration sits near zero in many places, and births and deaths are tiny in small counties, so routine Census
+# revisions are large percentages (Vintage 2026 moved 84 state migration values by over 10%, population by 0.5% at
+# most). Judge these flows against the place's population instead.
+REVISION_BASE = {m: "pop_total" for m in ("pop_births", "pop_deaths", "pop_net_domestic_mig", "pop_net_intl_mig")}
 EXPECT = {
-    "state": Expectations(min_rows=100, min_places={"nation": 1, "state": 51}),
-    "county": Expectations(min_rows=1000, min_places={"county": 3100}),
-    "cbsa": Expectations(min_rows=1000, min_places={"cbsa": 900}),
+    "state": Expectations(min_rows=100, min_places={"nation": 1, "state": 51}, revision_base=REVISION_BASE),
+    "county": Expectations(min_rows=1000, min_places={"county": 3100}, revision_base=REVISION_BASE),
+    "cbsa": Expectations(min_rows=1000, min_places={"cbsa": 900}, revision_base=REVISION_BASE),
 }
 # 2010s history: the Vintage 2020 files (2010-2020 series with components of change). Only years before
 # the current decade's base are kept, so they never overwrite the 2020s vintages.

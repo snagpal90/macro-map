@@ -6,11 +6,29 @@ from datetime import date
 
 import pandas as pd
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from ..registry import Metric
 from ..validate import Expectations
 
 USER_AGENT = "macro-map-pipeline/0.1 (private research tool)"
+# Worth another try: rate limits, server errors and gateway timeouts (520-524 are Cloudflare's)
+RETRY_STATUS = (429, 500, 502, 503, 504, 520, 521, 522, 523, 524)
+
+
+def retrying_session(retries: int) -> requests.Session:
+    """A session that repeats a failed call after 10, 20, 40... seconds. When every try fails the caller gets the
+    last response (or error), as without retries. Timeouts are slow already, so those get one more try only.
+    Every POST the loaders make is a query, so repeating one is safe."""
+    s = requests.Session()
+    if retries:
+        policy = Retry(total=retries, connect=1, read=1, status=retries, backoff_factor=10,
+                       status_forcelist=RETRY_STATUS, allowed_methods=None, raise_on_status=False,
+                       respect_retry_after_header=False)   # a server may ask for hours; the next run is soon enough
+        s.mount("https://", HTTPAdapter(max_retries=policy))
+        s.mount("http://", HTTPAdapter(max_retries=policy))
+    return s
 
 
 @dataclass
@@ -55,13 +73,14 @@ class Context:
 
 class Loader:
     source_id: str = ""
+    http_retries: int = 3       # 0 for loaders that pace and repeat their own calls
 
     def __init__(self, metrics: list[Metric], api_key: str | None = None, session: requests.Session | None = None,
                  context: Context | None = None):
         self.metrics = {m.metric_id: m for m in metrics}
         self.api_key = api_key
         self.ctx = context
-        self.http = session or requests.Session()
+        self.http = session or retrying_session(self.http_retries)
         self.http.headers.setdefault("User-Agent", USER_AGENT)
 
     def get(self, url: str, **params) -> requests.Response:
