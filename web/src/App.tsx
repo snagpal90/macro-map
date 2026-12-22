@@ -10,6 +10,7 @@ import Reits from "./Reits";
 import Banks from "./Banks";
 import Projections from "./Projections";
 import Screen from "./Screen";
+import Overview from "./Overview";
 import HowItWorks from "./HowItWorks";
 import Sites from "./Sites";
 import Deals from "./Deals";
@@ -85,6 +86,8 @@ function Main({ email }: { email: string | null }) {
   const [win, setWin] = useState<[string, string] | null>(h0.s && h0.e ? [h0.s, h0.e] : null);
   const [period, setPeriod] = useState<string | null>(h0.p ?? null);
   const [selected, setSelected] = useState<string | null>(h0.sel ?? null);
+  // The in-depth page for one metro, over whatever tab opened it (link: ov=cbsa:47260)
+  const [overview, setOverview] = useState<string | null>(/^cbsa:\d{5}$/.test(h0.ov ?? "") ? h0.ov : null);
   const [screenEnc, setScreenEnc] = useState<string | null>(h0.scr ?? null);
   // Screen results colored on the map until cleared
   const [screenMap, setScreenMap] = useState<{ level: Level; codes: Set<string>; label: string } | null>(null);
@@ -228,6 +231,7 @@ function Main({ email }: { email: string | null }) {
     if (win) { p.set("s", win[0]); p.set("e", win[1]); }
     if (period) p.set("p", period);
     if (selected) p.set("sel", selected);
+    if (overview) p.set("ov", overview);
     if (tab === "screen" && screenEnc) p.set("scr", screenEnc);
     if (tab === "distress" && distressView === "cmbs") p.set("dv", "cmbs");
     if (tab === "sites" && siteAt) {
@@ -236,7 +240,7 @@ function Main({ email }: { email: string | null }) {
       if (siteAt.tract) p.set("tr", siteAt.tract);
     }
     history.replaceState(null, "", "#" + p.toString());
-  }, [metric, metricId, mode, geo, tab, dataView, years, win, period, selected, screenEnc, distressView, siteAt]);
+  }, [metric, metricId, mode, geo, tab, dataView, years, win, period, selected, overview, screenEnc, distressView, siteAt]);
 
   // Colors
   const rowByCode = useMemo(() => new Map((rows ?? []).map((r) => [r.code, r])), [rows]);
@@ -407,6 +411,7 @@ function Main({ email }: { email: string | null }) {
   function openHit(h: SearchHit) {
     setQ("");
     setHits([]);
+    setOverview(null);
     if (h.bbox) setFitTo({ bbox: h.bbox, key: Date.now() });
     if (geo === "auto" && h.level !== target && available.includes(h.level)) setGeo(h.level);
     setSelected(h.geo_id);
@@ -469,7 +474,7 @@ function Main({ email }: { email: string | null }) {
     <button className="btn primary" onClick={() => location.reload()}>Try again</button></div></div>;
 
   return (
-    <div className={"app" + (selected ? " has-panel" : "") + (view.dark ? " dark" : "")} style={{ ["--chrome-h" as string]: `${chromeH}px`, ["--up" as string]: theme.diverging[6], ["--down" as string]: theme.diverging[0],
+    <div className={"app" + (selected && !overview ? " has-panel" : "") + (view.dark ? " dark" : "")} style={{ ["--chrome-h" as string]: `${chromeH}px`, ["--up" as string]: theme.diverging[6], ["--down" as string]: theme.diverging[0],
         ["--bar-up" as string]: theme.diverging[5], ["--bar-down" as string]: theme.diverging[1] }}>
       <div className="chrome" ref={chromeRef}>
         <div className="chrome-row">
@@ -478,7 +483,7 @@ function Main({ email }: { email: string | null }) {
             <nav className="tabs">
               {(["map", "sites", "deals", "screen", "rankings", "distress", "banks", "projections", "reits", "ideas", "data", "how"] as Tab[])
                 .filter((t) => owner || (t !== "sites" && t !== "deals")).map((t) => (
-                <button key={t} className={tab === t ? "on" : ""} onClick={() => { if (t === "data" && unseen) setDataView("updates"); setTab(t); }}>
+                <button key={t} className={tab === t ? "on" : ""} onClick={() => { if (t === "data" && unseen) setDataView("updates"); setOverview(null); setTab(t); }}>
                   {t === "map" ? "Map" : t === "sites" ? "Sites" : t === "deals" ? "Deals" : t === "screen" ? "Screen" : t === "rankings" ? "Rankings" : t === "distress" ? "Distress" : t === "banks" ? "Banks" : t === "projections" ? "Projections" : t === "reits" ? "REITs" : t === "ideas" ? "Ideas" : t === "data" ? <>Data{unseen && <span className="new-dot" role="img" aria-label="New data" title="New data since you last looked" />}</> : "How it works"}
                 </button>
               ))}
@@ -522,7 +527,7 @@ function Main({ email }: { email: string | null }) {
           </div>
         </div>
 
-        <section className={"bar layercard" + (tab === "sites" || tab === "deals" || tab === "screen" || tab === "ideas" || tab === "data" || tab === "distress" || tab === "banks" || tab === "projections" || tab === "reits" || tab === "how" ? " hidden" : "")}>
+        <section className={"bar layercard" + (overview || tab === "sites" || tab === "deals" || tab === "screen" || tab === "ideas" || tab === "data" || tab === "distress" || tab === "banks" || tab === "projections" || tab === "reits" || tab === "how" ? " hidden" : "")}>
           <div className="layer-head">
             {metric && <div className="eyebrow layer-eyebrow">{groupOf(metric)}{isOverlayCalc(metric.metric_id) && <span className="excl" title={CALC_TIP}>Overlay Calc</span>}</div>}
             <div className="title-select-wrap">
@@ -592,7 +597,7 @@ function Main({ email }: { email: string | null }) {
             ) : null}
           </div>
         </section>
-        {tab === "map" && !selected && !askOpen && metrics && (
+        {tab === "map" && !overview && !selected && !askOpen && metrics && (
           <StartHere metrics={mapMetrics} active={startId} open={startOpen} onToggle={() => setStartOpen((x) => !x)} onPick={pickStart} />
         )}
       </div>
@@ -742,7 +747,7 @@ function Main({ email }: { email: string | null }) {
         )}
         {tab === "distress" && <Distress api={api} onShowLayer={(id) => { setMetricId(id); setTab("map"); }}
           view={distressView} onView={setDistressView} place={place ? { geo_id: place.geo_id, name: place.name } : null} onPlace={setSelected} />}
-        {tab === "screen" && <Screen api={api} metrics={mapMetrics} onOpenPlace={(g) => selectPlace(g)}
+        {tab === "screen" && <Screen api={api} metrics={mapMetrics} onOpenPlace={(g) => (g.startsWith("cbsa:") ? setOverview(g) : selectPlace(g))}
           initial={screenEnc} onState={setScreenEnc}
           onShowOnMap={(lv, codes, label) => { setScreenMap({ level: lv, codes: new Set(codes), label }); setGeo(lv); setTab("map"); }} />}
         {tab === "banks" && <Banks api={api} />}
@@ -756,11 +761,17 @@ function Main({ email }: { email: string | null }) {
         {tab === "how" && <HowItWorks api={api} />}
         {tab === "data" && <Directory api={api} view={dataView} setView={setDataView} onPlace={(g) => selectPlace(g)} onShow={(id) => { setMetricId(id); setTab("map"); }} />}
         </div>}
+        {overview && metrics && <div className="sheet ov-sheet">
+          <Overview key={overview} api={api} geoId={overview} metrics={metrics} us={us} onClose={() => setOverview(null)}
+            onPickMetric={(id) => { setMetricId(id); setGeo("cbsa"); setSelected(overview); setOverview(null); setTab("map"); }}
+            onOpenPlace={(g) => { setSelected(g); setGeo("county"); setOverview(null); setTab("map"); }} />
+        </div>}
         <Ask open={askOpen} onClose={() => setAskOpen(false)} contextLabel={askLabel} getContext={askContext} suggestions={askSuggestions} />
-        {(selected) && metrics && !askOpen && (
+        {(selected) && metrics && !askOpen && !overview && (
           <PlacePanel place={place} loading={placeLoading} metrics={metrics} current={metric?.metric_id ?? ""}
             window={window_} rank={selRank} onClose={() => setSelected(null)} flows={flowsOn ? flows : null} trade={tradeOn ? trade : null} health={healthOn ? health : null} us={us}
             scores={scores} peers={peers}
+            onOverview={place?.level === "cbsa" && place.geo_id === selected ? () => setOverview(place.geo_id) : undefined}
             cmbs={cmbs} onCmbs={() => { setDistressView("cmbs"); setTab("distress"); }}
             onPickMetric={(id) => { setMetricId(id); setTab("map"); }} onOpenPlace={(g) => setSelected(g)} />
         )}

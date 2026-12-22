@@ -1,0 +1,681 @@
+{
+ "version": 1,
+ "geo_id": "cbsa:47260",
+ "written_at": "2026-12-22T18:45:00Z",
+ "written_by": "Claude, researched by hand in the project thread",
+ "headline": "Rents are growing more than twice as fast as the country's because almost nothing got built, not because the region is booming, so the case to buy is strongest for the two or three years before new Navy housing opens.",
+ "summary": "Apartment rents are up {f:zori_mf.chg.size} in a year, {f:cycle.mf_rent_12m.rank} with 250,000 or more residents. Apartment permits are down {f:cycle.permits_vs_peak.size} from their 2021-23 peak. Demand is steady rather than strong: jobs are up {f:ces_payroll_jobs.chg.size} and more people leave for other parts of the US than arrive. The Navy and the shipyard hold the floor. The two biggest risks are a Navy program to build or renovate about 8,100 beds, opening from 2029, and flood costs that nobody has agreed to pay for.",
+ "sections": [
+  {
+   "title": "What drives this market",
+   "blocks": [
+    {
+     "kind": "evidence",
+     "text": "The military and the shipyard set the pace. The region has more than 80,000 active-duty service members and took in $28.9 billion of defense spending in 2025, with more than $30 billion expected in 2027, though spending adjusted for inflation peaked in 2023.[s:odu-region] Federal civilian jobs are 7.3% of all jobs here, against 1.9% nationally.[s:odu-mid]"
+    },
+    {
+     "kind": "evidence",
+     "text": "Newport News Shipbuilding, owned by HII, builds the Navy's aircraft carriers. Its revenue rose 18.1% to $1.91 billion in the third quarter, and HII says about 90% of the shipbuilding revenue it expects through 2030 is already under contract.[s:hii] HII hired more than 6,000 people this year across Newport News and its Mississippi yard.[s:hii-call]"
+    },
+    {
+     "kind": "evidence",
+     "text": "The weak spot is federal civilian work, which fell from 61,220 jobs in January 2025 to 54,373 in April 2026, down 11.2%.[s:odu-region] Bob McNab, the Old Dominion University economist behind that report, says it takes one or two private jobs to replace the pay of each lost federal one.[s:whro-econ] Total payrolls dipped to {f:ces_payroll_jobs.low} in July and have since recovered to {f:ces_payroll_jobs}."
+    },
+    {
+     "kind": "judgment",
+     "text": "Treat this as a market with a floor, not an engine. Shipbuilding is contracted for years and sailors get paid whatever the economy does, which makes a deep drop in demand unlikely. The same facts cap the upside: the population is growing {f:pop_total.chg.size}, and nothing here suggests a wave of new renters."
+    }
+   ]
+  },
+  {
+   "title": "Rents and supply",
+   "blocks": [
+    {
+     "kind": "evidence",
+     "text": "Apartment asking rent is {f:zori_mf}, up {f:zori_mf.chg.size} over 12 months and running at {f:cycle.mf_rent_6m.size} a year over the last six, so it has not started to fade. Across all homes, rent is up {f:zori.chg.size} here and {f:zori.us_chg.size} nationally."
+    },
+    {
+     "kind": "evidence",
+     "text": "Brokers see it in occupied buildings too. Cushman & Wakefield | Thalhimer has vacancy at 4.4%, down 1.1 points in a year, and rent on signed leases up 6.4%. Since the start of 2024 renters have taken 6,680 units while 4,783 were delivered.[s:cw-q3] CoStar's figure was higher, 6.1% in February;[s:homes] the firms track different sets of buildings, so compare each with its own past."
+    },
+    {
+     "kind": "evidence",
+     "text": "The cause is supply. Cities approved {f:permits_units_5plus} apartment units in 2025, down from {f:permits_units_5plus.peak} in 2023. The last two years of permits equal {f:cycle.pipeline_pct} of the housing stock, {f:cycle.pipeline_pct.rank}. Counts of what is under construction vary: 969 units in Newmark's first-quarter report,[s:newmark] about 2,000 in Northmarq's second-quarter one, most of it due in the second half of 2027,[s:northmarq] and 2,156 in Thalhimer's third-quarter one.[s:cw-q3]"
+    },
+    {
+     "kind": "judgment",
+     "text": "Even the highest count is under 2% of the 118,000 apartments Thalhimer tracks, and those units arrive over two years into a market that has been absorbing well over 2,000 a year. New supply is not what ends this run in 2027. Affordability is likelier: rent is climbing much faster than the {f:qcew_avg_weekly_wage.chg.size} rise in wages, so assume growth slows from here."
+    }
+   ]
+  },
+  {
+   "title": "Who the renters are and what they can pay",
+   "blocks": [
+    {
+     "kind": "evidence",
+     "text": "Many renters are paid a housing allowance tied to local rents. For a mid-level enlisted sailor (pay grade E-5) with a family, the 2027 allowance rises 5.7% to $2,568 a month in Norfolk and Portsmouth[s:bah-norfolk] and 4.7% to $2,382 in Hampton and Newport News.[s:bah-hampton] The national average rise is 2.3%.[s:bah-us]"
+    },
+    {
+     "kind": "evidence",
+     "text": "\"Almost every military family touches this land because they're here for orders, a short assignment,\" said Laura Blackwood, a Virginia Beach agent who specializes in military moves. Another local agent, Micah Lee, said, \"If both spouses do not work, it's pretty tough to find a good place to rent around here.\"[s:homes]"
+    },
+    {
+     "kind": "evidence",
+     "text": "Civilians are more stretched. Median household income is {f:acs_median_hh_income}, close to the US, but Overlay's rent-to-income measure sits at the {f:rent_to_income_pct.pct}. Nikki Johnson, an economist at the regional planning commission, called growth \"stable and growing, but slowly\" and said unaffordable housing \"makes it harder to attract and retain workers.\"[s:whro-rent]"
+    },
+    {
+     "kind": "judgment",
+     "text": "The allowance is the closest thing here to an indexed lease: when local rents rise, military pay for housing follows a year later. A two- or three-bedroom within reach of the bases, priced below the allowance, is the most defensible unit to own. Workforce units rented to civilians have less room for another year at this pace."
+    }
+   ]
+  },
+  {
+   "title": "What is trading, and at what price",
+   "blocks": [
+    {
+     "kind": "evidence",
+     "text": "About $893 million of apartments sold in the first nine months of 2026, $283 million of it in the third quarter.[s:cw-q3] Newmark put the average cap rate at 5.4% early in the year, down 0.3 points, at an average of $188,782 a unit.[s:newmark]"
+    },
+    {
+     "kind": "evidence",
+     "text": "Recent sales show the spread by age and place. Older: Asbury Place Townhomes, 262 units, $28.0 million or $107,000 a unit; Lake Village in Deep Creek, 184 units, $23.4 million or $130,000 a unit. Middle: Indigo 19 in northeast Virginia Beach, 196 units, $40.2 million or $205,000 a unit; Meridian Obici in Suffolk, 224 units, $51.3 million or $229,000 a unit.[s:cw-q3] Newer: Flats at Legacy in Poquoson, 176 units, $52.5 million or $298,295 a unit.[s:flats]"
+    },
+    {
+     "kind": "evidence",
+     "text": "Out-of-town money is buying the best buildings. Passco bought Allure at Edinburgh in Chesapeake, 280 units and 99% occupied, in May.[s:passco] It is this year's high, at more than $327,000 a unit.[s:cw-q3] Old Dominion's market review says values are still 15% to 40% below their peak and calls new development \"dead.\"[s:odu-market]"
+    },
+    {
+     "kind": "judgment",
+     "text": "A 5.4% cap rate only works if rent growth lasts. **Illustration, with my assumptions:** if expenses are 40% of revenue and rise 4% a year, two years of 5% rent growth turn a 5.4% going-in yield into about 6.0%. Two years of 2% growth leave it at about 5.5%. The gap between $107,000 and $300,000 a unit says the better risk is well-located 1980s and 1990s product under roughly $150,000 a unit, where a buyer isn't paying for the growth up front."
+    }
+   ]
+  },
+  {
+   "title": "Which cities look better and worse",
+   "blocks": [
+    {
+     "kind": "evidence",
+     "text": "Norfolk has the tightest vacancy of the large submarkets at 3.1%,[s:cw-q3] rent of {f:norfolk.zori} growing {f:norfolk.zori.chg.size}, and the highest renter share at {f:norfolk.acs_renter_share}. It approved only {f:norfolk.permits_units_5plus} apartment units in 2025, though 671 are still under construction.[s:cw-q3]"
+    },
+    {
+     "kind": "evidence",
+     "text": "Hampton's rent is growing fastest among the larger cities, {f:hampton.zori.chg.size} to {f:hampton.zori}. Nothing is under construction, and vacancy is 5.3%, down 1.2 points in a year.[s:cw-q3] Newport News is the outlier: vacancy is the highest of the group at 7.0% and has not improved in a year,[s:cw-q3] even as rents rose {f:newport_news.zori.chg.size}."
+    },
+    {
+     "kind": "evidence",
+     "text": "Virginia Beach and Chesapeake cost more and earn more. Vacancy is 3.6% in each,[s:cw-q3] rents are {f:virginia_beach.zori} and {f:chesapeake.zori}, and household incomes are {f:virginia_beach.acs_median_hh_income} and {f:chesapeake.acs_median_hh_income}. Chesapeake also has the region's largest pipeline, 919 of the 2,156 units being built.[s:cw-q3]"
+    },
+    {
+     "kind": "judgment",
+     "text": "My order for smaller, older apartments: Hampton first, then Norfolk on higher ground, then Virginia Beach for safety at a lower yield. Newport News drops down the list. The shipyard is next door, but vacancy is stuck and towers with about 1,500 Navy beds are being built in the same city. Portsmouth is cheap, and its jobs count fell {f:portsmouth.qcew_employment.chg.size} in a year, so it needs a very good price."
+    }
+   ]
+  },
+  {
+   "title": "Why now",
+   "blocks": [
+    {
+     "kind": "evidence",
+     "text": "Three dates frame the window. Most units under construction arrive in the second half of 2027.[s:northmarq] The $3.9 billion expansion of the Hampton Roads Bridge-Tunnel, which joins Norfolk to Hampton, opens in 2027.[s:hrbt] The first phase of the Navy's Newport News towers is due in summer 2029 and the last in summer 2031; we found no opening dates for the Norfolk buildings.[s:barracks]"
+    },
+    {
+     "kind": "judgment",
+     "text": "Buying in 2027 gives two leasing seasons, possibly three, before the Navy housing matters, and a buyer can see the 2027 deliveries coming. The tunnel should help Hampton most, because it puts more Norfolk base jobs within an easy commute. That is a view, not something any source has measured. Underwrite the exit as if 2029 and 2030 are soft years."
+    }
+   ]
+  }
+ ],
+ "news": [
+  {
+   "date": "2026-12-10",
+   "category": "Military",
+   "title": "2027 housing allowances announced",
+   "text": "Allowances rise 2.3% on average nationwide from January 1.[s:bah-us] Norfolk and Portsmouth get 5.7% for an E-5 with a family.[s:bah-norfolk]",
+   "effect": "helps",
+   "source": "bah-us"
+  },
+  {
+   "date": "2026-11-12",
+   "category": "Flood and climate",
+   "title": "Norfolk pays for a Southside flood study; the fix is years off",
+   "text": "The council approved $1.5 million to study coastal flood protection for Southside neighborhoods including Berkley and Campostella; the planned floodwall mainly covers downtown. Heavy rain flooded roads on August 4, August 22 and November 6.",
+   "effect": "hurts",
+   "source": "southside"
+  },
+  {
+   "date": "2026-11-09",
+   "category": "Military",
+   "title": "Navy towers break ground in Newport News",
+   "text": "Two 17-story buildings for sailors, costing more than $450 million, with about 1,500 beds.[s:barracks] They replace older Navy buildings on the site, so not all of that is new supply. \"This is a Navy and Marine Corps town. This is a shipbuilding town,\" said Mayor Phillip Jones.",
+   "effect": "hurts",
+   "source": "homeport"
+  },
+  {
+   "date": "2026-11-04",
+   "category": "Rents and sales",
+   "title": "Regional report: rents growing at twice the national pace",
+   "text": "The Hampton Roads Planning District Commission ranked the region fourth in the country for rent growth and named a lack of housing as the main cause.",
+   "effect": "helps",
+   "source": "whro-rent"
+  },
+  {
+   "date": "2026-11-02",
+   "category": "Jobs and employers",
+   "title": "Offshore wind farm at 44 of 176 turbines",
+   "text": "Dominion Energy's project off Virginia Beach now expects its last turbine by the end of 2027; the earlier target was early 2027.",
+   "effect": "mixed",
+   "source": "wind"
+  },
+  {
+   "date": "2026-10-29",
+   "category": "Jobs and employers",
+   "title": "Shipyard revenue up 18%, with work booked through 2030",
+   "text": "HII won contracts for more Virginia- and Columbia-class submarines and early parts for the next carrier, CVN 82. On the call, management said output is up 9% this year but \"trending a bit south\" of its target.[s:hii-call]",
+   "effect": "helps",
+   "source": "hii"
+  },
+  {
+   "date": "2026-10-06",
+   "category": "Jobs and employers",
+   "title": "Federal cuts and housing costs slow the economy",
+   "text": "Old Dominion's annual report forecasts 1.6% growth for 2026, down from 2.0% in 2025.[s:odu-region] Bob McNab's advice on housing: \"build more at any price point.\"",
+   "effect": "mixed",
+   "source": "whro-econ"
+  },
+  {
+   "date": "2026-09-29",
+   "category": "Infrastructure",
+   "title": "Bridge-tunnel expansion in its final phase",
+   "text": "The $3.9 billion project linking Norfolk and Hampton is due to open in 2027.",
+   "effect": "helps",
+   "source": "hrbt"
+  },
+  {
+   "date": "2026-09-16",
+   "category": "Military",
+   "title": "Navy signs a $1.7 billion housing deal for 8,098 beds",
+   "text": "The total covers new and renovated housing: 5,272 bedrooms at Naval Station Norfolk, 712 at Oceana, 614 at Little Creek and about 1,500 in Newport News. The Newport News buildings are due in phases in summer 2029 and summer 2031.",
+   "effect": "hurts",
+   "source": "barracks"
+  },
+  {
+   "date": "2026-07-20",
+   "category": "Law",
+   "title": "New Virginia law gives late renters more time",
+   "text": "From July 1 a tenant has 14 days to catch up on rent, up from 5, before the landlord can end the lease.[s:law] More rules take effect on January 1 and July 1, 2027. None of the summaries we read describe a cap on apartment rents.",
+   "effect": "hurts",
+   "source": "mercury"
+  },
+  {
+   "date": "2026-07-09",
+   "category": "Military",
+   "title": "Carrier USS Nimitz moves to Norfolk",
+   "text": "The ship arrived with about 3,000 sailors. It had been due to retire on arrival, but the Navy is keeping it active until at least March 2027.",
+   "effect": "mixed",
+   "source": "nimitz"
+  },
+  {
+   "date": "2026-06-03",
+   "category": "Rents and sales",
+   "title": "Flats at Legacy sells for $52.5 million",
+   "text": "Franklin Group sold the two-year-old, 176-unit Poquoson property to Ceifa Capital for $298,295 a unit.",
+   "effect": "helps",
+   "source": "flats"
+  },
+  {
+   "date": "2026-05-05",
+   "category": "Rents and sales",
+   "title": "Passco buys Allure at Edinburgh in Chesapeake",
+   "text": "The 280-unit property, finished in 2025, was 99% occupied when Venture Realty sold it.",
+   "effect": "helps",
+   "source": "passco"
+  },
+  {
+   "date": "2026-03-23",
+   "category": "Flood and climate",
+   "title": "Norfolk's floodwall cost more than doubles to $6.1 billion",
+   "text": "The estimate was $2.66 billion. The city's share is now over $2 billion and completion has slipped five years to 2037. Bryan Pennington, the city's head of government relations, said: \"We do not have sufficient revenue authorities to raise the funds that are required.\"",
+   "effect": "hurts",
+   "source": "floodwall"
+  }
+ ],
+ "bear": [
+  {
+   "kind": "evidence",
+   "text": "**The Navy becomes a competitor.** It plans to build or renovate 8,098 beds for unaccompanied sailors, 5,272 of them at Naval Station Norfolk.[s:barracks] For scale, that equals about 7% of the 118,000 apartments Thalhimer tracks.[s:cw-q3] The real competition is smaller, because some beds replace or renovate old ones and a bed is not an apartment. We could not find how many are net new."
+  },
+  {
+   "kind": "evidence",
+   "text": "**Flood costs have no owner.** Norfolk's floodwall now costs $6.1 billion, and the city says it can't raise its share of more than $2 billion.[s:floodwall] Southside neighborhoods still have no funded plan.[s:southside]"
+  },
+  {
+   "kind": "judgment",
+   "text": "Those costs can reach an apartment owner through insurance, property tax and the buyer's lender at exit, whether or not the building ever floods. We have not priced insurance for any address here. That quote should come before any offer in Norfolk or Portsmouth."
+  },
+  {
+   "kind": "evidence",
+   "text": "**The people math is weak.** In the 12 months to June 2025, {f:pop_net_domestic_mig.size} more people left for other parts of the US than arrived. That is better than {f:pop_net_domestic_mig.2024.size} the year before, but growth still leans on the {f:pop_net_intl_mig} who came from abroad. Homes for sale are up {f:rdc_active_listings.chg.size} in a year, against {f:rdc_active_listings.us_chg.size} nationally, which gives renters who can buy more choice. Port volume fell 8.1% in 2025.[s:odu-region]"
+  },
+  {
+   "kind": "evidence",
+   "text": "**Washington decides the local economy.** Civilian federal jobs are down 11.2% since January 2025.[s:odu-region] Virginia's new landlord rules slow evictions, and more arrive in 2027.[s:law]"
+  },
+  {
+   "kind": "judgment",
+   "text": "The most likely way to lose money here is ordinary: pay a 5.4% cap rate for 8% rent growth, then watch growth settle at 2% to 3% as wages fail to keep up, with Navy housing opening in the year you want to sell."
+  }
+ ],
+ "change_view": [
+  {
+   "kind": "judgment",
+   "text": "**Rent growth fades early.** If the 6-month pace of apartment rents, now {f:cycle.mf_rent_6m.size} a year, drops below 3% before mid-2027, the main reason to pay today's prices is gone."
+  },
+  {
+   "kind": "judgment",
+   "text": "**Building restarts.** Two years of apartment permits worth only {f:cycle.pipeline_pct} of the housing stock is the support. Permits back above about 2,000 units a year would point to a 2029 glut on top of the Navy's beds."
+  },
+  {
+   "kind": "judgment",
+   "text": "**The Navy program slips or shrinks.** A delay past 2030 would lengthen the window and improve the case for Norfolk. The Newport News parking garage is due in summer 2028, so a miss there would be the first sign."
+  },
+  {
+   "kind": "judgment",
+   "text": "**Newport News vacancy breaks below 6%.** That would show shipyard hiring reaching the apartments and move the city back up the list."
+  },
+  {
+   "kind": "judgment",
+   "text": "**Someone funds the flood plan.** A signed state or federal commitment for Norfolk's share, or a firm insurance quote that works at the address, would remove the largest objection to Norfolk."
+  }
+ ],
+ "sources": [
+  {
+   "id": "cw-q3",
+   "title": "Hampton Roads multifamily MarketBeat, Q3 2026",
+   "publisher": "Cushman & Wakefield | Thalhimer",
+   "url": "https://thalhimer.com/wp-content/uploads/2026/10/Hampton_Roads_Americas_Alliance_MarketBeat_Multifamily_Q3_2026.pdf",
+   "date": "2026-10"
+  },
+  {
+   "id": "whro-rent",
+   "title": "Rent in Hampton Roads is growing faster than almost anywhere else, new report shows",
+   "publisher": "WHRO",
+   "url": "https://www.whro.org/business-growth/2026-11-04/rent-in-hampton-roads-is-growing-faster-than-almost-anywhere-else-new-report-shows",
+   "date": "2026-11-04"
+  },
+  {
+   "id": "newmark",
+   "title": "Richmond and Hampton Roads multifamily report, 1Q 2026",
+   "publisher": "Newmark",
+   "url": "https://nmrk.imgix.net/uploads/fields/pdf-market-reports/1Q26-Richmond-Hampton-Roads-Multifamily-Report_2026-05-21-185215_gnmm.pdf",
+   "date": "2026-05"
+  },
+  {
+   "id": "northmarq",
+   "title": "Hampton Roads multifamily fundamentals improve as new supply slows, Q2 2026",
+   "publisher": "Northmarq",
+   "url": "https://www.northmarq.com/insights/insights/hampton-roads-multifamily-fundamentals-improve-new-supply-slows-q2-2026",
+   "date": "Q2 2026"
+  },
+  {
+   "id": "homes",
+   "title": "Norfolk, Virginia, rents rise among fastest on East Coast",
+   "publisher": "Homes.com (CoStar)",
+   "url": "https://www.homes.com/news/norfolk-virginia-rents-rise-among-fastest-on-east-coast-as-demand-stays-high/1940662459/",
+   "date": "2026-02-24"
+  },
+  {
+   "id": "odu-region",
+   "title": "State of the Region 2026: Hampton Roads",
+   "publisher": "Old Dominion University",
+   "url": "https://ceapodu.com/wp-content/uploads/2026/10/166257_ODU_SoR_WEB.pdf?sfvrsn=2",
+   "date": "2026-10"
+  },
+  {
+   "id": "odu-mid",
+   "title": "2026 midyear economic forecast",
+   "publisher": "Old Dominion University",
+   "url": "https://ceapodu.com/wp-content/uploads/2026/06/2026-Midyear-Economic-Forecast-FINAL-WEB.pdf",
+   "date": "2026-06"
+  },
+  {
+   "id": "odu-market",
+   "title": "2026 real estate market review, presentation",
+   "publisher": "Old Dominion University",
+   "url": "https://www.odu.edu/sites/default/files/2026/documents/2026-mr-presentation.pdf",
+   "date": "2026"
+  },
+  {
+   "id": "whro-econ",
+   "title": "Federal policies, prices and a lack of housing stunt economic growth in Hampton Roads, study shows",
+   "publisher": "WHRO",
+   "url": "https://www.whro.org/business-growth/2026-10-06/federal-policies-prices-and-a-lack-of-housing-stunt-economic-growth-in-hampton-roads-study-shows",
+   "date": "2026-10-06"
+  },
+  {
+   "id": "hii",
+   "title": "HII reports third quarter 2026 results",
+   "publisher": "HII, via GlobeNewswire",
+   "url": "https://www.globenewswire.com/news-release/2026/10/29/3391102/14858/en/hii-reports-third-quarter-2026-results.html",
+   "date": "2026-10-29"
+  },
+  {
+   "id": "hii-call",
+   "title": "HII Q3 2026 earnings call transcript",
+   "publisher": "The Motley Fool",
+   "url": "https://www.fool.com/earnings/call-transcripts/2026/10/29/hii-hii-q3-2026-earnings-call-transcript/",
+   "date": "2026-10-29"
+  },
+  {
+   "id": "bah-norfolk",
+   "title": "2027 housing allowance rates: Norfolk/Portsmouth",
+   "publisher": "FedRateCalc",
+   "url": "https://fedratecalc.com/bah-rates-2027/norfolk-portsmouth-va/",
+   "date": "2026-12"
+  },
+  {
+   "id": "bah-hampton",
+   "title": "2027 housing allowance rates: Hampton/Newport News",
+   "publisher": "FedRateCalc",
+   "url": "https://fedratecalc.com/bah-rates-2027/hampton-newport-news-va/",
+   "date": "2026-12"
+  },
+  {
+   "id": "bah-us",
+   "title": "Troops will get an average 2.3% boost in their 2027 housing allowance",
+   "publisher": "Military Times",
+   "url": "https://www.militarytimes.com/news/2026/12/10/troops-will-get-an-average-2-3-boost-in-their-2027-housing-allowance/",
+   "date": "2026-12-10"
+  },
+  {
+   "id": "barracks",
+   "title": "U.S. Navy announces $1.7B Hampton Roads military housing plan",
+   "publisher": "Virginia Business",
+   "url": "https://virginiabusiness.com/u-s-navy-announces-1-7b-hampton-roads-military-housing-plan/",
+   "date": "2026-09-16"
+  },
+  {
+   "id": "homeport",
+   "title": "$450M Navy housing project breaks ground in Newport News",
+   "publisher": "WTKR",
+   "url": "https://www.wtkr.com/news/in-the-community/newport-news/450m-navy-housing-project-breaks-ground-in-newport-news",
+   "date": "2026-11-09"
+  },
+  {
+   "id": "nimitz",
+   "title": "USS Nimitz arrives at new homeport in Norfolk",
+   "publisher": "Stars and Stripes",
+   "url": "https://www.stripes.com/branches/navy/2026-07-09/uss-nimitz-arrives-homeport-norfolk-22221699.html",
+   "date": "2026-07-09"
+  },
+  {
+   "id": "law",
+   "title": "Virginia's 2026 General Assembly session brings significant changes for landlords",
+   "publisher": "Gentry Locke",
+   "url": "https://www.gentrylocke.com/article/virginias-2026-general-assembly-session-brings-significant-changes-for-landlords-and-manufactured-home-park-owners/",
+   "date": "2026"
+  },
+  {
+   "id": "mercury",
+   "title": "Late on rent? New Virginia law gives tenants more time and protection from eviction",
+   "publisher": "Virginia Mercury",
+   "url": "https://virginiamercury.com/2026/07/20/late-on-rent-new-virginia-law-gives-tenants-more-time-and-protection-from-eviction/",
+   "date": "2026-07-20"
+  },
+  {
+   "id": "floodwall",
+   "title": "Cost of Norfolk floodwall project balloons to $6 billion, completion slated for 2037",
+   "publisher": "WHRO",
+   "url": "https://www.whro.org/environment/2026-03-23/cost-of-norfolk-floodwall-project-balloons-to-6-billion-completion-slated-for-2037",
+   "date": "2026-03-23"
+  },
+  {
+   "id": "southside",
+   "title": "Norfolk council approves $1.5 million to study Southside flood protections",
+   "publisher": "WHRO",
+   "url": "https://www.whro.org/local-government/2026-11-12/norfolk-council-approves-1-5-million-to-study-southside-flood-protections-major-flood-fixes-remain-years-away",
+   "date": "2026-11-12"
+  },
+  {
+   "id": "hrbt",
+   "title": "HRBT expansion enters final phase",
+   "publisher": "Virginia Business",
+   "url": "https://virginiabusiness.com/hrbt-expansion-virginia-final-phase-3-9-billion/",
+   "date": "2026-09-29"
+  },
+  {
+   "id": "wind",
+   "title": "44 turbines up at largest US offshore wind farm",
+   "publisher": "offshoreWIND.biz",
+   "url": "https://www.offshorewind.biz/2026/11/02/44-turbines-up-at-largest-us-offshore-wind-farm",
+   "date": "2026-11-02"
+  },
+  {
+   "id": "flats",
+   "title": "Apartments in Hampton Roads area of Virginia sell for $52.5 million",
+   "publisher": "Commercial Real Estate Direct",
+   "url": "https://crenews.com/2026/06/03/apartments-in-hampton-roads-area-of-virginia-sell-for-52-5mln/",
+   "date": "2026-06-03"
+  },
+  {
+   "id": "passco",
+   "title": "Passco Cos. buys Hampton Roads community",
+   "publisher": "Multi-Housing News",
+   "url": "https://www.multihousingnews.com/passco-cos-buys-hampton-roads-community/",
+   "date": "2026-05-05"
+  }
+ ],
+ "facts": {
+  "zori_mf.chg.size": {
+   "source": "Zillow Research (ZORI, ZHVI)",
+   "period": "Nov 2026",
+   "label": "Apartment asking rent (Zillow ZORI, multifamily), change over 1 year",
+   "text": "8.0%"
+  },
+  "cycle.mf_rent_12m.rank": {
+   "source": "Zillow ZORI, multifamily",
+   "period": "Nov 2026",
+   "label": "Apartment rent, last 12 months, rank",
+   "text": "7th highest of 193 metros"
+  },
+  "cycle.permits_vs_peak.size": {
+   "source": "Census Building Permits Survey",
+   "period": "2025",
+   "label": "Apartment permits vs their 2021-23 peak",
+   "text": "75.4%"
+  },
+  "ces_payroll_jobs.chg.size": {
+   "source": "BLS Current Employment Statistics (state and metro)",
+   "period": "Nov 2026",
+   "label": "Payroll jobs (monthly), change over 1 year",
+   "text": "0.3%"
+  },
+  "ces_payroll_jobs.low": {
+   "label": "Payroll jobs, low point of the last 12 months",
+   "text": "826,100",
+   "source": "BLS CES",
+   "period": "Jul 2026"
+  },
+  "ces_payroll_jobs": {
+   "source": "BLS Current Employment Statistics (state and metro)",
+   "period": "Nov 2026",
+   "label": "Payroll jobs (monthly)",
+   "text": "834,100"
+  },
+  "pop_total.chg.size": {
+   "source": "Census Population Estimates Program",
+   "period": "2025",
+   "label": "Population, change over 5 years",
+   "text": "0.2% a year"
+  },
+  "zori_mf": {
+   "source": "Zillow Research (ZORI, ZHVI)",
+   "period": "Nov 2026",
+   "label": "Apartment asking rent (Zillow ZORI, multifamily)",
+   "text": "$1,741"
+  },
+  "cycle.mf_rent_6m.size": {
+   "source": "Zillow ZORI, multifamily",
+   "period": "Nov 2026",
+   "label": "Apartment rent, last 6 months, annualized",
+   "text": "7.9%"
+  },
+  "zori.chg.size": {
+   "source": "Zillow Research (ZORI, ZHVI)",
+   "period": "Nov 2026",
+   "label": "Asking rent (Zillow ZORI), change over 1 year",
+   "text": "7.3%"
+  },
+  "zori.us_chg.size": {
+   "source": "Zillow Research (ZORI, ZHVI)",
+   "period": "Nov 2026",
+   "label": "Asking rent (Zillow ZORI), United States, change over 1 year",
+   "text": "3.1%"
+  },
+  "permits_units_5plus": {
+   "source": "Census Building Permits Survey",
+   "period": "2025",
+   "label": "Housing units permitted in 5+ unit buildings",
+   "text": "657"
+  },
+  "permits_units_5plus.peak": {
+   "label": "Apartment units permitted, 2021-23 peak year",
+   "text": "2,674",
+   "source": "Census Building Permits Survey",
+   "period": "2023"
+  },
+  "cycle.pipeline_pct": {
+   "source": "Overlay, from Census permits and ACS",
+   "period": "2025",
+   "label": "Apartment pipeline: last 2 years of 5+ unit permits, % of all homes",
+   "text": "0.19%"
+  },
+  "cycle.pipeline_pct.rank": {
+   "source": "Overlay, from Census permits and ACS",
+   "period": "2025",
+   "label": "Apartment pipeline: last 2 years of 5+ unit permits, % of all homes, rank",
+   "text": "40th lowest of 197 metros"
+  },
+  "qcew_avg_weekly_wage.chg.size": {
+   "source": "BLS Quarterly Census of Employment and Wages",
+   "period": "Q2 2026",
+   "label": "Average weekly wage, change over 1 year",
+   "text": "4.6%"
+  },
+  "acs_median_hh_income": {
+   "source": "American Community Survey 5-year",
+   "period": "2020-24",
+   "label": "Median household income (ACS)",
+   "text": "$82,330"
+  },
+  "rent_to_income_pct.pct": {
+   "source": "Overlay calculations",
+   "period": "2020-24",
+   "label": "Rent to income, rank among metros with 250,000+ residents",
+   "text": "69th percentile of 197 metros"
+  },
+  "norfolk.zori": {
+   "source": "Zillow Research (ZORI, ZHVI)",
+   "period": "Nov 2026",
+   "label": "Norfolk: Asking rent (Zillow ZORI)",
+   "text": "$1,719"
+  },
+  "norfolk.zori.chg.size": {
+   "source": "Zillow Research (ZORI, ZHVI)",
+   "period": "Nov 2026",
+   "label": "Norfolk: Asking rent (Zillow ZORI), change over 1 year",
+   "text": "8.5%"
+  },
+  "norfolk.acs_renter_share": {
+   "source": "American Community Survey 5-year",
+   "period": "2020-24",
+   "label": "Norfolk: Renter share of households",
+   "text": "53.7%"
+  },
+  "norfolk.permits_units_5plus": {
+   "source": "Census Building Permits Survey",
+   "period": "2025",
+   "label": "Norfolk: Housing units permitted in 5+ unit buildings",
+   "text": "9"
+  },
+  "hampton.zori.chg.size": {
+   "source": "Zillow Research (ZORI, ZHVI)",
+   "period": "Nov 2026",
+   "label": "Hampton: Asking rent (Zillow ZORI), change over 1 year",
+   "text": "9.1%"
+  },
+  "hampton.zori": {
+   "source": "Zillow Research (ZORI, ZHVI)",
+   "period": "Nov 2026",
+   "label": "Hampton: Asking rent (Zillow ZORI)",
+   "text": "$1,708"
+  },
+  "newport_news.zori.chg.size": {
+   "source": "Zillow Research (ZORI, ZHVI)",
+   "period": "Nov 2026",
+   "label": "Newport News: Asking rent (Zillow ZORI), change over 1 year",
+   "text": "7.3%"
+  },
+  "virginia_beach.zori": {
+   "source": "Zillow Research (ZORI, ZHVI)",
+   "period": "Nov 2026",
+   "label": "Virginia Beach: Asking rent (Zillow ZORI)",
+   "text": "$2,066"
+  },
+  "chesapeake.zori": {
+   "source": "Zillow Research (ZORI, ZHVI)",
+   "period": "Nov 2026",
+   "label": "Chesapeake: Asking rent (Zillow ZORI)",
+   "text": "$2,041"
+  },
+  "virginia_beach.acs_median_hh_income": {
+   "source": "American Community Survey 5-year",
+   "period": "2020-24",
+   "label": "Virginia Beach: Median household income (ACS)",
+   "text": "$92,968"
+  },
+  "chesapeake.acs_median_hh_income": {
+   "source": "American Community Survey 5-year",
+   "period": "2020-24",
+   "label": "Chesapeake: Median household income (ACS)",
+   "text": "$95,373"
+  },
+  "portsmouth.qcew_employment.chg.size": {
+   "source": "BLS Quarterly Census of Employment and Wages",
+   "period": "Q2 2026",
+   "label": "Portsmouth: Employment (QCEW, all industries), change over 1 year",
+   "text": "3.3%"
+  },
+  "pop_net_domestic_mig.size": {
+   "source": "Census Population Estimates Program",
+   "period": "12 months to Jun 2025",
+   "label": "Net domestic migration",
+   "text": "2,241"
+  },
+  "pop_net_domestic_mig.2024.size": {
+   "label": "Net domestic migration",
+   "text": "5,391",
+   "source": "Census Population Estimates Program",
+   "period": "12 months to Jun 2024"
+  },
+  "pop_net_intl_mig": {
+   "source": "Census Population Estimates Program",
+   "period": "12 months to Jun 2025",
+   "label": "Net international migration",
+   "text": "3,486"
+  },
+  "rdc_active_listings.chg.size": {
+   "source": "Realtor.com residential listings data",
+   "period": "Nov 2026",
+   "label": "Homes for sale (active listings), change over 1 year",
+   "text": "22.2%"
+  },
+  "rdc_active_listings.us_chg.size": {
+   "source": "Realtor.com residential listings data",
+   "period": "Nov 2026",
+   "label": "Homes for sale (active listings), United States, change over 1 year",
+   "text": "8.2%"
+  }
+ },
+ "cost_usd": null,
+ "searches": null
+}

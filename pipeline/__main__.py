@@ -90,6 +90,7 @@ def main(argv=None) -> int:
     sub.add_parser("migrate")
     sub.add_parser("sync-registry")
     sub.add_parser("sync-studies")
+    sub.add_parser("sync-overviews")
     sub.add_parser("report")
     sub.add_parser("derive")
     sub.add_parser("changes", help="work out what the newest releases changed (the app's What's new page)")
@@ -134,6 +135,11 @@ def main(argv=None) -> int:
         from . import studies
         with db.connect() as conn:
             print("Studies updated:", studies.sync(conn) or "nothing new")
+        return 0
+    if args.cmd == "sync-overviews":
+        from . import overviews
+        with db.connect() as conn:
+            print("Market stories added:", overviews.sync(conn) or "nothing new")
         return 0
     if args.cmd == "derive":
         from . import derive

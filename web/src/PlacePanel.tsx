@@ -24,6 +24,8 @@ interface Props {
   /** Peer percentiles per layer (scorecard), and who the peers are */
   scores?: Map<string, Partial<Record<Stat, Score>>>;
   peers?: { label: string; years: number } | null;
+  /** Metros: opens the in-depth market overview */
+  onOverview?: () => void;
 }
 
 const windowName = (y: number) => (y < 1 ? `${Math.round(y * 12)}-month` : `${y}-year`);
@@ -37,7 +39,7 @@ function statValue(s: Score, m: Metric): string {
 const ord = (p: number) => ordinal(Math.round(p));
 
 /** A 0-100 track with the place's dot: where it sits among its peers */
-function PctBar({ s, m, peers }: { s: Score; m: Metric; peers?: string }) {
+export function PctBar({ s, m, peers }: { s: Score; m: Metric; peers?: string }) {
   const p = Math.round(s.pct);
   return (
     <span className={"pct" + (p >= 90 || p <= 10 ? " edge" : "")}
@@ -71,7 +73,7 @@ function windowChange(points: [string, number][], m: Metric, w: [string, string]
   return [fmtGrowth(g, m, true), Math.sign(g)];
 }
 
-function Spark({ pts }: { pts: [string, number][] }) {
+export function Spark({ pts }: { pts: [string, number][] }) {
   const tail = pts.slice(-60);
   if (tail.length < 2) return <svg className="spark" />;
   const ys = tail.map((p) => p[1]);
@@ -91,7 +93,7 @@ function Spark({ pts }: { pts: [string, number][] }) {
 const ROLE_TITLES: Record<string, string> = { outcome: "Housing", driver: "Drivers", context: "Context" };
 const sideClass = (s: number) => (s > 0 ? "up" : s < 0 ? "down" : "");
 
-export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows, trade, health, us, cmbs, onCmbs, scores, peers }: Props) {
+export default function PlacePanel({ place, loading, metrics, current, window, rank, onClose, onPickMetric, onOpenPlace, flows, trade, health, us, cmbs, onCmbs, scores, peers, onOverview }: Props) {
   if (!place && !loading) return null;
   const cur = metrics.find((m) => m.metric_id === current);
   const curPts = cur && place ? place.series[cur.metric_id] : undefined;
@@ -129,6 +131,7 @@ export default function PlacePanel({ place, loading, metrics, current, window, r
       </header>
 
       {loading && <div className="muted pad">Loading…</div>}
+      {place && onOverview && <button className="btn primary ov-open" onClick={onOverview}>Open market overview</button>}
 
       {place && cur && curPts && curLast && (
         <div className="hero">

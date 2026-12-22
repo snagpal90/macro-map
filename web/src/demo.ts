@@ -1,5 +1,5 @@
 // Made-up data for trying the app without a database. Every number here is synthetic.
-import type { ChangeDetail, DataChange, DataChanges, Swing, Deal, Api, Boundaries, CmbsLoan, Frame, Idea, Level, Metric, PeerStat, Place, PoiCount, PoiNear, Site } from "./types";
+import type { MarketNote, ChangeDetail, DataChange, DataChanges, Swing, Deal, Api, Boundaries, CmbsLoan, Frame, Idea, Level, Metric, PeerStat, Place, PoiCount, PoiNear, Site } from "./types";
 
 const years = Array.from({ length: 16 }, (_, i) => `${2010 + i}-07-01`);
 const levelsOf = (lv: Level[]) => Object.fromEntries(lv.map((l) => [l, years])) as Metric["levels"];
@@ -308,6 +308,11 @@ export const demoApi: Api = {
   geocode: (q) => delay([{ label: `Demo match for "${q}"`, lat: 33.9235, lon: -84.3411, tract: null, source: "census" as const }]),
   site: (lat, lon) => delay(demoSite(lat, lon)),
   whoami: () => delay({ owner: true }),
+  metroCounties: () => delay([]),
+  marketOverview: () => delay({ private: false, story: null, versions: [], notes: [...demoNotes] }),
+  saveOverview: () => delay({ id: 1 }),
+  saveNote: (_g, body) => { const n = { id: Date.now(), body, created_at: new Date().toISOString() }; demoNotes.unshift(n); return delay(n); },
+  deleteNote: async (id) => { const i = demoNotes.findIndex((n) => n.id === id); if (i >= 0) demoNotes.splice(i, 1); },
   deals: () => delay(demoDeals.map(({ data: _d, ...r }) => ({ ...r, files: [...r.files] }))),
   deal: (id) => delay(demoDeals.find((d) => d.deal_id === id) ?? null),
   saveDeal: (p) => {
@@ -378,6 +383,8 @@ export const demoApi: Api = {
     coverage: Object.fromEntries(Object.entries(m.levels).map(([l, ps]) => [l, { first: ps![0], last: ps![ps!.length - 1], periods: ps!.length, places: 3000 }])),
   }))),
 };
+
+const demoNotes: MarketNote[] = [];
 
 const demoIdeas: Idea[] = [
   { id: 1, key: "ios_aerial", title: "Industrial outdoor storage (IOS) sites from aerial imagery", status: "parked", category: "New layer",
