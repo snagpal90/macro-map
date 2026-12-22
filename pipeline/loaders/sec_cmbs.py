@@ -7,7 +7,8 @@ status, DSCR, occupancy and NOI. Private 144A deals (most single-borrower deals,
 
 How this loader works:
   1. read EDGAR's daily form indexes since the last run and pick ABS-EE filings by CMBS-looking trust names
-  2. download each filing's EX-102 XML, keep each trust's newest report in core.cmbs_loan (one row per property)
+  2. download each filing, take its EX-102 loan file, keep each trust's newest report in core.cmbs_loan (one row per
+     property). Filings that give no loans are counted by reason in the run log
   3. roll the current book up by county, metro, state and nation, by the first day of the run month:
        cmbs_balance_usd        outstanding balance
        cmbs_dq_pct             share of balance 30+ days delinquent or in non-performing maturity default
@@ -32,6 +33,7 @@ import os
 import re
 import time
 import xml.etree.ElementTree as ET
+from collections import Counter
 from datetime import date, timedelta
 
 import pandas as pd
@@ -42,22 +44,40 @@ from .defense import STATE_FIPS
 from .lbnl_queues import norm
 
 DAILY_INDEX = "https://www.sec.gov/Archives/edgar/daily-index/{y}/QTR{q}/form.{d:%Y%m%d}.idx"
-FILING_INDEX = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/index.json"
-DOC = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{name}"
+ARCHIVE = "https://www.sec.gov/Archives/{path}"
 CMBS_NAME = re.compile(r"(commercial mortgage|mortgage trust|mortgage securities trust|capital i trust|"
                        r"^bank5? 20\d\d|^benchmark 20\d\d|^comm 20\d\d|^bbcms|^cd 20\d\d|^csail|^ubs commercial|"
                        r"^msbam|^citigroup commercial|^jpmbb|^jpmcc|^jpmdb|^gs mortgage|^wfrbs|^bmo 20\d\d|^3650r)", re.I)
 NOT_CMBS = re.compile(r"(auto|card|lease|equipment|student|receivables|residential|rmbs|home equity)", re.I)
 FIRST_LOOKBACK_DAYS = 45      # first run: last ~6 weeks gets every trust's latest monthly report
 MAX_FILINGS_PER_RUN = 600
+READ_MINUTES = 15             # then stop; the next run carries on from the last filing read
+PARSER = 2                    # raise when property_rows keeps new fields, so recent filings are read again
 PAUSE = 0.15                  # SEC allows 10 requests a second; stay well under
 DQ_CODES = {"1", "2", "3", "5", "6"}        # 30-59, 60-89, 90-119, non-performing matured balloon, 120+
 LATE_CODES = DQ_CODES | {"A", "B", "4"}     # plus in grace, under 30 days late, performing matured balloon
 ZCTA_COUNTY = "https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_county20_natl.txt"
 REFI_DY = 0.08                # debt yield under this at maturity is hard to refinance at today's lending terms
+NOT_CMBS_FILE = "not a CMBS loan file"    # residential trusts share the "mortgage trust" name
 PTYPE = {"MF": "Multifamily", "RT": "Retail", "OF": "Office", "IN": "Industrial", "LO": "Lodging",
          "MU": "Mixed use", "HC": "Healthcare", "SS": "Self storage", "WH": "Warehouse", "MH": "Manufactured housing",
          "CH": "Cooperative housing", "OT": "Other", "SE": "Securities", "ZZ": "Missing"}
+
+
+def loan_file(filing: bytes) -> bytes | None:
+    """The EX-102 XML inside a filing's full text (SGML). File names differ by filer; the document type doesn't."""
+    m = re.search(rb"<TYPE>EX-102[^\r\n]*(.*?)</DOCUMENT>", filing, re.S | re.I)
+    body = re.search(rb"<TEXT>(.*?)(?:</TEXT>|$)", m.group(1), re.S | re.I) if m else None
+    if not body:
+        return None
+    wrapped = re.search(rb"<XML>(.*?)</XML>", body.group(1), re.S | re.I)
+    return (wrapped or body).group(1).strip()    # an XML declaration must come first
+
+
+def issuer(listings: list[tuple[str, str]]) -> tuple[str, str]:
+    """(cik, company) of the trust. The index can list a filing under its depositor too, whose CIK is shared by many
+    deals; deal names carry their year ("BANK 2019-BNK20")."""
+    return next((x for x in listings if re.search(r"\b20\d\d\b", x[1])), listings[0])
 
 
 def local(tag: str) -> str:
@@ -219,63 +239,84 @@ class SecCmbsLoader(Loader):
         if not self.ctx:
             return set()
         with self.ctx.conn.cursor() as cur:
-            cur.execute("select accession from core.cmbs_filing")
+            cur.execute("select accession from core.cmbs_filing where parser >= %s", (PARSER,))
             return {a for (a,) in cur.fetchall()}
 
-    def candidates(self) -> list[tuple[str, str, str, str]]:
-        """(cik, accession, company, filed) for CMBS-looking ABS-EE filings in recent daily indexes."""
+    def candidates(self) -> list[dict]:
+        """CMBS-looking ABS-EE filings in recent daily indexes, oldest first, one entry per filing."""
+        last = None
         if self.ctx:
             with self.ctx.conn.cursor() as cur:
-                cur.execute("select max(filed) from core.cmbs_filing")
+                cur.execute("select max(filed) from core.cmbs_filing where parser >= %s", (PARSER,))
                 last = cur.fetchone()[0]
-        else:
-            last = None
-        start = (last - timedelta(days=3)) if last else date.today() - timedelta(days=FIRST_LOOKBACK_DAYS)
-        out, d = [], start
+        d = (last - timedelta(days=3)) if last else date.today() - timedelta(days=FIRST_LOOKBACK_DAYS)
+        found: dict[str, dict] = {}
         while d <= date.today():
             if d.weekday() < 5:
                 r = self.sec(DAILY_INDEX.format(y=d.year, q=(d.month - 1) // 3 + 1, d=d))
                 if r.ok:
                     for line in r.text.splitlines():
-                        if not line.startswith("ABS-EE"):
-                            continue
                         m = re.match(r"^(ABS-EE(?:/A)?)\s+(.+?)\s{2,}(\d+)\s+(\d{8})\s+(\S+)", line)
                         if not m:
                             continue
                         company, cik, filed, path = m.group(2).strip(), m.group(3), m.group(4), m.group(5)
-                        if CMBS_NAME.search(company) and not NOT_CMBS.search(company):
-                            acc = path.rsplit("/", 1)[-1].replace(".txt", "")
-                            out.append((cik, acc, company, f"{filed[:4]}-{filed[4:6]}-{filed[6:]}"))
+                        acc = path.rsplit("/", 1)[-1].replace(".txt", "")
+                        f = found.setdefault(acc, {"accession": acc, "path": path, "listings": [],
+                                                   "filed": f"{filed[:4]}-{filed[4:6]}-{filed[6:]}"})
+                        f["listings"].append((cik, company))
             d += timedelta(days=1)
+        out = []
+        for f in found.values():
+            f["trust_cik"], f["company"] = issuer(f["listings"])
+            names = [n for _, n in f["listings"]]
+            if any(CMBS_NAME.search(n) for n in names) and not any(NOT_CMBS.search(n) for n in names):
+                out.append(f)
         return out
+
+    def read(self, f: dict) -> tuple[pd.DataFrame | None, str | None]:
+        """(property rows, None), or (None, why the filing gave none)."""
+        r = self.sec(ARCHIVE.format(path=f["path"]))
+        if not r.ok:
+            return None, f"SEC answered {r.status_code}"
+        xml = loan_file(r.content)
+        if xml is None:
+            return None, "no EX-102 loan file"
+        if b"absee/cmbs" not in xml[:3000].lower():
+            return None, NOT_CMBS_FILE
+        props = property_rows(parse_assets(xml), f["trust_cik"])
+        if props.empty:
+            return None, "no loans with a balance"
+        props["accession"], props["company"], props["filed"] = f["accession"], f["company"], f["filed"]
+        props["registrants"] = "|".join(c for c, _ in f["listings"])
+        return props, None
 
     def fetch(self) -> list[RawFile]:
         if not self.ua:
             print("::warning::sec_cmbs: SEC_USER_AGENT secret not set (SEC requires a contact email); skipped")
             return []
         seen = self.seen()
-        todo = [c for c in self.candidates() if c[1] not in seen][:MAX_FILINGS_PER_RUN]
+        todo = [f for f in self.candidates() if f["accession"] not in seen][:MAX_FILINGS_PER_RUN]
         print(f"  sec_cmbs: {len(todo)} new CMBS ABS-EE filings to read")
-        bundle = []
-        for cik, acc, company, filed in todo:
+        bundle, skipped, example = [], Counter(), {}
+        stop = time.monotonic() + READ_MINUTES * 60
+        for i, f in enumerate(todo):
+            if time.monotonic() > stop:
+                print(f"  sec_cmbs: time is up, {len(todo) - i} filings left for the next run")
+                break
             try:
-                idx = self.sec(FILING_INDEX.format(cik=int(cik), acc=acc.replace("-", "")))
-                if not idx.ok:
-                    continue
-                items = idx.json().get("directory", {}).get("item", [])
-                ex = next((i["name"] for i in items if re.search(r"ex-?102.*\.xml$", i["name"], re.I)), None)
-                if not ex:
-                    continue
-                x = self.sec(DOC.format(cik=int(cik), acc=acc.replace("-", ""), name=ex))
-                if not x.ok:
-                    continue
-                props = property_rows(parse_assets(x.content), cik)
-                if props.empty:
-                    continue
-                props["accession"], props["company"], props["filed"] = acc, company, filed
-                bundle.append(props)
+                props, why = self.read(f)
             except Exception as e:  # noqa: BLE001
-                print(f"::warning::sec_cmbs: {company} {acc}: {type(e).__name__}: {str(e)[:150]}")
+                props, why = None, f"{type(e).__name__}: {str(e)[:80]}"
+            if props is None:
+                skipped[why] += 1
+                example.setdefault(why, f"{f['company']} {f['accession']}")
+            else:
+                bundle.append(props)
+        print(f"  sec_cmbs: {len(bundle)} filings gave loans")
+        lines = {why: f"{n} filings skipped, {why} (e.g. {example[why]})" for why, n in skipped.most_common()}
+        for line in lines.values():
+            print(f"  sec_cmbs: {line}")
+        self.failures = [line for why, line in lines.items() if why != NOT_CMBS_FILE]
         if not bundle and not todo and self.ctx:
             # nothing new: still re-roll the book this month if this month's values don't exist yet
             have = self.ctx.existing_periods(["cmbs_balance_usd"])
@@ -391,15 +432,20 @@ class SecCmbsLoader(Loader):
                     rep = sub["report_end"].dropna().max()
                     cur.execute("select max(report_end) from core.cmbs_loan where trust_cik = %s", (cik,))
                     have = cur.fetchone()[0]
+                    # rows once stored under the depositor's CIK belong to the trust
+                    also = [c for c in str(sub["registrants"].iloc[0]).split("|") if c != cik] if "registrants" in sub else []
+                    cur.execute("delete from core.cmbs_loan where trust_cik = any(%s)", (also,))
                     if have is None or (rep and str(rep) >= str(have)):
                         cur.execute("delete from core.cmbs_loan where trust_cik = %s", (cik,))
                         with cur.copy(f"copy core.cmbs_loan ({', '.join(cols)}) from stdin") as cp:
                             for r in sub[cols].itertuples(index=False):
                                 cp.write_row([None if (v is None or (isinstance(v, float) and pd.isna(v)) or v == "") else v
                                               for v in r])
-                    cur.execute("""insert into core.cmbs_filing (accession, trust_cik, company, filed, report_end, rows)
-                                   values (%s, %s, %s, %s, %s, %s) on conflict (accession) do nothing""",
-                                (acc, cik, sub["company"].iloc[0], sub["filed"].iloc[0], rep or None, len(sub)))
+                    cur.execute("""insert into core.cmbs_filing (accession, trust_cik, company, filed, report_end, rows, parser)
+                                   values (%s, %s, %s, %s, %s, %s, %s) on conflict (accession) do update
+                                   set trust_cik = excluded.trust_cik, company = excluded.company, rows = excluded.rows,
+                                       report_end = excluded.report_end, parser = excluded.parser, read_at = now()""",
+                                (acc, cik, sub["company"].iloc[0], sub["filed"].iloc[0], rep or None, len(sub), PARSER))
             cur.execute(f"select {', '.join(cols)} from core.cmbs_loan")
             book = pd.DataFrame(cur.fetchall(), columns=cols)
         book["balance"] = pd.to_numeric(book["balance"], errors="coerce").fillna(0)
