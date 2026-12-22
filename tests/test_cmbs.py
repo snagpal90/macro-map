@@ -2,7 +2,7 @@ from datetime import date
 
 import pandas as pd
 
-from pipeline.loaders.sec_cmbs import CMBS_NAME, NOT_CMBS, parse_assets, property_rows, rollup
+from pipeline.loaders.sec_cmbs import CMBS_NAME, NOT_CMBS, issuer, loan_file, parse_assets, property_rows, rollup
 
 XML = b"""<?xml version="1.0"?>
 <assetData xmlns="http://www.sec.gov/edgar/document/absee/cmbs/assetdata">
@@ -150,3 +150,66 @@ def test_place_by_zip(conn):
     gid, via_zip = ld.place(book)
     assert gid.tolist() == ["county:36047", "county:36047", None, "county:36061"]   # ZIP beats a wrong county name
     assert via_zip.tolist() == [True, False, False, True]
+
+
+def _filing(xml, name="d123_asset-data.xml"):
+    """A filing's full text as EDGAR serves it, with an oddly named loan file after the cover page."""
+    return (b"<SEC-DOCUMENT>0001.txt\n<SEC-HEADER>x</SEC-HEADER>\n<DOCUMENT>\n<TYPE>ABS-EE\n<TEXT>\n<html>cover</html>\n"
+            b"</TEXT>\n</DOCUMENT>\n<DOCUMENT>\n<TYPE>EX-102\n<SEQUENCE>2\n<FILENAME>" + name.encode() +
+            b"\n<TEXT>\n<XML>\n" + xml + b"\n</XML>\n</TEXT>\n</DOCUMENT>\n</SEC-DOCUMENT>")
+
+
+def test_loan_file_is_found_by_type():
+    assert loan_file(_filing(XML)) == XML.strip()
+    assert loan_file(_filing(XML).replace(b"<XML>\n", b"").replace(b"\n</XML>", b"")) == XML.strip()
+    assert loan_file(b"<DOCUMENT>\n<TYPE>ABS-EE\n<TEXT>x</TEXT>\n</DOCUMENT>") is None
+
+
+def test_issuer_is_the_trust_not_the_depositor():
+    dep, trust = ("1", "Wells Fargo Commercial Mortgage Securities Inc"), ("2", "BANK 2019-BNK20")
+    assert issuer([dep, trust]) == trust == issuer([trust, dep])
+    assert issuer([dep]) == dep
+
+
+def test_fetch_rereads_old_filings_and_reports_skips(conn, monkeypatch):
+    """A book read before the DSCR and NOI fields existed is read again, and skipped filings say why."""
+    from pipeline import registry
+    from pipeline.loaders import sec_cmbs as S
+    from pipeline.loaders.base import Context
+    today = date.today()
+    filed = today
+    while filed.weekday() > 4:
+        filed -= pd.Timedelta(days=1).to_pytimedelta()
+    with conn.cursor() as cur:   # what the first reader left: the deal's rows under the depositor's CIK, no DSCR
+        cur.execute("insert into core.cmbs_filing (accession, trust_cik, company, filed) values ('A-1', '1', 'Dep', %s)", (filed,))
+        cur.execute("insert into core.cmbs_loan (trust_cik, asset_number, balance) values ('1', '1', 100000000)")
+    line = "{:<12}{:<62}{:<12}{:<12}{}\n".format
+    index = "".join(line("ABS-EE", n, c, f"{filed:%Y%m%d}", f"edgar/data/{c}/{a}.txt") for n, c, a in [
+        ("Wells Fargo Commercial Mortgage Securities Inc", "1", "A-1"), ("BANK 2019-BNK20", "2", "A-1"),
+        ("Sequoia Mortgage Trust 2020-1", "3", "A-2"), ("Benchmark 2020-B16 Mortgage Trust", "4", "A-3"),
+        ("Ford Credit Auto Owner Trust 2024-A", "5", "A-4")])
+    pages = {"A-1": _filing(XML), "A-2": _filing(XML.replace(b"absee/cmbs", b"absee/rmbs"))}
+    asked = []
+
+    class R:
+        def __init__(self, code, content=b""):
+            self.status_code, self.ok, self.content, self.text = code, code == 200, content, content.decode()
+
+    def sec(self, url):
+        if "daily-index" in url:
+            return R(200, index.encode()) if f"{filed:%Y%m%d}" in url else R(404)
+        acc = url.rsplit("/", 1)[-1][:-4]
+        asked.append(acc)
+        return R(200, pages[acc]) if acc in pages else R(403)
+
+    monkeypatch.setenv("SEC_USER_AGENT", "test t@example.com")
+    monkeypatch.setattr(S.SecCmbsLoader, "sec", sec)
+    metrics = registry.load().metrics_for("sec_cmbs")
+    ld = S.SecCmbsLoader(metrics, context=Context(conn))
+    raw = ld.fetch()[0]
+    assert sorted(asked) == ["A-1", "A-2", "A-3"]                              # each filing once, no auto loans
+    assert ld.failures == ["1 filings skipped, SEC answered 403 (e.g. Benchmark 2020-B16 Mortgage Trust A-3)"]
+    book = ld.store_and_read(pd.read_csv(__import__("io").BytesIO(raw.data), dtype=str))
+    assert set(book["trust_cik"]) == {"2"} and len(book) == 3                  # depositor copy gone, not counted twice
+    assert book["dscr"].notna().any() and book["debt_yield"].notna().all()
+    assert "A-1" in ld.seen()                                                  # and it is not read a third time
