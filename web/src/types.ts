@@ -1,3 +1,5 @@
+import type { OverviewDoc } from "./overviewData";
+
 export type Level = "nation" | "state" | "cbsa" | "county" | "tract";
 
 export interface Metric {
@@ -189,6 +191,11 @@ export interface Api {
   geocode(q: string): Promise<GeoMatch[]>;
   site(lat: number, lon: number, tract: string | null): Promise<Site>;
   whoami(): Promise<{ owner: boolean }>;
+  metroCounties(geoId: string, metrics: string[]): Promise<MetroCounty[]>;
+  marketOverview(geoId: string, version?: number): Promise<MarketOverview>;
+  saveOverview(geoId: string, doc: OverviewDoc): Promise<{ id: number }>;
+  saveNote(geoId: string, body: string): Promise<MarketNote>;
+  deleteNote(id: number): Promise<void>;
   deals(): Promise<Deal[]>;
   deal(id: number): Promise<Deal | null>;
   saveDeal(d: Partial<Deal>): Promise<Deal>;
@@ -361,6 +368,16 @@ export interface ScreenResult {
 }
 
 /** Market cycle view (pipeline/market_cycle.py). Percent values are percentages, not fractions. */
+/** A metro's member county (or Virginia city): metric -> [period, value, value a year earlier] */
+export interface MetroCounty { geo_id: string; name: string; vals: Record<string, [string, number, number | null]> }
+export interface MarketNote { id: number; body: string; created_at: string }
+export interface MarketOverview {
+  /** true when the signed-in user isn't the owner: stories and notes are held back */
+  private: boolean;
+  story: { id: number; origin: "repo" | "app"; saved_at: string; doc: OverviewDoc } | null;
+  versions: { id: number; origin: "repo" | "app"; written_at: string }[];
+  notes: MarketNote[];
+}
 export interface CycleRow {
   geo_id: string; code: string; name: string; pop: number;
   mf_rent_3m: number | null; mf_rent_6m: number | null; mf_rent_12m: number | null; rent_vs_peak: number | null;

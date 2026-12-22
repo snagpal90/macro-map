@@ -7,7 +7,7 @@ on:
     - cron: "23 7 * * *"
   push:                     # run right away when loaders or the registry change
     branches: [main]
-    paths: ["pipeline/**", "registry/**", "db/**", "studies/**/projections.json"]
+    paths: ["pipeline/**", "registry/**", "db/**", "studies/**/projections.json", "overviews/*.json"]
   workflow_dispatch:
     inputs:
       source:
@@ -51,7 +51,7 @@ jobs:
             echo "dry=--dry-run" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.gate.outputs.dry == ''
-        run: python -m pipeline migrate && python -m pipeline sync-registry && python -m pipeline sync-studies
+        run: python -m pipeline migrate && python -m pipeline sync-registry && python -m pipeline sync-studies && python -m pipeline sync-overviews
       - name: Load map boundaries (first run only)
         if: steps.gate.outputs.dry == ''
         run: python -m pipeline geo --if-empty

@@ -861,3 +861,99 @@ tbody tr:hover, .watch-row:hover { background: var(--fill); }
 .wn-log summary { cursor: pointer; font-weight: 600; color: var(--ink-2); margin-bottom: 12px; }
 @media (max-width: 1000px) { .wn-lists { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .whatsnew .rank-toolbar { padding-right: 20px; } .whatsnew .wn-table { min-width: 760px; } .wn-panel { max-width: calc(100vw - 70px); overflow-x: auto; } }
+
+/* ---- Market overview: one metro in depth. Numbers, news and story stay visibly separate ---- */
+.sheet.ov-sheet { z-index: 19; }
+.ov-open { margin: 14px 18px 0; width: calc(100% - 36px); }
+.ov { flex: 1; min-width: 0; overflow: auto; }
+.ov-in { max-width: 1080px; margin: 0 auto; padding: 26px 28px 60px; }
+.ov h1, .ov h2, .ov h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.015em; }
+.ov h1 { font-size: 30px; line-height: 1.12; text-wrap: balance; }
+.ov h2 { font-size: 23px; margin-bottom: 4px; }
+.ov h3 { font-size: 16px; padding: 0; margin: 0; color: var(--ink); text-transform: none; }
+.ov-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ov-sec { margin-top: 40px; scroll-margin-top: 56px; }
+.ov-lead { margin: 0 0 14px; max-width: 72ch; color: var(--ink-2); font-size: 13px; line-height: 1.5; }
+.ov-headline { margin-top: 16px; max-width: 78ch; font-size: 14.5px; line-height: 1.6; }
+.ov-headline p { margin: 4px 0 0; }
+.ov-headline .ov-h { font-family: var(--serif); font-size: 20px; line-height: 1.35; font-weight: 550; letter-spacing: -.01em; text-wrap: pretty; }
+.ov-kind { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--accent); }
+
+.ov-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 20px; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+.ov-tiles > div { display: flex; flex-direction: column; gap: 1px; padding: 12px 14px 12px 0; font-size: 11.5px; line-height: 1.4; }
+.ov-tiles b { font-family: var(--numf); font-size: 22px; font-weight: 650; letter-spacing: -.02em; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.ov-nav { position: sticky; top: 0; z-index: 4; display: flex; gap: 18px; overflow-x: auto; background: var(--surface); border-bottom: 1px solid var(--line); margin-top: 4px; scrollbar-width: none; }
+.ov-nav button { border: 0; background: none; padding: 12px 0; font-weight: 600; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.ov-nav button:hover { color: var(--accent); }
+
+.ov-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin: 18px 0 22px; }
+.ov-chart { margin: 0; min-width: 0; }
+.ov-chart figcaption { display: grid; font-size: 13.5px; margin-bottom: 6px; }
+.ov-chart figcaption span { font-size: 11.5px; color: var(--ink-2); }
+.ov-plot { position: relative; }
+.ov-plot svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.ov-plot text { font-size: 10.5px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ov-plot .ov-end { fill: var(--ink); font-weight: 650; font-size: 10.5px; }
+.ov-plot .ov-end.us { fill: var(--ink-2); font-weight: 550; }
+.ov-grid { stroke: var(--line); } .ov-zero { stroke: var(--line-2); } .ov-cross { stroke: var(--ink-3); }
+.ov-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.ov-line.us { stroke: var(--ink-3); }
+.ov-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; } .ov-dot.us { fill: var(--ink-3); }
+.ov-bar { fill: var(--accent); } .ov-bar.on { filter: brightness(1.2); }
+.ov-legend { display: flex; gap: 16px; font-size: 11.5px; color: var(--ink-2); }
+.ov-legend i { display: inline-block; width: 14px; height: 2px; background: var(--accent); margin-right: 6px; vertical-align: 3px; } .ov-legend i.us { background: var(--ink-3); }
+
+.ov-groups { columns: 2; column-gap: 28px; }
+.ov-card { break-inside: avoid; margin-bottom: 24px; min-width: 0; }
+.ov-card > h3 { padding-bottom: 6px; border-bottom: 1px solid var(--line-2); }
+.ov-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 84px 116px; gap: 12px; align-items: center; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 9px 0; }
+button.ov-row:hover { background: var(--fill); }
+.ov-row small { display: block; font-size: 11px; font-weight: 450; color: var(--ink-2); line-height: 1.4; }
+.ov-name { font-weight: 550; font-size: 13px; line-height: 1.3; }
+.ov-val .pct { display: flex; }
+.ov-val { text-align: right; font-variant-numeric: tabular-nums; } .ov-val b { font-size: 14px; }
+.ov .up { color: var(--up); } .ov .down { color: var(--down); }
+.ov small.up, .ov small.down { font-weight: 600; }
+.ov-foot { font-size: 11.5px; color: var(--ink-2); line-height: 1.5; margin: 8px 0; }
+.ov-scroll { overflow-x: auto; }
+.ov-table th { position: static; padding: 8px 10px; cursor: default; text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--ink-2); }
+.ov-table td { padding: 8px 10px; font-variant-numeric: tabular-nums; }
+.ov-table th:first-child, .ov-table td:first-child { padding-left: 0; position: sticky; left: 0; background: var(--surface); }
+.ov-table td small { display: block; font-size: 11px; }
+
+.ov-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ov-cats button { border: 1px solid var(--line-2); background: none; border-radius: 99px; padding: 4px 11px; font-size: 12px; font-weight: 550; color: var(--ink-2); }
+.ov-cats button.on { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.ov-news { list-style: none; margin: 0; padding: 0; }
+.ov-news li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; padding: 13px 0; border-top: 1px solid var(--line); }
+.ov-news time { font-size: 12px; color: var(--ink-2); padding-top: 2px; font-variant-numeric: tabular-nums; }
+.ov-news-h { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 14.5px; }
+.ov-news p { margin: 3px 0 4px; line-height: 1.55; max-width: 72ch; }
+.ov-eff { font-size: 11px; font-weight: 650; white-space: nowrap; color: var(--ink-2); }
+.ov-eff.helps { color: var(--up); } .ov-eff.hurts { color: var(--down); }
+.ov-part { margin-top: 22px; }
+.ov-part h3 { font-size: 18px; margin-bottom: 6px; }
+.ov-block { max-width: 74ch; font-size: 15px; line-height: 1.65; margin: 10px 0; }
+.ov-block p { margin: 0; text-wrap: pretty; }
+.ov-block.judgment { background: var(--accent-soft); padding: 12px 16px; border-radius: var(--r); }
+.ov-fact { font-weight: 600; border-bottom: 1px dotted var(--ink-3); cursor: help; font-variant-numeric: tabular-nums; }
+.ov-cite { display: inline-block; vertical-align: 4px; margin: 0 1px 0 3px; padding: 0 4px; min-width: 15px; text-align: center; font-size: 10px; line-height: 15px; font-weight: 650; border-radius: 4px; background: var(--fill-2); color: var(--accent); text-decoration: none; }
+a.ov-cite:hover { background: var(--accent); color: var(--surface); }
+.ov-stale, .ov-empty { background: var(--fill); border-radius: var(--r); padding: 12px 16px; margin: 14px 0; line-height: 1.5; }
+.ov-empty { margin-top: 36px; }
+.ov-writer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; line-height: 1.5; }
+.ov-note-in { width: 100%; font: inherit; resize: vertical; margin-bottom: 8px; line-height: 1.5; }
+.ov-note { border-top: 1px solid var(--line); padding: 10px 0; margin-top: 10px; } .ov-note-body { white-space: pre-wrap; line-height: 1.55; max-width: 74ch; }
+.ov-src { margin: 8px 0; padding-left: 26px; line-height: 1.5; font-size: 13px; } .ov-src li { margin: 6px 0; }
+.ov a:not(.ov-cite) { color: var(--accent); }
+.ov details summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+@media (max-width: 760px) {
+  .ov-in { padding: 18px 16px 48px; }
+  .ov h1 { font-size: 24px; }
+  .ov-tiles { grid-template-columns: 1fr 1fr; }
+  .ov-charts { grid-template-columns: minmax(0, 1fr); }
+  .ov-groups { columns: 1; }
+  .ov-row { grid-template-columns: minmax(0, 1fr) 60px 108px; gap: 8px; } .ov-row .spark { width: 60px; }
+  .ov-news li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .ov-news-h { flex-direction: column; gap: 0; }
+}
