@@ -807,6 +807,25 @@ tbody tr:hover, .watch-row:hover { background: var(--fill); }
 .deal-files > span { font-size: 11.5px; color: var(--muted, #6b7080); }
 .deal-actions { display: flex; align-items: center; gap: 12px; }
 
+/* Screen: actions, saved screens, scatter, sorting */
+.screen-actions { align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.screen-actions .spacer { flex: 1; }
+.screen-actions .save-in { min-width: 0; width: 170px; min-height: 30px; padding: 2px 10px; }
+.saved-screens { padding: 4px 0 0; }
+.saved-chip { display: inline-flex; align-items: center; gap: 6px; }
+.saved-chip .link { border: 0; background: none; cursor: pointer; padding: 0; font-size: 11px; }
+.screen th.sortable { cursor: pointer; user-select: none; }
+.screen th.sortable.on { color: var(--ink); }
+.screen-scatter { padding: 12px 20px 4px; border-bottom: 1px solid var(--line); }
+.screen-scatter select { border: 0; background: var(--fill); border-radius: 8px; font-weight: 600; padding: 4px 6px; max-width: 260px; }
+.scatter { width: 100%; max-width: 720px; height: auto; display: block; }
+.scatter .grid { stroke: var(--line); stroke-width: 1; }
+.scatter .tick { font-size: 10px; fill: var(--ink-3); }
+.scatter .axis { font-size: 11px; fill: var(--ink-2); font-weight: 600; }
+.scatter .dot { fill: var(--accent); fill-opacity: .55; stroke: var(--surface, #fff); stroke-width: 1; cursor: pointer; }
+.scatter .dot:hover { fill-opacity: 1; }
+.screen-legend .legend-title b { font-weight: 650; }
+
 /* What's new (Data tab): what each update changed */
 .new-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 5px; vertical-align: 2px; }
 .whatsnew .rank-toolbar { padding-right: 230px; }
