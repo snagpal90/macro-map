@@ -483,5 +483,6 @@ const DEMO_LOANS: CmbsLoan[] = Array.from({ length: 60 }, (_, i) => {
     asset_number: String(i + 1), deal: `DEMO 20${17 + Math.floor(r(11) * 8)}-C${Math.floor(r(12) * 30)}`,
     address: `${100 + i * 7} Main St`, zip: "00000", units: null, sqft: null, debt_yield: Math.round((0.04 + r(13) * 0.1) * 1000) / 1000,
     noi: null, value: Math.round(8e6 + Math.pow(r(7), 2) * 3.5e8), originator: "Demo Lender", servicer: "Demo Servicing",
-    ss_since: status === "3" || status === "5" ? "2026-06-15" : null, workout: null, accession: null };
+    ss_since: status === "3" || status === "5" ? "2026-06-15" : null, workout: null, accession: null,
+    ltv: Math.round((0.35 + r(14) * 0.8) * 100) / 100, split: r(15) < 0.3 };
 });

@@ -132,6 +132,8 @@ def test_loan_list(conn):
     sp = qn(p_special=True)
     assert sp["summary"]["special"] == 100e6 and sp["rows"][0]["servicer"] == "Servicer Co" and sp["rows"][0]["address"] == "1 Main St"
     allr = qn()["summary"]
+    top = qn()["rows"][0]
+    assert abs(top["ltv"] - 0.8) < 1e-6 and top["split"] is not True                    # 100M on a 125M value
     assert allr["refi_gap"] == 100e6 and allr["dscr_below_115"] == 100e6 and abs(allr["debt_yield"] - (100 * 0.06 + 50 * 0.18) / 150) < 1e-3
 
 
@@ -215,22 +217,31 @@ def test_fetch_rereads_old_filings_and_reports_skips(conn, monkeypatch):
     assert "A-1" in ld.seen()                                                  # and it is not read a third time
 
 
-def test_debt_yield_of_split_loans():
-    """A 100M note of a 500M loan: NOI and debt service are for the whole property, balance and payment for the note."""
-    from pipeline.loaders.sec_cmbs import DSCR_TAG, debt_yield
-    prop = {"mostrecentnetoperatingincomeamount": "35000000", "mostrecentdebtserviceamount": "25000000"}
+def test_split_loans():
+    """A 100M note of a 500M loan: NOI, debt service and value are for the whole property, balance and payment for the note."""
+    from pipeline.loaders.sec_cmbs import DSCR_TAG, debt_yield, loan_to_value, note_share
+
+    def check(ln, props, bal=100e6):
+        share, split = note_share(ln, props, bal)
+        dy, ltv = debt_yield(props, bal, share), loan_to_value(props, bal, share)
+        return dy and round(dy, 3), ltv and round(ltv, 3), split
+
+    prop = {"mostrecentnetoperatingincomeamount": "35000000", "mostrecentdebtserviceamount": "25000000",
+            "valuationsecuritizationamount": "800000000"}
     ln = {"totalscheduledprincipalinterestdueamount": "416666.67"}                       # 5M a year on 100M
-    dy, split = debt_yield(ln, [prop], 100e6)
-    assert split and abs(dy - 0.07) < 1e-4                                              # not 35%
+    assert check(ln, [prop]) == (0.07, 0.625, True)                                     # not 35% and 12.5%
     # same without a reported debt service, worked back from coverage of 1.4x
-    dy, split = debt_yield(ln, [{"mostrecentnetoperatingincomeamount": "35000000", DSCR_TAG: "1.4"}], 100e6)
-    assert split and abs(dy - 0.07) < 1e-4
-    # already allocated to the note: unchanged
-    dy, split = debt_yield(ln, [{"mostrecentnetoperatingincomeamount": "7000000", "mostrecentdebtserviceamount": "5000000"}], 100e6)
-    assert not split and abs(dy - 0.07) < 1e-9
+    assert check(ln, [{**prop, "mostrecentdebtserviceamount": "", DSCR_TAG: "1.4"}]) == (0.07, 0.625, True)
+    # the note is the whole loan: unchanged
+    own = {"mostrecentnetoperatingincomeamount": "7000000", "mostrecentdebtserviceamount": "5000000", "valuationsecuritizationamount": "160000000"}
+    assert check(ln, [own]) == (0.07, 0.625, False)
     # maturity month: the balloon is ignored and the payment at securitization used
     balloon = {"totalscheduledprincipalinterestdueamount": "100416666", "periodicprincipalandinterestpaymentsecuritizationamount": "416666.67"}
-    assert abs(debt_yield(balloon, [prop], 100e6)[0] - 0.07) < 1e-4
-    # clearly a slice, share unknown: blank, not wrong. One property's income missing: blank too
-    assert debt_yield({}, [prop], 100e6) == (None, True)
-    assert debt_yield(ln, [prop, {}], 100e6) == (None, False)
+    assert check(balloon, [prop]) == (0.07, 0.625, True)
+    # clearly a slice, share unknown: blank, not wrong
+    assert check({}, [prop]) == (None, None, True)
+    # two properties: LTV is the loan over both values, and blank when one is missing
+    two = [{**own, "mostrecentdebtserviceamount": "2500000", "valuationsecuritizationamount": v} for v in ("60000000", "100000000")]
+    assert check(ln, two)[1:] == (0.625, False)
+    assert check(ln, [own, {}]) == (None, None, None)                                   # nor can the split be told
+    assert loan_to_value([{"mostrecentvaluationamount": "1"}], 100e6, 1.0) is None      # a reporting error
