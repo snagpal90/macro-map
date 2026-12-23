@@ -213,3 +213,24 @@ def test_fetch_rereads_old_filings_and_reports_skips(conn, monkeypatch):
     assert set(book["trust_cik"]) == {"2"} and len(book) == 3                  # depositor copy gone, not counted twice
     assert book["dscr"].notna().any() and book["debt_yield"].notna().all()
     assert "A-1" in ld.seen()                                                  # and it is not read a third time
+
+
+def test_debt_yield_of_split_loans():
+    """A 100M note of a 500M loan: NOI and debt service are for the whole property, balance and payment for the note."""
+    from pipeline.loaders.sec_cmbs import DSCR_TAG, debt_yield
+    prop = {"mostrecentnetoperatingincomeamount": "35000000", "mostrecentdebtserviceamount": "25000000"}
+    ln = {"totalscheduledprincipalinterestdueamount": "416666.67"}                       # 5M a year on 100M
+    dy, split = debt_yield(ln, [prop], 100e6)
+    assert split and abs(dy - 0.07) < 1e-4                                              # not 35%
+    # same without a reported debt service, worked back from coverage of 1.4x
+    dy, split = debt_yield(ln, [{"mostrecentnetoperatingincomeamount": "35000000", DSCR_TAG: "1.4"}], 100e6)
+    assert split and abs(dy - 0.07) < 1e-4
+    # already allocated to the note: unchanged
+    dy, split = debt_yield(ln, [{"mostrecentnetoperatingincomeamount": "7000000", "mostrecentdebtserviceamount": "5000000"}], 100e6)
+    assert not split and abs(dy - 0.07) < 1e-9
+    # maturity month: the balloon is ignored and the payment at securitization used
+    balloon = {"totalscheduledprincipalinterestdueamount": "100416666", "periodicprincipalandinterestpaymentsecuritizationamount": "416666.67"}
+    assert abs(debt_yield(balloon, [prop], 100e6)[0] - 0.07) < 1e-4
+    # clearly a slice, share unknown: blank, not wrong. One property's income missing: blank too
+    assert debt_yield({}, [prop], 100e6) == (None, True)
+    assert debt_yield(ln, [prop, {}], 100e6) == (None, False)
