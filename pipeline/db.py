@@ -63,6 +63,8 @@ def connect() -> psycopg.Connection:
     with conn.cursor() as cur:
         # the pipeline is a batch job: no per-statement time limit (the app's own requests keep theirs)
         cur.execute("set statement_timeout = 0")
+        # PostGIS is in public today and moves to extensions (migration 036); find it in either place
+        cur.execute("set search_path = public, extensions")
     conn.commit()
     return conn
 
