@@ -24,7 +24,6 @@ const WORKOUT: Record<string, string> = {
 };
 const workout = (c: string | null | undefined) => (c ? `${WORKOUT[c] ?? "Code"} (${c})` : null);
 const dyFmt = (v: number | null | undefined) => (v == null ? "–" : `${(v * 100).toFixed(1)}%`);
-const ltv = (r: CmbsLoan) => (r.value ? r.balance / r.value : null);
 
 const fmtDate = (s: string | null) => (s ? new Date(s + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) : "–");
 const occ = (v: number | null) => (v == null ? "–" : `${Math.round(v <= 1.5 ? v * 100 : v)}%`);
@@ -75,7 +74,7 @@ export default function CmbsLoans({ api, place, onPlace }: Props) {
     const ql = q.trim().toLowerCase();
     const out = (data?.rows ?? []).filter((r) => !ql || `${r.property_name ?? ""} ${r.address ?? ""} ${r.city ?? ""} ${r.state ?? ""} ${r.deal ?? ""} ${r.servicer ?? ""} ${r.originator ?? ""}`.toLowerCase().includes(ql));
     const val = (r: CmbsLoan) => (sort.key === "maturity" ? (r.maturity ? Date.parse(r.maturity) : null)
-      : sort.key === "ltv" ? ltv(r) : (r[sort.key] ?? null));
+      : (r[sort.key] ?? null));
     return out.slice().sort((a, b) => {
       const va = val(a), vb = val(b);
       if (va == null && vb == null) return 0;
@@ -97,13 +96,13 @@ export default function CmbsLoans({ api, place, onPlace }: Props) {
   function csv() {
     // The outreach list: everything the public filing says about each property, its loan and who services it.
     const cols = ["Property", "Address", "City", "State", "ZIP", "Type", "Units/beds/rooms", "Sq ft", "Allocated balance", "Maturity",
-      "Status", "In special servicing since", "Workout strategy", "DSCR", "Debt yield", "NOI (annualized)", "Latest value", "LTV",
+      "Status", "In special servicing since", "Workout strategy", "DSCR", "Debt yield", "NOI (annualized)", "Latest value", "LTV", "Split across deals",
       "Occupancy", "Originator", "Primary servicer", "Deal", "Loan no.", "Reported", "SEC filings"];
     const esc = (v: unknown) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
     const lines = rows.map((r) => [r.property_name, r.address, r.city, r.state, r.zip, PTYPES[r.ptype ?? "ZZ"] ?? r.ptype, r.units, r.sqft,
       Math.round(r.balance), r.maturity, STATUS[r.status ?? ""] ?? r.status, r.ss_since, workout(r.workout), r.dscr,
       r.debt_yield == null ? null : (r.debt_yield * 100).toFixed(1) + "%", r.noi == null ? null : Math.round(r.noi), r.value,
-      ltv(r) == null ? null : (ltv(r)! * 100).toFixed(0) + "%",
+      r.ltv == null ? null : (r.ltv * 100).toFixed(0) + "%", r.split == null ? null : r.split ? "Yes" : "No",
       r.occupancy == null ? null : Math.round(r.occupancy <= 1.5 ? r.occupancy * 100 : r.occupancy),
       r.originator, r.servicer, r.deal, r.asset_number, r.report_end,
       `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${r.trust_cik}&type=ABS-EE`].map(esc).join(","));
@@ -203,7 +202,7 @@ export default function CmbsLoans({ api, place, onPlace }: Props) {
               {rows.map((r) => {
                 const past = r.maturity != null && r.maturity < new Date().toISOString().slice(0, 10);
                 const k = `${r.trust_cik}|${r.asset_number}|${r.property_name}`;
-                const lv = ltv(r);
+                const lv = r.ltv;
                 return (
                   <Fragment key={k}>
                   <tr className={open === k ? "open" : ""} onClick={() => setOpen(open === k ? null : k)} style={{ cursor: "pointer" }}>
@@ -216,7 +215,7 @@ export default function CmbsLoans({ api, place, onPlace }: Props) {
                       {r.ss_since ? <span className="tag bad" title={`Transferred to special servicing ${r.ss_since}`}>Special</span> : null}</td>
                     <td className={"num" + (r.dscr != null && r.dscr < 1 ? " down" : "")}>{r.dscr == null ? "–" : r.dscr.toFixed(2)}</td>
                     <td className={"num" + (r.debt_yield != null && r.debt_yield < 0.08 ? " down" : "")}>{dyFmt(r.debt_yield)}</td>
-                    <td className={"num" + (lv != null && lv > 1 ? " down" : "")} title="Allocated balance over the latest reported value (often the value at securitization)">{lv == null ? "–" : `${Math.round(lv * 100)}%`}</td>
+                    <td className={"num" + (lv != null && lv > 1 ? " down" : "")} title={"The whole loan over the latest reported value of its properties (often the value at securitization)" + (r.split ? ". This deal holds one slice of the loan; the whole loan is estimated from its debt service" : "")}>{lv == null ? "–" : `${Math.round(lv * 100)}%`}</td>
                     <td className="num">{occ(r.occupancy)}</td>
                     <td className="muted small">
                       <a href={`https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${r.trust_cik}&type=ABS-EE`} target="_blank" rel="noreferrer">{r.deal ?? `CIK ${r.trust_cik}`} ↗</a>
@@ -228,6 +227,7 @@ export default function CmbsLoans({ api, place, onPlace }: Props) {
                         <b>{r.property_name || "Unnamed"}</b>{r.address ? `, ${r.address}` : ""}{r.city ? `, ${r.city}` : ""}{r.state ? `, ${r.state}` : ""}{r.zip ? ` ${r.zip}` : ""}.
                         {r.units ? ` ${r.units.toLocaleString()} units/beds/rooms.` : ""}{r.sqft ? ` ${Math.round(r.sqft).toLocaleString()} sq ft.` : ""}
                         {" "}NOI {r.noi == null ? "not reported" : `${money(r.noi)} a year`}; latest value {r.value ? money(r.value) : "not reported"}.
+                        {r.split ? " This deal holds one slice of a loan split across several deals; the balance shown is that slice, while NOI and value can be for the whole property." : ""}
                         {" "}Originator: {r.originator || "–"}. Primary servicer: {r.servicer || "–"}.
                         {r.ss_since ? ` In special servicing since ${r.ss_since}.` : ""}{r.workout ? ` Workout strategy: ${workout(r.workout)}.` : ""}
                         {" "}<a href={`https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${r.trust_cik}&type=10-D`} target="_blank" rel="noreferrer">Deal's 10-D reports</a> (name the special servicer).

@@ -295,6 +295,10 @@ export interface CmbsLoan {
   address?: string | null; zip?: string | null; units?: number | null; sqft?: number | null; debt_yield?: number | null;
   noi?: number | null; value?: number | null; originator?: string | null; servicer?: string | null; ss_since?: string | null;
   workout?: string | null; accession?: string | null;
+  /** Whole loan over the value of all its properties */
+  ltv?: number | null;
+  /** This deal holds one slice of a bigger loan; null when the report can't tell */
+  split?: boolean | null;
 }
 export interface CmbsLoanList {
   as_of: string | null;
