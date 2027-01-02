@@ -48,14 +48,21 @@ class IsoQueuesLoader(Loader):
 
     def fetch(self) -> list[RawFile]:
         month = date.today().replace(day=1)
+        wanted = {n for n in ISOS if n != "PJM" or os.environ.get("PJM_API_KEY")}
+        again, had = False, None
         if self.ctx and month in self.ctx.existing_periods(["isoq_active_mw"]):
-            print(f"  iso_queues: {month:%Y-%m} snapshot already loaded")
-            return []
+            had = self.loaded_operators(f"{month:%Y-%m}")
+            if had is not None and not wanted - had:
+                print(f"  iso_queues: {month:%Y-%m} snapshot already loaded")
+                return []
+            again = True
+            # an operator didn't answer when this month was read: try again until it does
+            print(f"  iso_queues: {month:%Y-%m} snapshot is missing {', '.join(sorted(wanted - had)) if had else 'operators'}; reading again")
         import gridstatus   # imported here so the rest of the pipeline doesn't need it
 
         frames, got = [], []
         for name in ISOS:
-            if name == "PJM" and not os.environ.get("PJM_API_KEY"):
+            if name not in wanted:
                 print("  iso_queues: PJM skipped (no PJM_API_KEY secret yet)")
                 continue
             try:
@@ -69,9 +76,22 @@ class IsoQueuesLoader(Loader):
         if not frames:
             return []
         print(f"  iso_queues: {', '.join(got)}")
+        now = {g.split("=")[0] for g in got}
+        if again and not (now > had if had is not None else now >= wanted):
+            print("  iso_queues: no more complete than the snapshot already loaded; keeping that one")
+            return []
         df = pd.concat(frames, ignore_index=True)
         return [RawFile(dataset=f"{month:%Y-%m}", data=gzip.compress(df.to_csv(index=False).encode()), ext="csv.gz",
                         url="gridstatus " + ",".join(got))]
+
+    def loaded_operators(self, dataset: str) -> set[str] | None:
+        """Operators in this month's newest loaded snapshot; None if it was loaded before we kept track."""
+        with self.ctx.conn.cursor() as cur:
+            cur.execute("""select checks->'notes'->'operators' from core.release
+                           where source_id = %s and dataset = %s and status = 'loaded'
+                           order by release_id desc limit 1""", (self.source_id, dataset))
+            row = cur.fetchone()
+        return set(row[0]) if row and row[0] else None
 
     def county_lookup(self) -> dict[tuple[str, str], str]:
         if not self.ctx:
@@ -135,7 +155,7 @@ class IsoQueuesLoader(Loader):
         p = Parsed(obs=obs, geos=empty_geos(),
                    expectations=Expectations(min_rows=200, min_places={"county": 200}, max_null_share=0.0,
                                              revision_tolerance=1.0, max_big_revision_share=1.0))
-        p.notes = {"projects": int(len(df)), "by_operator": df["iso"].value_counts().to_dict(),
+        p.notes = {"operators": sorted(df["iso"].unique()), "projects": int(len(df)), "by_operator": df["iso"].value_counts().to_dict(),
                    "placed_in_county_share": round(float((df["geos"].str.len() > 0).mean()), 4) if len(df) else 0,
                    "active_projects": int((df["status"] == "active").sum())}
         return p
