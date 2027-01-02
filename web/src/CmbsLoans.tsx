@@ -215,7 +215,7 @@ export default function CmbsLoans({ api, place, onPlace }: Props) {
                       {r.ss_since ? <span className="tag bad" title={`Transferred to special servicing ${r.ss_since}`}>Special</span> : null}</td>
                     <td className={"num" + (r.dscr != null && r.dscr < 1 ? " down" : "")}>{r.dscr == null ? "–" : r.dscr.toFixed(2)}</td>
                     <td className={"num" + (r.debt_yield != null && r.debt_yield < 0.08 ? " down" : "")}>{dyFmt(r.debt_yield)}</td>
-                    <td className={"num" + (lv != null && lv > 1 ? " down" : "")} title={"The whole loan over the latest reported value of its properties (often the value at securitization)" + (r.split ? ". This deal holds one slice of the loan; the whole loan is estimated from its debt service" : "")}>{lv == null ? "–" : `${Math.round(lv * 100)}%`}</td>
+                    <td className={"num" + (lv != null && lv > 1 ? " down" : "")} title={lv == null ? "Blank: a value is missing, or the filing doesn't show how much of the whole loan this deal holds" : "The whole loan over the latest reported value of its properties (often the value at securitization)" + (r.split ? ". This deal holds one slice of the loan; the whole loan is estimated from its debt service" : "")}>{lv == null ? "–" : `${Math.round(lv * 100)}%`}</td>
                     <td className="num">{occ(r.occupancy)}</td>
                     <td className="muted small">
                       <a href={`https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${r.trust_cik}&type=ABS-EE`} target="_blank" rel="noreferrer">{r.deal ?? `CIK ${r.trust_cik}`} ↗</a>

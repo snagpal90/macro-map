@@ -219,29 +219,61 @@ def test_fetch_rereads_old_filings_and_reports_skips(conn, monkeypatch):
 
 def test_split_loans():
     """A 100M note of a 500M loan: NOI, debt service and value are for the whole property, balance and payment for the note."""
-    from pipeline.loaders.sec_cmbs import DSCR_TAG, debt_yield, loan_to_value, note_share
+    from pipeline.loaders.sec_cmbs import DSCR_SEC_TAG, DSCR_TAG, debt_yield, loan_terms, loan_to_value
 
     def check(ln, props, bal=100e6):
-        share, split = note_share(ln, props, bal)
-        dy, ltv = debt_yield(props, bal, share), loan_to_value(props, bal, share)
-        return dy and round(dy, 3), ltv and round(ltv, 3), split
+        t = loan_terms(ln, props, bal)
+        dy, ltv = debt_yield(props, bal, t), loan_to_value(ln, props, bal, t)
+        return dy and round(dy, 3), ltv and round(ltv, 3), t.split
 
+    uw = {"netoperatingincomesecuritizationamount": "37500000", DSCR_SEC_TAG: "1.5"}     # 25M a year on the whole loan
     prop = {"mostrecentnetoperatingincomeamount": "35000000", "mostrecentdebtserviceamount": "25000000",
             "valuationsecuritizationamount": "800000000"}
-    ln = {"totalscheduledprincipalinterestdueamount": "416666.67"}                       # 5M a year on 100M
-    assert check(ln, [prop]) == (0.07, 0.625, True)                                     # not 35% and 12.5%
-    # same without a reported debt service, worked back from coverage of 1.4x
-    assert check(ln, [{**prop, "mostrecentdebtserviceamount": "", DSCR_TAG: "1.4"}]) == (0.07, 0.625, True)
-    # the note is the whole loan: unchanged
-    own = {"mostrecentnetoperatingincomeamount": "7000000", "mostrecentdebtserviceamount": "5000000", "valuationsecuritizationamount": "160000000"}
-    assert check(ln, [own]) == (0.07, 0.625, False)
+    ln = {"totalscheduledprincipalinterestdueamount": "416666.67",                       # 5M a year on 100M
+          "periodicprincipalandinterestpaymentsecuritizationamount": "416666.67",
+          "scheduledprincipalbalancesecuritizationamount": "100000000"}
+    whole = (0.07, 0.625, True)                                                          # not 35% and 12.5%
+    assert check(ln, [{**prop, **uw}]) == whole
+    assert check(ln, [prop]) == whole                                                    # latest statement only
+    assert check(ln, [{**prop, "mostrecentdebtserviceamount": "", DSCR_TAG: "1.4"}]) == whole    # worked back from coverage
+    assert check(ln, [{**uw, "valuationsecuritizationamount": "800000000"}]) == (None, 0.625, True)    # underwriting only
     # maturity month: the balloon is ignored and the payment at securitization used
-    balloon = {"totalscheduledprincipalinterestdueamount": "100416666", "periodicprincipalandinterestpaymentsecuritizationamount": "416666.67"}
-    assert check(balloon, [prop]) == (0.07, 0.625, True)
+    assert check({**ln, "totalscheduledprincipalinterestdueamount": "100416666"}, [prop]) == whole
     # clearly a slice, share unknown: blank, not wrong
     assert check({}, [prop]) == (None, None, True)
+
+    # the note is the whole loan
+    own = {"mostrecentnetoperatingincomeamount": "7000000", "mostrecentdebtserviceamount": "5000000", "valuationsecuritizationamount": "160000000"}
+    own_uw = {"netoperatingincomesecuritizationamount": "7500000", DSCR_SEC_TAG: "1.5"}
+    assert check(ln, [own]) == check(ln, [{**own, **own_uw}]) == (0.07, 0.625, False)
     # two properties: LTV is the loan over both values, and blank when one is missing
     two = [{**own, "mostrecentdebtserviceamount": "2500000", "valuationsecuritizationamount": v} for v in ("60000000", "100000000")]
     assert check(ln, two)[1:] == (0.625, False)
-    assert check(ln, [own, {}]) == (None, None, None)                                   # nor can the split be told
-    assert loan_to_value([{"mostrecentvaluationamount": "1"}], 100e6, 1.0) is None      # a reporting error
+    assert check(ln, [own, {}]) == (None, None, None)
+    assert loan_to_value(ln, [{"mostrecentvaluationamount": "1"}], 100e6, loan_terms(ln, [own], 100e6)) is None    # a reporting error
+
+
+def test_part_year_statements():
+    """Half-year dates over figures that are either half-year or already annualized: neither may invent a slice."""
+    from pipeline.loaders.sec_cmbs import DSCR_SEC_TAG, debt_yield, loan_terms, loan_to_value, yearly_noi
+    half = {"mostrecentfinancialsstartdate": "2026-01-01", "mostrecentfinancialsenddate": "2026-06-30", "valuationsecuritizationamount": "160000000"}
+    uw = {"netoperatingincomesecuritizationamount": "7500000", DSCR_SEC_TAG: "1.5"}
+    ln = {"totalscheduledprincipalinterestdueamount": "416666.67", "periodicprincipalandinterestpaymentsecuritizationamount": "416666.67",
+          "scheduledprincipalbalancesecuritizationamount": "100000000"}
+    yearly = {**half, "mostrecentnetoperatingincomeamount": "7000000", "mostrecentdebtserviceamount": "5000000"}
+    six = {**half, "mostrecentnetoperatingincomeamount": "3471233", "mostrecentdebtserviceamount": "2479452"}
+    for p in ({**yearly, **uw}, {**six, **uw}, yearly, six):
+        t = loan_terms(ln, [p], 100e6)
+        assert t.split is False and round(yearly_noi(p, t), -5) == 7e6
+        assert round(debt_yield([p], 100e6, t), 3) == 0.07 and round(loan_to_value(ln, [p], 100e6, t), 3) == 0.625
+
+    # payments fell with rates since the statement: the two measures disagree, so no LTV; debt yield needs no share
+    fell = {**ln, "totalscheduledprincipalinterestdueamount": "250000"}
+    p = {**uw, "mostrecentnetoperatingincomeamount": "7000000", "mostrecentdebtserviceamount": "5000000", "valuationsecuritizationamount": "160000000"}
+    t = loan_terms(fell, [p], 100e6)
+    assert t.share is None and t.split is None and loan_to_value(fell, [p], 100e6, t) is None
+
+    # sized as a fifth of the loan, but then the whole loan was 312% of value when issued: the value is this note's own
+    p = {"mostrecentnetoperatingincomeamount": "35000000", "mostrecentdebtserviceamount": "25000000", "valuationsecuritizationamount": "160000000"}
+    t = loan_terms(ln, [p], 100e6)
+    assert t.split is True and loan_to_value(ln, [p], 100e6, t) is None and round(debt_yield([p], 100e6, t), 3) == 0.07

@@ -62,7 +62,8 @@ def run_source(reg, source_id: str, dry_run: bool, archive: storage.Archive) -> 
             if conn:
                 status = "loaded" if checks["ok"] else "held"
                 rid = db.record_release(conn, source_id=source_id, dataset=raw.dataset, digest=digest,
-                                        file_key=key, row_count=len(parsed.obs), status=status, checks=checks)
+                                        file_key=key, row_count=len(parsed.obs), status=status,
+                                        checks={**checks, "notes": item["notes"]} if "notes" in item else checks)
                 item["inserted"] = db.load_observations(conn, rid, parsed.obs) if checks["ok"] else 0
                 item["result"] = status
                 if parsed.crosswalk is not None and checks["ok"]:

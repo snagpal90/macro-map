@@ -35,6 +35,8 @@ import time
 import xml.etree.ElementTree as ET
 from collections import Counter
 from datetime import date, timedelta
+from math import log
+from typing import NamedTuple
 
 import pandas as pd
 
@@ -52,13 +54,17 @@ NOT_CMBS = re.compile(r"(auto|card|lease|equipment|student|receivables|residenti
 FIRST_LOOKBACK_DAYS = 45      # first run: last ~6 weeks gets every trust's latest monthly report
 MAX_FILINGS_PER_RUN = 600
 READ_MINUTES = 15             # then stop; the next run carries on from the last filing read
-PARSER = 4                    # raise when property_rows keeps new fields, so recent filings are read again
+PARSER = 5                    # raise when property_rows keeps new fields, so recent filings are read again
 PAUSE = 0.15                  # SEC allows 10 requests a second; stay well under
 DQ_CODES = {"1", "2", "3", "5", "6"}        # 30-59, 60-89, 90-119, non-performing matured balloon, 120+
 LATE_CODES = DQ_CODES | {"A", "B", "4"}     # plus in grace, under 30 days late, performing matured balloon
 ZCTA_COUNTY = "https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_county20_natl.txt"
 DSCR_TAG = "mostrecentdebtservicecoveragenetoperatingincomepercentage"
+DSCR_SEC_TAG = "debtservicecoveragenetoperatingincomesecuritizationpercentage"
 SPLIT_SHARE = 0.85            # this note pays under 85% of the property's reported debt service: it is a slice
+AGREE = 1.2                   # two estimates of a slice's share within 20% of each other agree
+UW_SPLIT = 0.6                # on underwriting figures alone; an interest-only payment over amortizing debt service is 0.7+
+MAX_ISSUE_LTV = 0.85          # deals don't take whole loans above this, so a slice sized that way is sized wrong
 MAX_LTV = 5                   # beyond 500% the value or balance is a reporting error
 MAX_CONSTANT = 0.15           # yearly payments over 15% of the balance aren't one loan's normal debt service
 REFI_DY = 0.08                # debt yield under this at maturity is hard to refinance at today's lending terms
@@ -119,7 +125,8 @@ def to_date(v) -> date | None:
         return date.fromisoformat(str(v)[:10])
     except ValueError:
         try:
-            return pd.to_datetime(v).date()
+            d = pd.to_datetime(v)
+            return None if pd.isna(d) else d.date()
         except Exception:  # noqa: BLE001
             return None
 
@@ -132,40 +139,93 @@ def annualize(p: dict, amount: float | None) -> float | None:
     return amount
 
 
-def note_share(ln: dict, props: list[dict], bal: float) -> tuple[float | None, bool | None]:
-    """(this note's share of the whole loan, whether the loan is split across deals).
+def total(values: list[float | None]) -> float | None:
+    return sum(values) if values and all(v is not None for v in values) else None
+
+
+def debt_service(ln: dict, props: list[dict], noi_tag: str, dscr_tag: str) -> list[float | None]:
+    """Each property's debt service, worked back from its NOI and coverage; it covers the same months as the NOI."""
+    parts = []
+    for p in props:
+        noi, c = num(p.get(noi_tag)), num(p.get(dscr_tag) or ln.get(dscr_tag))
+        parts.append(noi / c if noi and c and noi > 0 and c > 0 else None)
+    return parts
+
+
+class Terms(NamedTuple):
+    share: float | None      # this deal's share of the whole loan; None when unknown
+    split: bool | None       # the loan is split across deals; None when the report can't tell
+    annual: bool             # the latest statement's figures are already yearly, even if its dates cover part of a year
+    own: float | None        # this note's yearly payments
+    whole: float | None      # the property's debt service on the same basis as its reported NOI
+
+
+def loan_terms(ln: dict, props: list[dict], bal: float) -> Terms:
+    """How this deal's note relates to the whole loan.
 
     Big loans are cut into notes held by several deals. The balance and monthly payment are this deal's note, but the
-    property's NOI, debt service and value can be for the whole loan. When the reported debt service is clearly more
-    than this note's own payments, the note is a slice. Share is 1 when it isn't, or when the report can't tell
-    (split is None then), and None when it clearly is but the size of the slice is unknown."""
-    owed = [annualize(p, num(p.get("mostrecentdebtserviceamount"))) for p in props]
-    whole = sum(owed) if all(o and o > 0 for o in owed) else None
-    if whole is None:            # work it back from coverage
-        nois = [annualize(p, num(p.get("mostrecentnetoperatingincomeamount"))) for p in props]
-        noi = sum(nois) if all(n is not None for n in nois) else None
-        cover = {num(ln.get(DSCR_TAG))} if ln.get(DSCR_TAG) else {num(p.get(DSCR_TAG)) for p in props}
-        c = cover.pop() if len(cover) == 1 else None
-        whole = noi / c if c and noi and noi > 0 and c > 0 else None
-    if not whole:
-        return 1.0, None
+    property's NOI, debt service and value can be for the whole loan. The note's payments over the property's debt
+    service give its share, measured twice: at securitization (underwritten, always a full year) and on the latest
+    statement. The latest one alone can mislead: some servicers report part-year statements already annualized, and
+    floating-rate payments move. When the two disagree the share is unknown rather than guessed."""
     # the month a loan matures its payment includes the whole balance; use the payment at securitization then
-    own = next((12 * x for x in (num(ln.get("totalscheduledprincipalinterestdueamount")),
-                                 num(ln.get("periodicprincipalandinterestpaymentsecuritizationamount")))
+    sec = num(ln.get("periodicprincipalandinterestpaymentsecuritizationamount"))
+    own = next((12 * x for x in (num(ln.get("totalscheduledprincipalinterestdueamount")), sec)
                 if x and 0.02 < 12 * x / bal < MAX_CONSTANT), None)
-    if own and own / whole < SPLIT_SHARE:
-        return own / whole, True
-    if not own and whole / bal > MAX_CONSTANT:
-        return None, True
-    return 1.0, False
+    uw_debt = total(debt_service(ln, props, "netoperatingincomesecuritizationamount", DSCR_SEC_TAG))
+    uw = 12 * sec / uw_debt if sec and sec > 0 and uw_debt else None
+
+    owed = [num(p.get("mostrecentdebtserviceamount")) for p in props]
+    owed = [o if o and o > 0 else None for o in owed]
+    if total(owed) is None:
+        owed = debt_service(ln, props, "mostrecentnetoperatingincomeamount", DSCR_TAG)
+    whole, yearly = total(owed), total([annualize(p, o) for p, o in zip(props, owed)])
+    part_year = bool(whole) and yearly > whole * 1.05    # by its dates; the figures may be yearly all the same
+    ref = uw_debt or own
+    annual = part_year and bool(ref) and abs(log(whole / ref)) < abs(log(yearly / ref))
+    now = own / (whole if annual else yearly) if own and whole else None
+
+    def terms(share, split):
+        return Terms(share, split, annual, own, whole)
+
+    if now and uw:
+        if min(now, uw) >= SPLIT_SHARE:
+            return terms(1.0, False)
+        if max(now, uw) / min(now, uw) < AGREE:
+            return terms(now, True) if now < SPLIT_SHARE else terms(1.0, False)
+        return terms(None, True if max(now, uw) < UW_SPLIT else None)
+    if now:
+        if now >= SPLIT_SHARE:
+            return terms(1.0, False)
+        return terms(None, None) if part_year else terms(now, True)
+    if uw:
+        return terms(1.0, False) if uw >= SPLIT_SHARE else terms(uw, True) if uw < UW_SPLIT else terms(None, None)
+    if whole:                # the note's payments are missing: does the debt service fit this balance?
+        return terms(None, True) if whole / bal > MAX_CONSTANT else terms(1.0, False)
+    return terms(None, None)
 
 
-def debt_yield(props: list[dict], bal: float, share: float | None) -> float | None:
-    """The note's share of the property's yearly NOI over the note's balance."""
-    nois = [annualize(p, num(p.get("mostrecentnetoperatingincomeamount"))) for p in props]
-    if share is None or any(n is None for n in nois):
+def yearly_noi(p: dict, t: Terms) -> float | None:
+    noi = num(p.get("mostrecentnetoperatingincomeamount"))
+    return noi if t.annual else annualize(p, noi)
+
+
+def debt_yield(props: list[dict], bal: float, t: Terms) -> float | None:
+    """The note's share of the property's yearly NOI over the note's balance.
+
+    Unless the note is known to be the whole loan, this is coverage times the note's own payments: NOI and debt service
+    come from the same statement, so whichever months and whichever part of the loan they are for cancels out."""
+    raw = total([num(p.get("mostrecentnetoperatingincomeamount")) for p in props])
+    if raw is None:
         return None              # a property's income is missing: the total would be too low
-    dy = sum(nois) * share / bal
+    if t.split is False:
+        dy = total([yearly_noi(p, t) for p in props]) / bal
+    elif t.whole and t.own:
+        dy = raw / t.whole * t.own / bal
+    elif t.share:
+        dy = total([yearly_noi(p, t) for p in props]) * t.share / bal
+    else:
+        return None
     return dy if -0.5 < dy < 1 else None
 
 
@@ -174,12 +234,21 @@ def latest_value(p: dict) -> float | None:
     return v if v and v > 0 else None
 
 
-def loan_to_value(props: list[dict], bal: float, share: float | None) -> float | None:
+def issue_ltv(ln: dict, props: list[dict], share: float | None) -> float | None:
+    """LTV of the whole loan when the deal was issued."""
+    first = num(ln.get("scheduledprincipalbalancesecuritizationamount")) or num(ln.get("originalloanamount"))
+    value = total([num(p.get("valuationsecuritizationamount")) or None for p in props])
+    return first / share / value if first and value and share else None
+
+
+def loan_to_value(ln: dict, props: list[dict], bal: float, t: Terms) -> float | None:
     """The whole loan (the note grossed up by its share) over the value of all its properties."""
-    values = [latest_value(p) for p in props]
-    if share is None or any(v is None for v in values):
+    value = total([latest_value(p) for p in props])
+    if t.share is None or value is None:
         return None
-    ltv = bal / share / sum(values)
+    if t.split and (issue_ltv(ln, props, t.share) or 0) > MAX_ISSUE_LTV:
+        return None              # nobody lent that much: the share is wrong, or the value is for this note only
+    ltv = bal / t.share / value
     return ltv if ltv < MAX_LTV else None
 
 
@@ -191,9 +260,9 @@ def property_rows(loans: list[dict], trust_cik: str) -> pd.DataFrame:
             continue
         props = ln["_props"] or [{}]
         share = bal / len(props)
-        nois = [annualize(p, num(p.get("mostrecentnetoperatingincomeamount"))) for p in props]
-        part, split = note_share(ln, props, bal)
-        dy, ltv = debt_yield(props, bal, part), loan_to_value(props, bal, part)
+        terms = loan_terms(ln, props, bal)
+        nois = [yearly_noi(p, terms) for p in props]
+        dy, ltv, first = debt_yield(props, bal, terms), loan_to_value(ln, props, bal, terms), issue_ltv(ln, props, terms.share)
         ss_in, ss_out = to_date(ln.get("mostrecentspecialservicertransferdate")), to_date(ln.get("mostrecentmasterservicerreturndate"))
         for p, noi in zip(props, nois):
             dscr = num(p.get(DSCR_TAG) or ln.get(DSCR_TAG))
@@ -212,8 +281,9 @@ def property_rows(loans: list[dict], trust_cik: str) -> pd.DataFrame:
                 "units": num(p.get("unitsbedsroomsnumber")), "sqft": num(p.get("netrentablesquarefeetnumber")),
                 "noi": round(noi, 2) if noi is not None else None,
                 "value": latest_value(p),
-                "debt_yield": round(dy, 4) if dy is not None else None, "split": split,
+                "debt_yield": round(dy, 4) if dy is not None else None, "split": terms.split,
                 "ltv": round(ltv, 4) if ltv is not None else None,
+                "issue_ltv": round(first, 4) if first is not None else None,
                 "originator": (ln.get("originatorname") or "")[:120] or None,
                 "servicer": (ln.get("primaryservicername") or "")[:120] or None,
                 "ss_since": ss_in if ss_in and (ss_out is None or ss_out < ss_in) else None,
@@ -365,15 +435,17 @@ class SecCmbsLoader(Loader):
                 bundle.append(props)
         print(f"  sec_cmbs: {len(bundle)} filings gave loans")
         if bundle:
-            loans = pd.concat([b[["accession", "asset_number", "split", "debt_yield", "ltv"]] for b in bundle])
+            loans = pd.concat([b[["accession", "asset_number", "split", "debt_yield", "ltv", "issue_ltv"]] for b in bundle])
             loans = loans.drop_duplicates(["accession", "asset_number"])
             dy = pd.to_numeric(loans["debt_yield"], errors="coerce").dropna()
             split = loans["split"].map({True: "yes", False: "no"}).fillna("unknown").value_counts()
-            lv = {k: pd.to_numeric(g["ltv"], errors="coerce").dropna() for k, g in loans.groupby(loans["split"] == True)}  # noqa: E712
-            print(f"  sec_cmbs: {len(loans)} loans, {split.get('yes', 0)} are slices of loans split across deals; debt "
-                  f"yield for {len(dy)}, quartiles {', '.join(f'{q:.1%}' for q in dy.quantile([.25, .5, .75]))}")
-            print(f"  sec_cmbs: can't tell whether {split.get('unknown', 0)} loans are split; median LTV " + ", ".join(
-                f"{v.median():.0%} for {len(v)} {'slices' if k else 'other loans'}" for k, v in lv.items() if len(v)))
+            print(f"  sec_cmbs: {len(loans)} loans, {split.get('yes', 0)} are slices of loans split across deals, can't tell for "
+                  f"{split.get('unknown', 0)}; debt yield for {len(dy)}, quartiles {', '.join(f'{q:.1%}' for q in dy.quantile([.25, .5, .75]))}")
+            # sound sizing gives slices about the same LTV at issue as other loans
+            for name, g in loans.groupby(loans["split"].map({True: "slices", False: "whole loans"}).fillna("can't tell")):
+                a, b, d = (pd.to_numeric(g[c], errors="coerce").dropna() for c in ("issue_ltv", "ltv", "debt_yield"))
+                print(f"  sec_cmbs: {name}: {len(g)}, LTV at issue {a.median():.0%} ({(a > MAX_ISSUE_LTV).mean():.0%} over "
+                      f"{MAX_ISSUE_LTV:.0%}), LTV now {b.median():.0%} for {len(b)}, debt yield {d.median():.1%} for {len(d)}")
         lines = {why: f"{n} filings skipped, {why} (e.g. {example[why]})" for why, n in skipped.most_common()}
         for line in lines.values():
             print(f"  sec_cmbs: {line}")
